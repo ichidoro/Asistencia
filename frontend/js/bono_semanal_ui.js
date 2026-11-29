@@ -154,6 +154,16 @@
         for (let i = (d0.getDay() + 6) % 7; i >= 1; i--) { const x = new Date(d0); x.setDate(d0.getDate() - i); out.push(isoDe(x)); }
         return out;
     };
+    // Días de la semana cortada al final del período (empieza aquí y termina en el siguiente): en la vista Fill Rate no se
+    // ven, porque esa semana no se paga en este período; se ven y se marcan completos en el siguiente (dueño, 29-11-2026)
+    window.mxBsDiasSiguientes = function (dates) {
+        if (!dates || !dates.length) return [];
+        const fin = new Date(dates[dates.length - 1] + 'T12:00:00');
+        if (fin.getDay() === 0) return [];
+        const lunes = new Date(fin); lunes.setDate(fin.getDate() - ((fin.getDay() + 6) % 7));
+        const desde = isoDe(lunes);
+        return dates.filter(d => d >= desde);
+    };
     const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const DIAS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
     window.mxBsCabeceraPrevia = function (fecha) {
@@ -191,8 +201,7 @@
             + '<span>Días justificados, libres y feriados: con su estado de siempre (al pasar el mouse dice si cuenta como cumplido, en proporción o hace perder la semana)</span>'
             + '<span><span class="bs-ncn bs-ok">1 NC</span><span class="bs-ncn bs-x" style="margin-left:4px">2 NC</span> cuántas notas de crédito tiene el día, del color del día</span>'
             + '<span>«Total semana»: el resultado de cada semana</span>'
-            + '<span>La semana que empieza en el período anterior se ve completa aquí: sus primeros días van al inicio, en gris, y se marcan aquí</span>'
-            + '<span><span class="bs-sig">→</span> la semana que termina en el período siguiente se marca allá, donde cae su domingo</span>'
+            + '<span>Cada semana se ve en el período que la paga, donde cae su domingo: si empezó en el período anterior, sus primeros días van al inicio, en gris; si termina en el siguiente, no se ve aquí</span>'
             + (puedeEditar() ? '<span class="text-muted">Clic en un día: «Cumple» o «No cumple»</span>' : '');
     };
 

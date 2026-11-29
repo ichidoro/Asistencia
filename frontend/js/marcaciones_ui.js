@@ -6979,7 +6979,9 @@ window.renderEmployeeRowHtml = function(r, dates, feriadosArray, getFeriadoDesc,
         }
     }
 
+    const _sigFila = (stateMarcacionesApp.viewMode === 'fillrate' && window._mxFrSiguientes) ? window._mxFrSiguientes : null;
     const dayCells = dates.map(d => {
+        if (_sigFila && _sigFila.has(d)) return '';
         const di = emp.dias[d];
         const dt = new Date(d+'T00:00:00');
         const feriadoDesc = getFeriadoDesc(d);
@@ -7726,7 +7728,11 @@ function renderVistaAnalitica(respData, container) {
     // esa semana completa aquí, donde cae su domingo y se paga. Solo en esta vista; las filas los toman de aquí
     const _prevFr = (_vistaFr && window.mxBsDiasPrevios) ? window.mxBsDiasPrevios(dates) : [];
     window._mxFrPrevios = _prevFr;
+    // …y los de la semana cortada al final no se ven en esta vista: esa semana se paga en el período siguiente
+    const _sigFr = new Set((_vistaFr && window.mxBsDiasSiguientes) ? window.mxBsDiasSiguientes(dates) : []);
+    window._mxFrSiguientes = _sigFr;
     const dayHeaders = _prevFr.map(d => window.mxBsCabeceraPrevia(d)).join('') + dates.map(d => {
+        if (_sigFr.has(d)) return '';
         const dt = new Date(d+'T00:00:00');
         const isFer = feriadosArray.includes(d);
         const isWE  = (dt.getDay()===0||dt.getDay()===6);
@@ -7805,7 +7811,7 @@ function renderVistaAnalitica(respData, container) {
                 : `<td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:60; background:#faf5ff;border-left:3px solid #8b5cf6;left:${getStickyLeft('bolsa')}px;${getStickyWidthStyle('bolsa')}"></td>
                    <td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:60; background:#fffbeb;border-left:3px solid #d97706;left:${getStickyLeft('espera')}px;${getStickyWidthStyle('espera')}"></td>`
         ) : ''}
-        <td colspan="${_prevFr.length + dates.length + _nSemanasFr}"></td>
+        <td colspan="${_prevFr.length + dates.length - _sigFr.size + _nSemanasFr}"></td>
     </tr>`;
 
     // ── 8. Switches ──────────────────────────────────────────────────────────
@@ -7953,7 +7959,7 @@ function renderVistaAnalitica(respData, container) {
                 // Los meses sobre los días (en vez de «Días del período»): una celda por mes con su cantidad de días
                 const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
                 const grupos = [];
-                dates.forEach(d => { const k = d.slice(0, 7); const g = grupos[grupos.length - 1]; const extra = (_vistaFr && new Date(d + 'T00:00:00').getDay() === 0) ? 1 : 0; if (g && g.k === k) g.n += 1 + extra; else grupos.push({ k, n: 1 + extra, t: meses[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4) }); });
+                dates.forEach(d => { if (_sigFr.has(d)) return; const k = d.slice(0, 7); const g = grupos[grupos.length - 1]; const extra = (_vistaFr && new Date(d + 'T00:00:00').getDay() === 0) ? 1 : 0; if (g && g.k === k) g.n += 1 + extra; else grupos.push({ k, n: 1 + extra, t: meses[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4) }); });
                 return (_prevFr.length ? `<th colspan="${_prevFr.length}" class="text-start px-2 dh-mes bs-prev-th">Período anterior</th>` : '') + grupos.map(g => `<th colspan="${g.n}" class="text-start px-2 dh-mes">${g.t}</th>`).join('');
             })()}
         </tr>

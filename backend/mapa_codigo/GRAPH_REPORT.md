@@ -1,7 +1,7 @@
 # Graph Report - Asistencia  (2026-11-29)
 
 ## Corpus Check
-- 314 files · ~597,307 words
+- 314 files · ~597,526 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 64 file(s) not represented in the graph (top: .css 33, .woff2 14, (none) 6)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `03e46567`
+- Built from commit: `e346cf10`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
