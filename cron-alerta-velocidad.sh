@@ -10,4 +10,4 @@ SECRET="$(envget CRON_SECRET)"; PORT="$(envget APP_PORT)"; PORT="${PORT:-8000}"
 RESP=$(curl -sS -m 50 -X POST "http://127.0.0.1:${PORT}/api/whatsapp/alerta-velocidad/cron" -H 'Content-Type: application/json' \
        -d "{\"cron_secret\":\"${SECRET}\"}" || echo '{"status":"error","detail":"sin respuesta"}')
 # Solo se deja registro cuando hubo algo que avisar o falló (cada minuto sin novedad llenaría el log).
-case "$RESP" in *'"a_avisar":0'*|*'"activo":false'*) ;; *) echo "$(date '+%F %T') $RESP" | cut -c1-500;; esac
+case "$RESP" in *'"a_avisar":0'*|*'"activo":false'*|*'"repetido":true'*) ;; *) echo "$(date '+%F %T') $RESP" | cut -c1-500;; esac

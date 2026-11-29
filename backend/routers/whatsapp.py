@@ -10,7 +10,7 @@ from backend.core.database import Database, get_db
 from backend.core.security import RequireAnyPermission, SecurityContext
 from backend.repositories.asistencia import AsistenciaRepository
 from backend.repositories.whatsapp import WhatsappRepository
-from backend.services import alerta_velocidad, whatsapp_resumen, whatsapp_service
+from backend.services import alerta_velocidad, gps_nexacol, whatsapp_resumen, whatsapp_service
 from backend.services.asistencia_service import AsistenciaService
 
 router = APIRouter(prefix="/whatsapp", tags=["WhatsApp"])
@@ -230,7 +230,10 @@ async def resumen_semanal(datos: ResumenIn, db: Database = Depends(get_db), _: S
     repo = await _repo(db)
     destinos = await whatsapp_resumen.destinos_chat(db, repo, datos.aviso) if meta["usa_chats"] else None
     if meta.get("tiempo_real"):
-        return await _revisar_velocidad(db, repo, destinos or [], datos.simular)
+        try:
+            return await _revisar_velocidad(db, repo, destinos or [], datos.simular)
+        except gps_nexacol.GpsNexacolError as e:
+            raise HTTPException(502, f"No se pudo leer la Flota en vivo: {e}")
     return await whatsapp_resumen.enviar_resumen(AsistenciaService(AsistenciaRepository(db)), _hoy(), datos.simular, datos.aviso, destinos, await repo.destinos_personas(),
                                                  (await repo.filtros(datos.aviso)).get(datos.aviso),
                                                  tipo="ambos")  # a mano (Simular / Enviar ahora) se ven y se envían los dos mensajes; el cron envía solo el que toca
@@ -256,4 +259,13 @@ async def alerta_velocidad_cron(datos: ResumenCron, db: Database = Depends(get_d
     repo = await _repo(db)
     if not (await repo.avisos_activos()).get("exceso_velocidad"):
         return {"activo": False}
-    return await _revisar_velocidad(db, repo, await whatsapp_resumen.destinos_chat(db, repo, "exceso_velocidad"), False)
+    destinos = await whatsapp_resumen.destinos_chat(db, repo, "exceso_velocidad")
+    from backend.repositories.configuracion import ConfiguracionRepository
+    umbral = alerta_velocidad.minutos_caida([dict(f) for f in await ConfiguracionRepository(db).get_ajustes_clave_valor(alerta_velocidad.AJUSTE_CAIDA)])
+    try:
+        res = await _revisar_velocidad(db, repo, destinos, False)
+    except gps_nexacol.GpsNexacolError as e:
+        # Nexacol no responde: una línea en el registro y, si dura, un aviso a los chats (no un error por minuto)
+        return {"activo": True, **await alerta_velocidad.registrar_nexacol(repo, destinos, False, str(e), umbral, settings.TIMEZONE)}
+    res.update(await alerta_velocidad.registrar_nexacol(repo, destinos, True, "", umbral, settings.TIMEZONE))
+    return res

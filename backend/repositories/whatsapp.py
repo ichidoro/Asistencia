@@ -1,3 +1,4 @@
+import json
 import unicodedata
 from typing import Any, Dict, List
 
@@ -38,6 +39,8 @@ class WhatsappRepository:
 
         if not await self.db.table_exists("whatsapp_filtros"):
             await self.db.execute("CREATE TABLE IF NOT EXISTS whatsapp_filtros (aviso TEXT NOT NULL, tipo TEXT NOT NULL, valor TEXT NOT NULL, PRIMARY KEY (aviso, tipo, valor))")
+        if not await self.db.table_exists("whatsapp_estado"):  # estado que sobrevive a un reinicio (p. ej. la caída de Nexacol de la alerta de velocidad)
+            await self.db.execute("CREATE TABLE IF NOT EXISTS whatsapp_estado (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
         if not await self.db.table_exists("whatsapp_persona_destino"):
             await self.db.execute("CREATE TABLE IF NOT EXISTS whatsapp_persona_destino (emp_id INTEGER PRIMARY KEY, destino TEXT NOT NULL, etiqueta TEXT)")
         for aviso, semilla in FILTROS_SEMILLA.items():
@@ -124,3 +127,16 @@ class WhatsappRepository:
 
     async def quitar_destino_de(self, aviso: str, destino: str) -> None:
         await self.db.execute("DELETE FROM whatsapp_destinos WHERE aviso = ? AND destino = ?", (aviso, destino))
+
+    async def leer_estado(self, clave: str) -> Dict[str, Any]:
+        r = await self.db.fetch_one("SELECT valor FROM whatsapp_estado WHERE clave = ?", (clave,))
+        try:
+            return json.loads(r["valor"]) if r else {}
+        except (TypeError, ValueError):
+            return {}
+
+    async def fijar_estado(self, clave: str, valor: Dict[str, Any]) -> None:
+        await self.db.execute(
+            "INSERT INTO whatsapp_estado (clave, valor) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor",
+            (clave, json.dumps(valor or {})),
+        )

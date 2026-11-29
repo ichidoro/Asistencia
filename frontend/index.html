@@ -1600,6 +1600,8 @@
                                                         <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-libreta-tolerancia" data-clave="libreta_tolerancia_gps_minutos" min="0" max="120"></div></div>
                                                     <div class="fcB-campo"><div class="fcB-et"><label for="ajuste-gps-velocidad">Velocidad máxima de los camiones (km/h)</label><p>Sobre esta velocidad el GPS marca exceso: en el switch de velocidad, en el reporte semanal y en la revisión de la libreta.</p></div>
                                                         <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-gps-velocidad" data-clave="gps_velocidad_limite_kmh" min="1" max="200"></div></div>
+                                                    <div class="fcB-campo"><div class="fcB-et"><label for="ajuste-gps-caida">Aviso de GPS sin respuesta (minutos)</label><p>Si Nexacol no responde durante estos minutos seguidos, se avisa una vez a los chats de la alerta de velocidad que está detenida, y otra vez cuando vuelve. 0 = no avisar.</p></div>
+                                                        <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-gps-caida" data-clave="gps_aviso_caida_minutos" min="0" max="1440"></div></div>
                                                 </div>
                                                 <div class="fcB-pie" data-permiso="configuracion.editar">
                                                     <div><span class="fcB-et"><p id="sistema-cambios">Sin cambios.</p></span></div>

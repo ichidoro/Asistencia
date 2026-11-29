@@ -523,6 +523,16 @@ async def set_ajuste(
             raise HTTPException(status_code=400, detail="Las horas deben ser mayores que 0 y no más de 24.")
         valor = str(int(num)) if num == int(num) else str(num)
 
+    from backend.services.alerta_velocidad import AJUSTE_CAIDA
+    if clave == AJUSTE_CAIDA:
+        try:
+            num = float(str(valor).replace(",", "."))
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Debe ser un número.")
+        if num < 0 or num > 1440 or num != int(num):
+            raise HTTPException(status_code=400, detail="Son minutos enteros, de 0 a 1440 (0 = no avisar).")
+        valor = str(int(num))
+
     success = await service.set_ajuste(clave, valor)
     # Si el motor usa este ajuste, se recalcula solo el tramo abierto de todas las personas (en segundo plano)
     recalculo = None

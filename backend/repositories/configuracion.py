@@ -234,6 +234,8 @@ class ConfiguracionRepository:
             ]
             from backend.services.libreta_revision import SEMILLAS_REVISION   # límites de la revisión de la libreta (05-11-2026)
             semillas_emergencia += SEMILLAS_REVISION
+            from backend.services.alerta_velocidad import SEMILLA_CAIDA   # aviso de caída de Nexacol en la alerta de velocidad (29-11-2026)
+            semillas_emergencia.append(SEMILLA_CAIDA)
             await self.db.executemany(
                 "INSERT OR IGNORE INTO ajustes (clave, valor, descripcion) VALUES (?, ?, ?)",
                 semillas_emergencia

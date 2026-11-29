@@ -117,3 +117,83 @@ async def revisar(destinos: List[str], simular: bool = True, choferes: List[Dict
         logger.info(f"Alerta de velocidad: {len(por_avisar)} camión(es), {enviados} a jefatura, {choferes_avisados} a choferes, {fallidos} fallidos")
     res.update(enviados=enviados, fallidos=fallidos, choferes_avisados=choferes_avisados)
     return res
+
+
+# ── Caída de Nexacol (29-11-2026) ──
+# Si Nexacol no responde, la alerta no puede ver la flota. En vez de un error por minuto en los registros, se deja una línea al
+# empezar la caída y, si dura más que el ajuste AJUSTE_CAIDA (minutos, en Configuración), se avisa una vez a los chats de la
+# alerta que está detenida, y otra vez cuando vuelve. El estado se guarda en la base: un reinicio de la app no repite el aviso.
+AJUSTE_CAIDA = "gps_aviso_caida_minutos"
+SEMILLA_CAIDA = (AJUSTE_CAIDA, "10", "Minutos seguidos sin respuesta de Nexacol antes de avisar por WhatsApp, a los chats de la alerta de velocidad, que la alerta está detenida; también se avisa cuando vuelve (0 = no avisar)")
+ESTADO_CAIDA = "velocidad_nexacol"
+
+
+def minutos_caida(filas: List[Dict[str, Any]]) -> int:
+    """El ajuste en minutos enteros; vacío, inválido o negativo = 0 (no se avisa)."""
+    for f in filas or []:
+        try:
+            return max(0, int(float(str(f.get("valor")).replace(",", "."))))
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+def paso_caida(estado: Dict[str, Any] | None, ok: bool, ahora: float, umbral_min: int) -> tuple:
+    """Un paso del estado de la caída. Devuelve (accion, estado_nuevo, primera): accion = 'caida' | 'vuelta' | None;
+    primera = True en el primer minuto sin respuesta. 'caida' se pide mientras no se haya logrado avisar."""
+    est = dict(estado or {})
+    if ok:
+        if est.get("desde") is None:
+            return None, {}, False
+        return ("vuelta" if est.get("avisada") else None), {"desde": est["desde"], "hasta": ahora}, False
+    primera = est.get("desde") is None
+    if primera:
+        est = {"desde": ahora, "avisada": False}
+    if umbral_min > 0 and not est.get("avisada") and ahora - est["desde"] >= umbral_min * 60:
+        return "caida", est, primera
+    return None, est, primera
+
+
+def _hora(ts: float, tz: str) -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.fromtimestamp(ts, ZoneInfo(tz)).strftime("%H:%M del %d-%m")
+
+
+def mensaje_caida(desde: float, tz: str) -> str:
+    return "\n".join(["⚠️ *ALERTA DE VELOCIDAD DETENIDA*", "",
+                      f"Asistencia no logra leer el GPS de los camiones en Nexacol desde las {_hora(desde, tz)}. Mientras siga así no llegarán avisos de exceso de velocidad.",
+                      "", "Se avisará aquí cuando vuelva a funcionar.", "", "_Aviso automático de Asistencia Aguacol._"])
+
+
+def mensaje_vuelta(desde: float, hasta: float, tz: str) -> str:
+    return "\n".join(["✅ *ALERTA DE VELOCIDAD FUNCIONANDO*", "",
+                      f"Nexacol volvió a responder. La alerta estuvo detenida desde las {_hora(desde, tz)} hasta las {_hora(hasta, tz)}.",
+                      "", "_Aviso automático de Asistencia Aguacol._"])
+
+
+async def registrar_nexacol(repo: Any, destinos: List[str], ok: bool, detalle: str, umbral_min: int, tz: str, ahora: float | None = None) -> Dict[str, Any]:
+    """Actualiza el estado de la caída tras una pasada y, si toca, avisa a los chats. Devuelve lo que pasó (para la respuesta del cron)."""
+    ahora = time.time() if ahora is None else ahora
+    accion, nuevo, primera = paso_caida(await repo.leer_estado(ESTADO_CAIDA), ok, ahora, umbral_min)
+    res: Dict[str, Any] = {}
+    if accion:
+        texto = mensaje_caida(nuevo["desde"], tz) if accion == "caida" else mensaje_vuelta(nuevo["desde"], nuevo["hasta"], tz)
+        enviados = 0
+        for d in destinos:
+            if await whatsapp_service.enviar(d, texto):
+                enviados += 1
+        res["aviso_" + accion] = enviados
+        if accion == "caida" and enviados:
+            nuevo["avisada"] = True  # si no llegó a nadie, se reintenta en la próxima pasada
+        logger.warning(f"Alerta de velocidad: aviso de {'caída' if accion == 'caida' else 'vuelta'} de Nexacol a {enviados} de {len(destinos)} chat(s)")
+    if not ok and primera:
+        logger.warning(f"Alerta de velocidad detenida: Nexacol no responde ({detalle})")
+    if ok and nuevo.get("hasta") is not None:
+        logger.info(f"Alerta de velocidad: Nexacol volvió a responder (detenida {round((nuevo['hasta'] - nuevo['desde']) / 60)} min)")
+        nuevo = {}
+    await repo.fijar_estado(ESTADO_CAIDA, nuevo)
+    if not ok:
+        res.update(nexacol="sin_respuesta", detalle=detalle, desde=_hora(nuevo["desde"], tz),
+                   repetido=not primera and not accion)  # el cron no registra los minutos repetidos
+    return res

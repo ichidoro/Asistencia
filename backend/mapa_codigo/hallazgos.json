@@ -139,7 +139,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1667,
+  "total": 1675,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -159,7 +159,7 @@
    {
     "funcion": "init_tables",
     "archivo": "backend/repositories/configuracion.py",
-    "lineas": 483
+    "lineas": 485
    },
    {
     "funcion": "render_pdf",
@@ -212,7 +212,7 @@
   },
   {
    "archivo": "frontend/js/configuracion_ui.js",
-   "lineas": 3122
+   "lineas": 3123
   },
   {
    "archivo": "frontend/js/main.js",

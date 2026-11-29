@@ -1653,7 +1653,8 @@ window.loadAjustesSistema = async function() {
             'libreta_conduccion_continua_max_horas': 'ajuste-libreta-cond-continua',
             'libreta_descanso_ininterrumpido_horas': 'ajuste-libreta-descanso',
             'libreta_tolerancia_gps_minutos': 'ajuste-libreta-tolerancia',
-            'gps_velocidad_limite_kmh': 'ajuste-gps-velocidad'
+            'gps_velocidad_limite_kmh': 'ajuste-gps-velocidad',
+            'gps_aviso_caida_minutos': 'ajuste-gps-caida'
         };
 
         // Rellenar valores
