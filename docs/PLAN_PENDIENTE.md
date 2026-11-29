@@ -135,7 +135,7 @@ Corrección en la base (23-11-2026, autorizada por la persona dueña, con respal
 
 **Hecho (29-11-2026, commit e346cf1):** a pedido de la persona dueña, la vista Fill Rate muestra la semana que empieza en el período anterior completa en el período que la paga: sus primeros días van como columnas al inicio, en gris, y se marcan ahí. En el período anterior esos días quedan solo de lectura, con una flecha. Las horas y el resto de las vistas no cambian.
 
-**Hecho (29-11-2026, falta subir):** a pedido de la persona dueña, en la vista Fill Rate los días de la semana cortada al final del período ya no se ven: lo que no se paga en un período no se muestra en él. Se ven y se marcan completos en el período siguiente.
+**Hecho (29-11-2026, commit 376264b):** a pedido de la persona dueña, en la vista Fill Rate los días de la semana cortada al final del período ya no se ven: lo que no se paga en un período no se muestra en él. Se ven y se marcan completos en el período siguiente.
 
 **Por decidir (27-11-2026), cálculo de la meta de la Bolsa:** (1) un día justificado y además trabajado descuenta la meta y suma horas (hubo 1 VAC y 1 DEOP con horas en noviembre); (2) el descuento por día usa días hábiles (meta ÷ días programados) y el reparto por semana usa días corridos; (3) los feriados no bajan la meta pero suben el valor de cada día justificado; (4) las horas de una jornada especial no entran a la bolsa; (5) cualquier sigla de justificación descuenta (el Excel tampoco excluye LIB/FER/OK como la grilla y el cierre). Son reglas: no se cambian sin decisión.
 
