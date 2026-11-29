@@ -46,11 +46,13 @@
         return !!(s && fecha >= s.desde && fecha <= s.hasta);
     }
 
-    // Con fecha de la semana que sigue, el cierre de este período no la bloquea: la bloquea el cierre del período que paga
-    // esa semana (lo revisa el servidor al guardar)
+    // La semana que sigue se marca en el período siguiente, donde cae su domingo y se ve completa (dueño, 29-11-2026):
+    // aquí sus días quedan solo de lectura. Un día del período anterior (primera semana) lo bloquea el cierre de este
+    // período, que es el que paga la semana (lo revisa el servidor al guardar)
     function puedeEditar(r, fecha) {
         const d = datos();
-        const cerrado = !!(d && d.periodo && d.periodo.cerrado) && !(fecha && deSemanaSiguiente(r, fecha));
+        if (fecha && deSemanaSiguiente(r, fecha)) return false;
+        const cerrado = !!(d && d.periodo && d.periodo.cerrado);
         const permiso = typeof AuthService !== 'undefined' && AuthService.hasPermission ? AuthService.hasPermission('marcaciones.editar') : false;
         return permiso && !cerrado;
     }
@@ -98,8 +100,11 @@
         const cod = (r.dias || {})[fecha];
         const editable = puedeEditar(r, fecha);
         // En la semana que sigue, el aviso al pasar el mouse dice dónde se evalúa y se paga
-        const sig = deSemanaSiguiente(r, fecha) ? ' · semana del ' + ddmm(r.semana_siguiente.desde) + ' al ' + ddmm(r.semana_siguiente.hasta)
-            + ': se evalúa y se paga en el período siguiente, donde cae su domingo' : '';
+        const esSig = deSemanaSiguiente(r, fecha);
+        const sig = esSig ? ' · semana del ' + ddmm(r.semana_siguiente.desde) + ' al ' + ddmm(r.semana_siguiente.hasta)
+            + ': se marca, se evalúa y se paga en el período siguiente, donde cae su domingo' : '';
+        // En la semana que sigue, una flecha dice que esos días se marcan en el período siguiente
+        const flecha = esSig ? '<span class="bs-sig" title="' + esc('Se marca en el período siguiente' + sig) + '">→</span>' : '';
         const boton = (clase, texto, tit) => '<span class="bs-dia ' + clase + (editable ? ' bs-click' : '') + '" title="' + esc(tit + sig) + '">' + texto + '</span>';
         // Los estados del día (justificado, inasistencia, libre, feriado…) se ven IGUAL que en el resto de las vistas de la
         // grilla: la misma pastilla de la vista Conceptos, sin marco ni estilo propio (dueño, 23-11-2026). Si el día no tiene
@@ -124,8 +129,8 @@
         };
         if (!['cumple', 'ok', 'nc', 'pendiente', 'sin_evaluar'].includes(cod)) {
             if (cod === 'fuera') return '<span class="bs-na" title="Sin turno ese día">·</span>';
-            const est = estadoNormal();
-            return ncs.length ? '<div class="bs-cel">' + est + marcaNc() + '</div>' : est;
+            const est = estadoNormal() || (cod === 'libre' ? '<span class="bs-na" title="Libre o feriado">·</span>' : '');
+            return (ncs.length || flecha) ? '<div class="bs-cel">' + est + marcaNc() + flecha + '</div>' : est;
         }
         let html;
         // Cada día trabajado se marca: ✓ cumple, ✗ no cumple, «?» falta evaluar (dueño, 23-11-2026)
@@ -135,7 +140,36 @@
             html = boton('bs-x', '✗', (p ? p.causa : 'No cumple') + (editable ? ' · clic para cambiar' : ''));
         } else if (cod === 'sin_evaluar') html = boton('bs-sin', '?', 'Falta evaluar: marque «Cumple» o «No cumple»' + (editable ? ' · clic para evaluar' : ''));
         else html = '<span class="bs-vacio' + (editable ? ' bs-click' : '') + '" title="' + esc('Día por llegar' + (editable ? ' · clic para cambiar' : '') + sig) + '"></span>';
-        return '<div class="bs-cel">' + html + marcaNc() + '</div>';
+        return '<div class="bs-cel">' + html + marcaNc() + flecha + '</div>';
+    };
+
+    // Días del período anterior que son de la primera semana: la semana empieza antes del período y se paga en este,
+    // donde cae su domingo. En la vista Fill Rate van como columnas al inicio, para marcar la semana completa aquí
+    // (dueño, 29-11-2026). Solo se ven en esta vista: las horas y el resto del período no cambian.
+    const isoDe = (dt) => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    window.mxBsDiasPrevios = function (dates) {
+        if (!dates || !dates.length) return [];
+        const d0 = new Date(dates[0] + 'T12:00:00');
+        const out = [];
+        for (let i = (d0.getDay() + 6) % 7; i >= 1; i--) { const x = new Date(d0); x.setDate(d0.getDate() - i); out.push(isoDe(x)); }
+        return out;
+    };
+    const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const DIAS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+    window.mxBsCabeceraPrevia = function (fecha) {
+        const dt = new Date(fecha + 'T12:00:00');
+        return '<th class="col-day bs-prev-th text-center p-1" style="min-width:48px;font-size:0.75rem;white-space:nowrap;"'
+            + ' title="' + esc('Del período anterior: se marca aquí porque su semana se paga en este período') + '">'
+            + '<div class="dh-wd">' + DIAS[dt.getDay()] + '</div><div class="dh-dn">' + String(dt.getDate()).padStart(2, '0') + '</div>'
+            + '<div class="bs-prev-mes">' + MESES[dt.getMonth()] + '</div></th>';
+    };
+    window.mxBsCeldaPrevia = function (emp, fecha) {
+        const r = evalDe(emp);
+        const cont = r ? window.mxBsCelda(emp, fecha, null, () => '') : '';
+        return '<td class="col-day bs-prev-td text-center p-0 align-middle cell-clickable" tabindex="0" role="button" data-fecha="' + fecha + '"'
+            + ' aria-label="' + esc('Fill Rate del ' + ddmm(fecha) + ', del período anterior') + '"'
+            + ' style="min-width:48px;height:28px;cursor:pointer;" onclick="window.mxBsMarcar(' + Number(emp.id) + ',\'' + fecha + '\')">'
+            + (cont || '<span class="bs-na">·</span>') + '</td>';
     };
 
     // Columna «Total semana», después de cada domingo: el resultado de la semana que termina ese día
@@ -157,7 +191,8 @@
             + '<span>Días justificados, libres y feriados: con su estado de siempre (al pasar el mouse dice si cuenta como cumplido, en proporción o hace perder la semana)</span>'
             + '<span><span class="bs-ncn bs-ok">1 NC</span><span class="bs-ncn bs-x" style="margin-left:4px">2 NC</span> cuántas notas de crédito tiene el día, del color del día</span>'
             + '<span>«Total semana»: el resultado de cada semana</span>'
-            + '<span>Una semana que termina en el período siguiente se marca aquí y se evalúa y paga allá, donde cae su domingo</span>'
+            + '<span>La semana que empieza en el período anterior se ve completa aquí: sus primeros días van al inicio, en gris, y se marcan aquí</span>'
+            + '<span><span class="bs-sig">→</span> la semana que termina en el período siguiente se marca allá, donde cae su domingo</span>'
             + (puedeEditar() ? '<span class="text-muted">Clic en un día: «Cumple» o «No cumple»</span>' : '');
     };
 
@@ -197,6 +232,10 @@
                 : sigla ? 'Ese día tiene «' + sigla + '»: no trabajó, así que no se evalúa ni puede tener nota de crédito.'
                     : cod === 'justificado' || cod === 'proporcion' || cod === 'pierde' ? 'Día justificado o con inasistencia: lo decide la configuración del bono.'
                         : 'Este día no se evalúa en este período.');
+            return;
+        }
+        if (deSemanaSiguiente(r, fecha)) {
+            if (window.Avisos) window.Avisos.info('Esta semana termina en el período siguiente: se marca allá, donde se ve completa y se paga.');
             return;
         }
         if (!puedeEditar(r, fecha)) { if (window.Avisos) window.Avisos.info('Período cerrado o sin permiso para cambiarlo.'); return; }

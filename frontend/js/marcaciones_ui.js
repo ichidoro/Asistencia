@@ -7113,7 +7113,7 @@ window.renderEmployeeRowHtml = function(r, dates, feriadosArray, getFeriadoDesc,
                 : `<td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:40; background:#faf5ff;border-left:3px solid #8b5cf6;left:${getStickyLeftLocal('bolsa')}px;${getStickyWidthStyleLocal('bolsa')}"></td>
                    <td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:40; background:#fffbeb;border-left:3px solid #d97706;left:${getStickyLeftLocal('espera')}px;${getStickyWidthStyleLocal('espera')}"></td>`
         ) : ''}
-        ${dayCells}
+        ${(stateMarcacionesApp.viewMode === 'fillrate' && window.mxBsCeldaPrevia ? (window._mxFrPrevios || []) : []).map(d => window.mxBsCeldaPrevia(emp, d)).join('')}${dayCells}
     </tr>` + bandaRev;
 };
 
@@ -7722,7 +7722,11 @@ function renderVistaAnalitica(respData, container) {
     // Vista Fill Rate: una columna más tras cada domingo con el total de la semana (23-11-2026)
     const _vistaFr = stateMarcacionesApp.viewMode === 'fillrate' && !!window.mxBsSemanaCelda && !!(window.mxBsHay && window.mxBsHay(respData));
     const _nSemanasFr = _vistaFr ? dates.filter(d => new Date(d + 'T00:00:00').getDay() === 0).length : 0;
-    const dayHeaders = dates.map(d => {
+    // Vista Fill Rate (29-11-2026): los días del período anterior que son de la primera semana van al inicio, para marcar
+    // esa semana completa aquí, donde cae su domingo y se paga. Solo en esta vista; las filas los toman de aquí
+    const _prevFr = (_vistaFr && window.mxBsDiasPrevios) ? window.mxBsDiasPrevios(dates) : [];
+    window._mxFrPrevios = _prevFr;
+    const dayHeaders = _prevFr.map(d => window.mxBsCabeceraPrevia(d)).join('') + dates.map(d => {
         const dt = new Date(d+'T00:00:00');
         const isFer = feriadosArray.includes(d);
         const isWE  = (dt.getDay()===0||dt.getDay()===6);
@@ -7801,7 +7805,7 @@ function renderVistaAnalitica(respData, container) {
                 : `<td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:60; background:#faf5ff;border-left:3px solid #8b5cf6;left:${getStickyLeft('bolsa')}px;${getStickyWidthStyle('bolsa')}"></td>
                    <td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:60; background:#fffbeb;border-left:3px solid #d97706;left:${getStickyLeft('espera')}px;${getStickyWidthStyle('espera')}"></td>`
         ) : ''}
-        <td colspan="${dates.length + _nSemanasFr}"></td>
+        <td colspan="${_prevFr.length + dates.length + _nSemanasFr}"></td>
     </tr>`;
 
     // ── 8. Switches ──────────────────────────────────────────────────────────
@@ -7950,7 +7954,7 @@ function renderVistaAnalitica(respData, container) {
                 const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
                 const grupos = [];
                 dates.forEach(d => { const k = d.slice(0, 7); const g = grupos[grupos.length - 1]; const extra = (_vistaFr && new Date(d + 'T00:00:00').getDay() === 0) ? 1 : 0; if (g && g.k === k) g.n += 1 + extra; else grupos.push({ k, n: 1 + extra, t: meses[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4) }); });
-                return grupos.map(g => `<th colspan="${g.n}" class="text-start px-2 dh-mes">${g.t}</th>`).join('');
+                return (_prevFr.length ? `<th colspan="${_prevFr.length}" class="text-start px-2 dh-mes bs-prev-th">Período anterior</th>` : '') + grupos.map(g => `<th colspan="${g.n}" class="text-start px-2 dh-mes">${g.t}</th>`).join('');
             })()}
         </tr>
         <tr class="text-center" style="background:#f8f9fa;font-size: 0.75rem">

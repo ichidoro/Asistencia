@@ -296,3 +296,9 @@ td.bs-sem-td .bs-sem { font-size: 11px; padding: 1px 6px; }
   background-color: #fdf3f4 !important;
   background-image: repeating-linear-gradient(135deg, rgba(225, 112, 122, .30) 0 4px, transparent 4px 7px) !important;
 }
+
+/* Fill Rate: días del período anterior de la primera semana (al inicio, en gris) y flecha de la semana que sigue (29-11-2026) */
+.bs-prev-th { background: #eff1f6 !important; color: #69738f; }
+.bs-prev-mes { font: 600 9px/1 'Barlow', system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #9ca4ba; }
+td.bs-prev-td { background: #f9fafc; }
+.bs-sig { display: inline-block; margin-left: 2px; font: 700 11px/1 'Barlow', system-ui, sans-serif; color: #69738f; }
