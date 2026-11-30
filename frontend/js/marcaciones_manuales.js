@@ -3921,7 +3921,7 @@ function m180GpsTabla(g) {
                 html += `<div class="m180-block" style="left:${(ini / 86400) * 100}%; width:${((fin - ini) / 86400) * 100}%;" title="${h(ini)} – ${h(fin)} · ${largo} (${dur})"><b>${corto}</b><i>${dur}</i></div>`;
             });
         }
-        // Cada parada (desde 5 min) con su hora EXACTA de llegada y salida
+        // Cada parada (desde los minutos que el servidor le pide a Nexacol) con su hora EXACTA de llegada y salida
         // Numeradas igual que en la tabla de paradas; al pasar el mouse sale la misma información (hora y dirección)
         if (v === 2) (g.paradas || []).forEach((p, pi) => {
             const ini = m180GpsSeg(p.desde), fin = Math.max(m180GpsSeg(p.hasta), ini + 60);
@@ -4209,10 +4209,15 @@ function m180GpsPintar() {
         const ent = m180_gps_ent && m180_gps_ent.paradas && m180_gps_ent.paradas[n - 1];
         const entTag = ent ? '<div class="m180-ent-tag es-' + ent.estado + '"><i class="bi bi-box-seam-fill"></i> ' + (ent.estado === 'calle' ? 'Misma calle' : 'Entrega') + ': '
             + m180GpsEsc(ent.cliente || '') + (ent.dist_m != null ? ' · ' + ent.dist_m + ' m' : '') + '</div>' : '';
-        return `<tr><td><span class="m180-par-n">P${n}</span></td><td class="text-nowrap">${p.desde.slice(0, 5)}–${p.hasta.slice(0, 5)}</td><td class="text-end">${p.min} min</td><td>${m180GpsEsShell(p.lugar) ? M180_GPS_ICONO_SHELL : ''}${m180GpsEsc(p.lugar) || '—'}${entTag}</td><td>${badge}<div class="text-muted" style="font-size:.82rem">${det}</div></td></tr>`;
+        // Ralentí: minutos con el motor encendido y el camión detenido (lo calcula Nexacol). Es una pista, no una prueba:
+        // motor encendido toda la parada se parece más a una espera en la cabina; apagado, a una descarga o una colación (dueño, 29-11-2026)
+        const ral = (p.ralentiMin !== null && p.ralentiMin !== undefined && Number.isFinite(Number(p.ralentiMin))) ? Number(p.ralentiMin) : null;
+        const ralTxt = ral === null ? '<span class="text-muted">—</span>' : `${ral} min`;
+        return `<tr><td><span class="m180-par-n">P${n}</span></td><td class="text-nowrap">${p.desde.slice(0, 5)}–${p.hasta.slice(0, 5)}</td><td class="text-end">${p.min} min</td><td class="text-end text-nowrap" title="Minutos con el motor encendido y el camión detenido">${ralTxt}</td><td>${m180GpsEsShell(p.lugar) ? M180_GPS_ICONO_SHELL : ''}${m180GpsEsc(p.lugar) || '—'}${entTag}</td><td>${badge}<div class="text-muted" style="font-size:.82rem">${det}</div></td></tr>`;
     }).join('');
-    host.innerHTML = `<div class="m180-rev-det-t">Paradas del camión ${patente} (${cmp.paradas.length}, desde 5 min)</div>
-        ${filasParadas ? `<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table align-middle mb-0 m180-par-tabla" style="font-size:.95rem"><thead><tr><th>N°</th><th>Hora</th><th class="text-end">Duración</th><th>Lugar</th><th>Libreta en ese tramo</th></tr></thead><tbody>${filasParadas}</tbody></table></div>` : '<div class="text-muted small">Sin paradas de 5 minutos o más fuera de la planta.</div>'}`;
+    const desdeMin = (g.parada_min !== null && g.parada_min !== undefined && Number.isFinite(Number(g.parada_min))) ? Number(g.parada_min) : null;   // lo que el servidor le pide a Nexacol
+    host.innerHTML = `<div class="m180-rev-det-t">Paradas del camión ${patente} (${cmp.paradas.length}${desdeMin !== null ? ', desde ' + desdeMin + ' min' : ''})</div>
+        ${filasParadas ? `<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table align-middle mb-0 m180-par-tabla" style="font-size:.95rem"><thead><tr><th>N°</th><th>Hora</th><th class="text-end">Duración</th><th class="text-end" title="Minutos con el motor encendido y el camión detenido">Motor encendido</th><th>Lugar</th><th>Libreta en ese tramo</th></tr></thead><tbody>${filasParadas}</tbody></table></div>` : `<div class="text-muted small">Sin paradas${desdeMin !== null ? ' de ' + desdeMin + ' minutos o más' : ''} fuera de la planta.</div>`}`;
     m180RevisionPintar();
 }
 

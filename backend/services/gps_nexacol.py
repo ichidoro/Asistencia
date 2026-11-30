@@ -142,7 +142,8 @@ async def recorrido_dia(vehiculo_id: str, fecha: str) -> Dict[str, Any]:
         "hay_datos": len(puntos) > 0,
         "todo_el_dia_en_planta": bool((data.get("casaMatriz") or {}).get("todoElDia")),
         "resumen": {k: res.get(k) for k in ("km", "velMax", "minMovimiento", "minTotal", "primero", "ultimo")},
-        "paradas": res.get("paradas") or [],
+        "paradas": res.get("paradas") or [],   # cada una trae ralentiMin: minutos con motor encendido y el camión detenido (lo calcula Nexacol)
+        "parada_min": PARADA_MIN_ASISTENCIA,   # desde cuántos minutos Nexacol cuenta una parada (lo dice la tabla de paradas)
         "slots_gps": calc["slots"],
         "planta": {k: (data.get("casaMatriz") or {}).get(src) for k, src in (("nombre", "nombre"), ("salidas", "salidas"))},
         "tramos_mov": tramos_movimiento(puntos),
