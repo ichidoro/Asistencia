@@ -3845,7 +3845,7 @@ const M180_GPS_COLOR = { 0: '#e5e7eb', 1: '#16a34a', 2: '#f59e0b' };
 // m180_gps_tok descarta la respuesta de un camión o de un día que ya no está en pantalla.
 let m180_gps_tok = 0;
 function m180GpsAviso(html) {
-    const r = document.getElementById('m180-gps-resultado');
+    const r = document.getElementById('m180-gps-aviso');
     if (r) r.innerHTML = html ? '<div class="small text-secondary">' + html + '</div>' : '';
 }
 function m180GpsLimpiar(estadoTxt) {
@@ -4037,62 +4037,55 @@ function m180GpsEntregasPintar() {
     const card = document.getElementById('m180-gps-entregas');
     if (!card) return;
     const d = m180_gps_ent;
+    m180OficinaPintar();
+    m180RevDetalleTexto();
     if (!d) { card.style.display = 'none'; return; }
-    const primera = card.style.display === 'none';
     card.style.display = '';
-    if (primera) { card.classList.remove('mx-entra'); void card.offsetWidth; card.classList.add('mx-entra'); }
     const body = document.getElementById('m180-ent-body'), sub = document.getElementById('m180-ent-sub');
     const esc = m180GpsEsc;
     if (d.cargando) {
         sub.textContent = 'Buscando las facturas de esta salida…';
-        body.innerHTML = '<div class="mx-skel" role="status"><span class="visually-hidden">Cargando facturas…</span>' + Array.from({ length: 4 }, (_, n) => `<div class="mx-skel-fila" style="--d:${n * 80}ms"><i></i><i></i><i></i><i></i><i></i><i></i></div>`).join('') + '</div>';
+        body.innerHTML = '<div class="mx-skel" role="status"><span class="visually-hidden">Cargando facturas…</span>' + Array.from({ length: 3 }, (_, n) => `<div class="mx-skel-fila" style="--d:${n * 80}ms"><i></i><i></i><i></i><i></i><i></i><i></i></div>`).join('') + '</div>';
         return;
     }
-    if (d.error) { sub.textContent = ''; body.innerHTML = `<div class="alert alert-warning py-2 small mb-0"><i class="bi bi-exclamation-triangle me-1"></i>No se pudieron cargar las facturas del camión: ${esc(d.error)}</div>`; return; }
-    sub.textContent = d.desde ? `Facturas emitidas el ${m180GpsFechaCorta(d.desde)} · calzadas por la patente ${esc(d.patente)}` : `Calzadas por la patente ${esc(d.patente)}`;
-    if (!d.salio) { body.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">El camión casi no se movió este día: no salió a repartir.</div>'; return; }
-    if (!d.entregas.length) { body.innerHTML = `<div class="alert alert-secondary py-2 small mb-0">No hay facturas emitidas para esta salida de ${esc(d.patente)}.</div>`; return; }
-    const r = d.resumen || {}, U = d.umbrales || { calza_m: 150, cerca_m: 500 };
-    // En el orden del recorrido del camión: a la hora de su parada; las que solo coinciden en la comuna, a la hora en que el camión llegó por primera vez a esa
-    // comuna; las de comunas donde no paró, al final.
-    const orden = e => (e.parada ? m180GpsSeg(e.parada.desde)
-        : (e.paradas_comuna && e.paradas_comuna.length ? Math.min(...e.paradas_comuna.map(p => m180GpsSeg(p.desde)))
-            : (e.paso && e.paso.pasadas && e.paso.pasadas.length ? m180GpsSeg(e.paso.pasadas[0].desde) : 99999)));
-    const entregas = d.entregas.slice().sort((a, b) => orden(a) - orden(b));
-    const kpi = (n, txt, k) => `<span class="m180-ent-kpi" style="--c:${M180_ENT_ESTADO[k].c};--bg:${M180_ENT_ESTADO[k].bg}"><b>${n}</b> ${txt}</span>`;
-    const filas = entregas.map((e, i) => {
-        const st = M180_ENT_ESTADO[e.estado] || M180_ENT_ESTADO.sin_ubicacion;
-        const pct = e.dist_m == null ? 0 : Math.min(e.dist_m, 1000) / 10;
-        const dir = [e.calle, e.comuna].filter(Boolean).map(esc).join(', ');
-        // Una fila corta: quién y dónde, cuál fue la parada (o por qué no hay) y un solo estado; el detalle sale al pasar el mouse sobre el estado
-        const hora = q => `${esc(String(q.desde).slice(0, 5))}–${esc(String(q.hasta).slice(0, 5))} · ${q.min} min`;
-        const par = e.parada
-            ? `<div class="m180-ent-hora" title="Parada P${e.parada_idx + 1} del recorrido (la numeración de la grilla y de la tabla de paradas)">${hora(e.parada)}</div>
-               ${e.dist_m != null
-                    ? `<div class="m180-ent-barra"><span style="width:${pct}%;background:${st.c}"></span><u style="left:${U.calza_m / 10}%"></u><u style="left:${U.cerca_m / 10}%"></u></div><small>${e.dist_m} m de la parada${e.aprendida ? ' · ubicación aprendida' : ''}</small>`
-                    : `<small class="m180-ent-lugar" title="${esc(e.parada.lugar)}">${esc(String(e.parada.lugar || '').split(',').slice(0, 2).join(',').trim())}</small>`}`
-            : (e.paradas_comuna && e.paradas_comuna.length
-                ? `<div class="m180-ent-hora text-muted">Sin parada identificada</div><small class="m180-ent-lugar" title="${esc(e.paradas_comuna.map(q => String(q.desde).slice(0, 5) + ' (' + q.min + ' min)').join(' · '))}">El camión paró ${e.paradas_comuna.length} ${e.paradas_comuna.length === 1 ? 'vez' : 'veces'} en ${esc(e.comuna)}</small>`
-                : '<div class="m180-ent-hora text-muted">El camión no paró en esa comuna</div>');
-        // Si no hay parada pero el recorrido pasó por la calle, se dice (el caso contrario no se muestra: «no se detectó» era ruido)
-        const ps = e.paso;
-        const unicos = arr => arr.filter((v, k, a) => a.indexOf(v) === k);
-        const pasoHtml = (!ps || ps.estado !== 'paso' || e.parada || ps.origen === 'parada') ? ''
-            : `<div class="m180-ent-paso es-si" title="${esc(ps.pasadas.map(x => x.nombre + ' ' + x.desde + '–' + x.hasta).join(' · '))}"><i class="bi bi-sign-turn-right-fill" aria-hidden="true"></i> Pasó por ${esc(unicos(ps.pasadas.map(x => x.nombre)).slice(0, 2).join(' y '))} a las ${esc(unicos(ps.pasadas.map(x => x.desde)).slice(0, 3).join(', '))}${ps.esquina ? ' · por la esquina' : ''}</div>`;
-        const tip = e.estado === 'calle' ? 'Hay una parada en la misma calle y comuna que la factura. El GPS no da el número ni la cuadra.' + (e.esquina && (e.coincide || []).length < 2 ? ' Es una esquina y la parada coincide solo con ' + (e.coincide || []).join(', ') + '.' : '')
-            : e.estado === 'calza' ? `La parada queda a menos de ${U.calza_m} m de la dirección del cliente.`
-            : e.estado === 'cercana' ? `La parada queda a menos de ${U.cerca_m} m de la dirección del cliente.`
-            : e.estado === 'comuna' ? 'El camión paró en esa comuna, pero ninguna parada nombra la calle de la factura.'
-            : e.estado === 'sin_parada' ? 'El camión no paró en la comuna de la factura.' : '';
-        return `<div class="m180-ent-fila" style="--d:${i * 55}ms;--c:${st.c};--bg:${st.bg}">
-            <span class="m180-ent-ic"><i class="bi ${st.ic}" aria-hidden="true"></i></span>
-            <div class="m180-ent-main"><div class="m180-ent-cli"><span class="m180-ent-n">${i + 1}</span>${esc(e.cliente || 'Sin cliente')}</div><div class="m180-ent-dir">${dir || 'Sin dirección'} · ${e.folios.map(f => 'Folio ' + esc(String(f).replace(/^DTE-JJV-Folio-/, ''))).join(', ')}</div>${pasoHtml}</div>
-            <div class="m180-ent-par">${par}</div>
-            <span class="m180-ent-badge" title="${esc(tip)}">${st.t}</span></div>`;
+    if (d.error) { sub.textContent = ''; body.innerHTML = '<div class="m180-par-cap">No se pudieron cargar las facturas del camión: ' + esc(d.error) + '</div>'; return; }
+    sub.textContent = d.desde ? 'Facturas emitidas el ' + m180GpsFechaCorta(d.desde) + ' · calzadas por la patente ' + d.patente : 'Calzadas por la patente ' + d.patente;
+    if (!d.salio) { body.innerHTML = '<div class="m180-par-cap">El camión casi no se movió este día: no salió a repartir.</div>'; return; }
+    if (!d.entregas.length) { body.innerHTML = '<div class="m180-par-cap">No hay facturas emitidas para esta salida de ' + esc(d.patente) + '.</div>'; return; }
+    // Las facturas que calzan con una parada ya están en la tabla de paradas; aquí quedan solo las que no tienen parada identificada
+    const sinPar = d.entregas.filter(e => !e.parada || !['calza', 'calle', 'cercana'].includes(e.estado));
+    const conPar = d.entregas.length - sinPar.length;
+    const filas = sinPar.map(e => {
+        const ofi = e.estado === 'sin_parada' || e.estado === 'lejos';
+        const st = ofi ? { t: 'Para la oficina', c: '#475569', bg: '#eef2f7' } : (M180_ENT_ESTADO[e.estado] || M180_ENT_ESTADO.sin_ubicacion);
+        const ps = e.paso && e.paso.estado === 'paso' && e.paso.origen !== 'parada' ? ' · pasó por ' + esc(m180Unicos(e.paso.pasadas.map(x => x.nombre)).slice(0, 2).join(' y ')) : '';
+        const dondeComuna = e.paradas_comuna && e.paradas_comuna.length ? 'el camión paró ' + e.paradas_comuna.length + ' ' + (e.paradas_comuna.length === 1 ? 'vez' : 'veces') + ' en ' + esc(e.comuna) : 'el camión no paró en esa comuna';
+        return '<li><div class="m180-fs-c"><b>' + esc(e.cliente || 'Sin cliente') + '</b><span>' + [e.calle, e.comuna].filter(Boolean).map(esc).join(', ') + ' · ' + e.folios.map(f => 'Folio ' + esc(String(f).replace(/^DTE-JJV-Folio-/, ''))).join(', ') + '</span></div>'
+            + '<span class="m180-fs-d">' + dondeComuna + ps + '</span><span class="m180-fs-b" style="--c:' + st.c + ';--bg:' + st.bg + '">' + st.t + '</span></li>';
     }).join('');
-    body.innerHTML = `<div class="m180-ent-kpis">${kpi(r.calle || 0, 'en la misma calle', 'calle')}${r.calza ? kpi(r.calza, 'calzan (≤ ' + U.calza_m + ' m)', 'calza') : ''}${r.cercana ? kpi(r.cercana, 'muy cercanas', 'cercana') : ''}${kpi(r.comuna || 0, 'solo en la comuna', 'comuna')}${kpi((r.lejos || 0) + (r.sin_parada || 0), 'sin parada', 'lejos')}${entregas.some(e => e.paso) ? kpi(entregas.filter(e => e.paso && e.paso.estado === 'paso').length, 'pasó por su calle', 'paso') : ''}<span class="m180-ent-nota">${r.total} ${r.total === 1 ? 'entrega' : 'entregas'} · «misma calle» = la calle y la comuna de la factura están en la dirección de una parada (el GPS no da el número)</span></div><div class="m180-ent-lista">${filas}</div>`;
+    body.innerHTML = '<div class="m180-fs-cab">' + conPar + ' de ' + d.entregas.length + ' facturas calzan con una parada (están en la tabla).' + (sinPar.length ? ' Sin parada identificada:' : '') + '</div>'
+        + (filas ? '<ul class="m180-fs">' + filas + '</ul>' : '');
 }
+
 function m180GpsFechaCorta(iso) { const p = String(iso || '').split('-'); return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : iso; }
+
+// «Oficina»: facturas con la patente del camión en comunas donde no paró, o lejos de toda parada. Es para facturación y bodega, no para el chofer:
+// un botón gris en la banda, sin rojo, que se abre al pulsarlo (dueño, 29-11-2026).
+function m180OficinaPintar() {
+    const b = document.getElementById('m180-ofi-btn'), n = document.getElementById('m180-ofi-n'), p = document.getElementById('m180-ofi-panel');
+    if (!b || !p) return;
+    const d = m180_gps_ent;
+    const malas = d && Array.isArray(d.entregas) ? d.entregas.filter(e => e.estado === 'sin_parada' || e.estado === 'lejos') : [];
+    b.hidden = !malas.length;
+    if (!malas.length) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); p.innerHTML = ''; return; }
+    if (n) n.textContent = String(malas.length);
+    const esc = m180GpsEsc;
+    p.innerHTML = '<div class="m180-ofi-t">Para revisar con facturación y bodega</div><ul>' + malas.map(e => '<li><b>' + esc(e.cliente || 'Sin cliente') + '</b> · ' + [e.calle, e.comuna].filter(Boolean).map(esc).join(', ')
+        + ' · ' + e.folios.map(f => 'Folio ' + esc(String(f).replace(/^DTE-JJV-Folio-/, ''))).join(', ') + '<span>'
+        + (e.estado === 'sin_parada' ? 'La factura quedó con la patente ' + esc(d.patente) + ', pero el camión no paró en esa comuna.' : 'La factura quedó con la patente ' + esc(d.patente) + ', pero ninguna parada quedó cerca de esa dirección.')
+        + '</span></li>').join('') + '</ul>';
+}
+
 
 // Patentes de la plataforma de GPS (una vez por sesión); recuerda la última elegida para ese empleado.
 async function m180GpsCargarVehiculos() {
@@ -4163,9 +4156,11 @@ function m180GpsComparar() {
     let juzgados = 0, fallan = 0;
     for (let i = 0; i < 96; i++) {
         const act = sl[i] || 0, gp = g.slots_gps[i];
-        if (gp === 0 || act === 3) continue;
+        if (gp === 0) continue;
+        if (act === 3 && gp !== 1) continue;   // auxiliares con el camión detenido: el GPS no sabe qué se hizo, manda la libreta
         juzgados++;
         if (act === 1 && gp === 2) marca[i] = 'cond_detenido';
+        else if (act === 3 && gp === 1) marca[i] = 'aux_mov';   // con el camión andando el chofer manejaba (dueño, 29-11-2026)
         else if ((act === 2 || act === 4) && gp === 1) marca[i] = 'espera_mov';
         else if (act === 0 && gp === 1) marca[i] = 'sin_libreta_mov';
         if (marca[i]) fallan++;
@@ -4188,7 +4183,7 @@ function m180GpsComparar() {
     return { marca, juzgados, fallan, rangos, paradas };
 }
 
-// Detalle de las paradas del camión (lo de arriba lo dice «cosas por revisar»)
+// Detalle de las paradas del camión, dentro de «Ver las paradas y las facturas del día» (lo de arriba lo dicen los momentos)
 function m180GpsPintar() {
     const host = document.getElementById('m180-gps-resultado');
     if (!host || !m180_gps) return;
@@ -4196,29 +4191,248 @@ function m180GpsPintar() {
     const patente = m180GpsEsc(g.vehiculo && g.vehiculo.patente);
     if (!g.hay_datos) {
         m180GpsTabla(null);
-        host.innerHTML = `<div class="alert alert-secondary py-2 small mb-0">${g.todo_el_dia_en_planta ? 'El camión estuvo todo el día dentro de la planta.' : 'El GPS no tiene datos de ' + patente + ' en este día.'}</div>`;
+        host.innerHTML = '';
+        m180GpsAviso(g.todo_el_dia_en_planta ? 'El camión ' + patente + ' estuvo todo el día dentro de la planta.' : 'El GPS no tiene datos de ' + patente + ' en este día.');
         m180RevisionPintar();
         return;
     }
     const cmp = m180GpsComparar();
     m180GpsTabla(g);
+    // Una parada va en rojo solo si es parte de un momento y ahí la libreta dice conducción: así la tabla dice lo mismo que los momentos
+    const M = m180MomentosCalc();
+    const momDe = n => M.momentos.find(m => m.pars.some(q => q.n === n)) || null;
     const filasParadas = cmp.paradas.map(({ n, p, m, estado }) => {
-        const badge = estado === 'cond' ? `<span class="badge bg-danger">libreta: conducción</span>`
-            : estado === 'sin' ? `<span class="badge bg-warning text-dark">libreta: sin registrar</span>` : `<span class="badge bg-success">calza</span>`;
-        const det = [m[2] ? `${Math.round(m[2])} min espera` : '', m[4] ? `${Math.round(m[4])} min descanso` : '', m[3] ? `${Math.round(m[3])} min aux.` : '', m[1] ? `${Math.round(m[1])} min conducción` : '', m[0] ? `${Math.round(m[0])} min sin registrar` : ''].filter(Boolean).join(' · ');
+        const mom = momDe(n), menor = !mom && M.menores.some(x => x.pars.some(q => q.n === n));
+        const dom = [[3, 'auxiliares'], [2, 'espera'], [4, 'descanso']].sort((x, y) => m[y[0]] - m[x[0]])[0];
+        const pill = (k, t) => '<span class="m180-rev-pill es-' + k + '">' + t + '</span>';
+        const badge = estado === 'cond' ? pill(mom ? 'mal' : 'neu', 'Libreta: conducción') : estado === 'sin' ? pill(mom ? 'rev' : 'neu', 'Sin anotar') : pill('ok', 'Libreta: ' + dom[1]);
         const ent = m180_gps_ent && m180_gps_ent.paradas && m180_gps_ent.paradas[n - 1];
-        const entTag = ent ? '<div class="m180-ent-tag es-' + ent.estado + '"><i class="bi bi-box-seam-fill"></i> ' + (ent.estado === 'calle' ? 'Misma calle' : 'Entrega') + ': '
-            + m180GpsEsc(ent.cliente || '') + (ent.dist_m != null ? ' · ' + ent.dist_m + ' m' : '') + '</div>' : '';
-        // Ralentí: minutos con el motor encendido y el camión detenido (lo calcula Nexacol). Es una pista, no una prueba:
-        // motor encendido toda la parada se parece más a una espera en la cabina; apagado, a una descarga o una colación (dueño, 29-11-2026)
+        const entTag = ent ? '<span class="m180-par-ent">' + m180GpsEsc(ent.cliente || '') + (ent.dist_m != null ? ' · ' + ent.dist_m + ' m' : ent.estado === 'calle' ? ' · misma calle' : '') + '</span>' : '';
+        // Ralentí: minutos con el motor encendido y el camión detenido (lo calcula Nexacol). Es una pista, no una prueba (dueño, 29-11-2026)
         const ral = (p.ralentiMin !== null && p.ralentiMin !== undefined && Number.isFinite(Number(p.ralentiMin))) ? Number(p.ralentiMin) : null;
-        const ralTxt = ral === null ? '<span class="text-muted">—</span>' : `${ral} min`;
-        return `<tr><td><span class="m180-par-n">P${n}</span></td><td class="text-nowrap">${p.desde.slice(0, 5)}–${p.hasta.slice(0, 5)}</td><td class="text-end">${p.min} min</td><td class="text-end text-nowrap" title="Minutos con el motor encendido y el camión detenido">${ralTxt}</td><td>${m180GpsEsShell(p.lugar) ? M180_GPS_ICONO_SHELL : ''}${m180GpsEsc(p.lugar) || '—'}${entTag}</td><td>${badge}<div class="text-muted" style="font-size:.82rem">${det}</div></td></tr>`;
+        const ralTxt = ral === null ? '<span class="text-muted">—</span>' : (ral === 0 ? 'apagado' : ral + ' min');
+        const ref = mom ? '<span class="m180-par-ref" title="Momento ' + mom.n + '">' + mom.n + '</span>' : menor ? '<span class="m180-par-ref es-menor" title="Menor">·</span>' : '';
+        return '<tr class="' + (mom ? 'es-mom' : '') + '"><td><span class="m180-par-n">P' + n + '</span>' + ref + '</td><td class="m180-par-h">' + p.desde.slice(0, 5) + '–' + p.hasta.slice(0, 5) + '</td><td class="m180-par-h text-end">' + p.min + ' min</td>'
+            + '<td class="m180-par-h text-end" title="Minutos con el motor encendido y el camión detenido">' + ralTxt + '</td>'
+            + '<td class="m180-par-lg" title="' + m180GpsEsc(p.lugar) + '">' + (m180GpsEsShell(p.lugar) ? M180_GPS_ICONO_SHELL : '') + m180GpsEsc(m180LugarCorto(p.lugar) || '—') + entTag + '</td><td>' + badge + '</td></tr>';
     }).join('');
     const desdeMin = (g.parada_min !== null && g.parada_min !== undefined && Number.isFinite(Number(g.parada_min))) ? Number(g.parada_min) : null;   // lo que el servidor le pide a Nexacol
-    host.innerHTML = `<div class="m180-rev-det-t">Paradas del camión ${patente} (${cmp.paradas.length}${desdeMin !== null ? ', desde ' + desdeMin + ' min' : ''})</div>
-        ${filasParadas ? `<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table align-middle mb-0 m180-par-tabla" style="font-size:.95rem"><thead><tr><th>N°</th><th>Hora</th><th class="text-end">Duración</th><th class="text-end" title="Minutos con el motor encendido y el camión detenido">Motor encendido</th><th>Lugar</th><th>Libreta en ese tramo</th></tr></thead><tbody>${filasParadas}</tbody></table></div>` : `<div class="text-muted small">Sin paradas${desdeMin !== null ? ' de ' + desdeMin + ' minutos o más' : ''} fuera de la planta.</div>`}`;
+    host.innerHTML = '<div class="m180-par-cap">' + cmp.paradas.length + ' ' + (cmp.paradas.length === 1 ? 'parada' : 'paradas') + (desdeMin !== null ? ' desde ' + desdeMin + ' min' : '') + ' · motor = minutos con el motor encendido y el camión detenido · con su factura cuando calza</div>'
+        + (filasParadas ? '<div class="m180-par-scroll"><table class="table align-middle mb-0 m180-par-tabla"><thead><tr><th>N°</th><th>Hora</th><th class="text-end">Duración</th><th class="text-end">Motor</th><th>Lugar</th><th>Libreta</th></tr></thead><tbody>' + filasParadas + '</tbody></table></div>'
+            : '<div class="m180-par-cap">Sin paradas' + (desdeMin !== null ? ' de ' + desdeMin + ' minutos o más' : '') + ' fuera de la planta.</div>');
     m180RevisionPintar();
+}
+
+// ── Momentos bajo la libreta (propuesta A, dueño, 29-11-2026) ────────────────────────────────────────────────────────────────────────────────
+// Las diferencias con el GPS que están juntas en el día se agrupan en un «momento»: una pregunta para el chofer, la hora ampliada (libreta y GPS
+// tramo a tramo) y las paradas de ese rato. Reglas; todo número de corte viene de Configuración (m180_revision_ctx.limites):
+//  · diferencia por tramo de 15 min (m180GpsComparar): conducción con el camión detenido; tareas auxiliares, espera, descanso o nada anotado con el
+//    camión andando. Las auxiliares con el camión detenido no se revisan: el GPS no sabe qué se hizo, manda la libreta.
+//  · se unen en un momento las diferencias separadas por `union_tramos` tramos sin diferencia o menos (sin el ajuste, cada racha es un momento).
+//  · lo que la libreta anota después de que el camión volvió a la planta (o antes de que saliera) más allá de `tolerancia_min`, y lo que falta anotar al
+//    comienzo o al final del día, se suma al momento vecino si queda a `union_tramos` o menos; si no, es un momento aparte.
+//  · un momento de `menor_tramos` tramos o menos, sin nada más, es «menor» y va en gris.
+//  · la hora de un momento de solo «conducción con el camión detenido» se extiende a las paradas que lo cubren (la hora exacta de la parada).
+const M180_ACT_TXT = { 1: 'conducción', 2: 'espera', 3: 'tareas auxiliares', 4: 'descanso' };
+const M180_MOVIENDO = ['aux_mov', 'espera_mov', 'sin_libreta_mov'];
+function m180ComunaDe(lugar) {
+    const p = String(lugar || '').split(',').map(s => s.trim()).filter(Boolean);
+    const i = p.findIndex(s => /^Regi[oó]n\b/i.test(s));
+    return i > 0 ? p[i - 1] : '';
+}
+function m180LugarCorto(lugar) { return String(lugar || '').split(',').map(s => s.trim()).filter(s => s && !/^Regi[oó]n\b/i.test(s) && s !== 'Chile').slice(0, 3).join(', '); }
+function m180ListaY(xs) { xs = xs.filter(Boolean); return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1] : (xs[0] || ''); }
+function m180Unicos(xs) { return xs.filter((x, i) => x && xs.indexOf(x) === i); }
+
+function m180MomentosCalc() {
+    const out = { momentos: [], menores: [], involucradas: new Set(), sinRevisar: [] };
+    const g = m180_gps;
+    if (!g || !g.hay_datos) return out;
+    const sl = (m180_slots || []).map(Number);
+    const lim = (m180_revision_ctx && m180_revision_ctx.limites) || {};
+    const tol = lim.tolerancia_min, uni = lim.union_tramos, men = lim.menor_tramos;
+    if (uni == null) out.sinRevisar.push('unir diferencias en momentos (falta configurar el ajuste)');
+    if (men == null) out.sinRevisar.push('momentos menores (falta configurar el ajuste)');
+    const U = uni == null ? 0 : uni;
+    const cmp = m180GpsComparar();
+    const r = g.resumen || {};
+    const sal = r.primero ? m180GpsSeg(r.primero) / 60 : NaN, lle = r.ultimo ? m180GpsSeg(r.ultimo) / 60 : NaN;
+    // 1. Rachas de diferencias, unidas cuando las separan U tramos o menos
+    const grupos = [];
+    for (let i = 0; i < 96; i++) {
+        if (!cmp.marca[i]) continue;
+        const gr = grupos[grupos.length - 1];
+        if (gr && i - gr.hasta <= U) { gr.tramos.push(i); gr.hasta = i + 1; }
+        else grupos.push({ desde: i, hasta: i + 1, tramos: [i], bloques: [] });
+    }
+    // 2. Inicio y término de la libreta contra la salida y el regreso del camión
+    const trabajo = sl.map((v, i) => (v === 1 || v === 2 || v === 3) ? i : -1).filter(i => i >= 0);
+    if (trabajo.length && tol != null) {
+        const ini = trabajo[0] * 15, fin = (trabajo[trabajo.length - 1] + 1) * 15;
+        const bloques = [];
+        if (Number.isFinite(sal)) {
+            if (sal - ini > tol) bloques.push({ tipo: 'antes', de: ini, a: sal });
+            else if (ini - sal > tol) bloques.push({ tipo: 'falta_ini', de: sal, a: ini });
+        }
+        if (Number.isFinite(lle)) {
+            if (fin - lle > tol) bloques.push({ tipo: 'despues', de: lle, a: fin });
+            else if (lle - fin > tol) bloques.push({ tipo: 'falta_fin', de: fin, a: lle });
+        }
+        bloques.forEach(b => {
+            const bs = Math.floor(b.de / 15), be = Math.ceil(b.a / 15);
+            const gr = grupos.find(x => Math.max(0, bs - x.hasta, x.desde - be) <= U);
+            if (gr) { gr.bloques.push(b); gr.desde = Math.min(gr.desde, bs); gr.hasta = Math.max(gr.hasta, be); }
+            else grupos.push({ desde: bs, hasta: be, tramos: [], bloques: [b] });
+        });
+        grupos.sort((x, y) => x.desde - y.desde);
+    }
+    // 3. Cada grupo es un momento: su hora, sus paradas, si es menor y sus textos
+    const paradas = (g.paradas || []).map((p, k) => ({ n: k + 1, p, de: m180GpsSeg(p.desde) / 60, a: Math.max(m180GpsSeg(p.hasta) / 60, m180GpsSeg(p.desde) / 60 + 1) }));
+    const entDe = n => (m180_gps_ent && m180_gps_ent.paradas && m180_gps_ent.paradas[n - 1]) || null;
+    let num = 0;
+    grupos.forEach(gr => {
+        const tipos = new Set(gr.tramos.map(i => cmp.marca[i]));
+        let de = Math.min(...gr.tramos.map(i => i * 15), ...gr.bloques.map(b => b.de));
+        let a = Math.max(...gr.tramos.map(i => (i + 1) * 15), ...gr.bloques.map(b => b.a));
+        const cruzan = (x, y) => paradas.filter(q => q.de < y && q.a > x);
+        if (tipos.size === 1 && tipos.has('cond_detenido') && !gr.bloques.length) {
+            const c = cruzan(de, a);
+            if (c.length) { de = Math.min(de, c[0].de); a = Math.max(a, c[c.length - 1].a); }
+        }
+        const pars = cruzan(de, a);
+        const vecinas = pars.length ? [] : [
+            ...paradas.filter(q => q.a <= de && q.a >= de - 15).slice(-1).map(q => ({ ...q, rel: 'antes de este rato' })),
+            ...paradas.filter(q => q.de >= a && q.de <= a + 15).slice(0, 1).map(q => ({ ...q, rel: 'después de este rato' }))];
+        const menor = !gr.bloques.length && men != null && men > 0 && gr.tramos.length <= men;
+        const net = gr.tramos.reduce((s, i) => s + (M180_MOVIENDO.includes(cmp.marca[i]) ? 15 : cmp.marca[i] === 'cond_detenido' ? -15 : 0), 0);
+        const m = { de, a, tramos: gr.tramos, bloques: gr.bloques, tipos, pars, vecinas, menor, net, marca: cmp.marca, sal, lle };
+        pars.forEach(q => out.involucradas.add(q.n));
+        m180MomentoTextos(m, sl, entDe, paradas);
+        if (menor) out.menores.push(m); else { m.n = ++num; out.momentos.push(m); }
+    });
+    return out;
+}
+
+// La pregunta, el porqué y las etiquetas de un momento. Textos con cifras armados con comillas (el compresor borra espacios de un `${}` anidado).
+function m180MomentoTextos(m, sl, entDe, paradas) {
+    const h = m180RevHora, d = m180RevDurTxt;
+    const actsEn = idx => m180Unicos(idx.map(i => M180_ACT_TXT[sl[i]]));
+    const bDe = t => m.bloques.find(b => b.tipo === t);
+    const despues = bDe('despues'), antes = bDe('antes'), faltaFin = bDe('falta_fin'), faltaIni = bDe('falta_ini');
+    const slotsDe = b => { const xs = []; for (let i = Math.floor(b.de / 15); i < Math.ceil(b.a / 15); i++) xs.push(i); return xs; };
+    const T = m.tipos, tr0 = m.tramos.length ? m.tramos[0] * 15 : m.de, trZ = m.tramos.length ? (m.tramos[m.tramos.length - 1] + 1) * 15 : m.a;
+    const principal = m.pars.slice().sort((x, y) => (y.p.min || 0) - (x.p.min || 0))[0] || null;
+    const motorTxt = q => { const ral = Number(q.p.ralentiMin); if (q.p.ralentiMin == null || !Number.isFinite(ral)) return ''; return ral === 0 ? ', con el motor apagado' : (ral >= (q.p.min || 0) ? ', con el motor encendido todo el rato' : ', con el motor encendido ' + ral + ' de ' + q.p.min + ' min'); };
+    const entTxt = q => { const e = entDe(q.n); return e ? (e.estado === 'calle' ? ', en la calle de la factura de ' : ', en la entrega de ') + m180GpsEsc(e.cliente || '') : ''; };
+    let q = '', why = '';
+    if (!m.tramos.length) {
+        if (despues) { q = '¿Qué tareas hizo en la planta de ' + h(despues.de) + ' a ' + h(despues.a) + '?'; why = 'El camión volvió a la planta a las ' + h(despues.de) + ' y la libreta sigue con ' + m180ListaY(actsEn(slotsDe(despues))) + ' hasta las ' + h(despues.a) + '. El GPS no ve dentro de la planta: si fueron tareas allí, está bien.'; }
+        else if (antes) { q = '¿Qué hizo en la planta antes de salir, de ' + h(antes.de) + ' a ' + h(antes.a) + '?'; why = 'La libreta empieza a las ' + h(antes.de) + ' y el camión salió de la planta a las ' + h(antes.a) + '. El GPS no ve dentro de la planta: si fueron tareas de carga, está bien.'; }
+        else if (faltaFin) { q = '¿A qué hora terminó la jornada?'; why = 'El camión volvió a la planta a las ' + h(faltaFin.a) + ' y la libreta termina a las ' + h(faltaFin.de) + ': faltan ' + d(faltaFin.a - faltaFin.de) + ' al final del día.'; }
+        else if (faltaIni) { q = '¿A qué hora empezó la jornada?'; why = 'El camión salió de la planta a las ' + h(faltaIni.de) + ' y la libreta empieza a las ' + h(faltaIni.a) + ': faltan ' + d(faltaIni.a - faltaIni.de) + ' al comienzo del día.'; }
+    } else if (T.size === 1 && T.has('cond_detenido')) {
+        const com = principal ? m180ComunaDe(principal.p.lugar) : '';
+        q = '¿Qué hizo' + (com ? ' en ' + m180GpsEsc(com) : '') + ' de ' + h(m.de) + ' a ' + h(m.a) + '?';
+        why = 'La libreta dice conducción de ' + h(tr0) + ' a ' + h(trZ) + ', pero el camión estuvo detenido' + (principal ? ' ' + d(principal.p.min || 0) + motorTxt(principal) + entTxt(principal) : '') + '.';
+    } else if (T.size === 1 && T.has('espera_mov')) {
+        const acts = actsEn(m.tramos);
+        q = (acts.includes('descanso') ? '¿Paró a descansar' : '¿Estuvo esperando') + ' entre las ' + h(tr0) + ' y las ' + h(trZ) + '?';
+        why = 'La libreta dice ' + m180ListaY(acts) + ', pero el camión iba andando.';
+    } else if (T.size === 1 && T.has('aux_mov')) {
+        q = despues ? '¿Volvió manejando de ' + h(tr0) + ' a ' + h(despues.de) + '?' : '¿Iba manejando entre las ' + h(tr0) + ' y las ' + h(trZ) + '?';
+        why = 'La libreta dice tareas auxiliares, pero el camión iba andando' + (despues ? ' de vuelta hasta la planta' : '') + '.';
+    } else if (T.size === 1 && T.has('sin_libreta_mov')) {
+        q = '¿Qué hizo entre las ' + h(tr0) + ' y las ' + h(trZ) + '?';
+        why = 'Falta anotar ese rato en la libreta: el camión iba andando.';
+    } else {
+        const mov = m.tramos.filter(i => m180_gps.slots_gps[i] === 1).length, det = m.tramos.length - mov;
+        const coms = m180Unicos(m.pars.map(x => m180ComunaDe(x.p.lugar)));
+        q = '¿Qué hizo entre las ' + h(tr0) + ' y las ' + h(trZ) + '?';
+        why = 'La libreta alterna ' + m180ListaY(actsEn(m.tramos)) + ', pero el camión ' + (mov >= det ? 'iba andando' + (m.pars.length ? ' entre paradas cortas' : '') : 'estuvo detenido') + (coms.length ? ' en ' + m180GpsEsc(m180ListaY(coms)) : '') + '.';
+    }
+    if (m.tramos.length && despues) why += ' Después de volver, a las ' + h(despues.de) + ', la libreta sigue con ' + m180ListaY(actsEn(slotsDe(despues))) + ' hasta las ' + h(despues.a) + '.';
+    if (m.tramos.length && antes) why += ' Antes de salir de la planta, a las ' + h(antes.a) + ', la libreta ya marca ' + m180ListaY(actsEn(slotsDe(antes))) + ' desde las ' + h(antes.de) + '.';
+    if (m.tramos.length && faltaFin) why += ' Además, la libreta termina a las ' + h(faltaFin.de) + ' y el camión volvió a las ' + h(faltaFin.a) + '.';
+    if (m.tramos.length && faltaIni) why += ' Además, el camión salió a las ' + h(faltaIni.de) + ' y la libreta empieza a las ' + h(faltaIni.a) + '.';
+    // Menor: un tramo suelto; entre dos paradas puede ser el traslado entre ellas
+    if (m.menor) {
+        const pre = paradas.filter(x => x.a >= m.de - 15 && x.a <= m.de + 15).slice(-1)[0], post = paradas.filter(x => x.de >= m.a - 15 && x.de <= m.a + 15 && (!pre || x.n !== pre.n))[0];
+        const mov = m.tramos.some(i => m180_gps.slots_gps[i] === 1);
+        m.menorTxt = d(m.tramos.length * 15) + ' con ' + m180ListaY(actsEn(m.tramos)) + ' y el camión ' + (mov ? 'andando' : 'detenido')
+            + (pre && post ? ', entre las paradas P' + pre.n + ' y P' + post.n + (mov ? '. Puede ser el traslado entre las dos.' : '.') : '.');
+    }
+    m.q = q; m.why = why.replace(/\.\.(\s|$)/g, '.$1');   // un cliente que termina en «Ltda.» no deja dos puntos
+    m.pills = [];
+    if (m.tramos.length) m.pills.push(d(m.tramos.length * 15) + (m.tramos.length === 1 ? ' no cuadra' : ' no cuadran'));
+    if (despues) m.pills.push(d(despues.a - despues.de) + ' después de volver');
+    if (antes) m.pills.push(d(antes.a - antes.de) + ' antes de salir');
+    if (faltaFin) m.pills.push('faltan ' + d(faltaFin.a - faltaFin.de) + ' al final');
+    if (faltaIni) m.pills.push('faltan ' + d(faltaIni.a - faltaIni.de) + ' al comienzo');
+}
+
+// La hora ampliada de un momento: libreta y GPS tramo a tramo, las paradas a su hora exacta y la salida o el regreso a la planta
+function m180MomentoZoom(m) {
+    const sl = (m180_slots || []).map(Number), gs = m180_gps.slots_gps || [];
+    const w0 = Math.max(0, Math.floor(m.de / 15) - 1), w1 = Math.min(96, Math.ceil(m.a / 15) + 1), n = w1 - w0, tot = n * 15;
+    const enBloque = i => m.bloques.some(b => i >= Math.floor(b.de / 15) && i < Math.ceil(b.a / 15));
+    const cols = 'grid-template-columns:repeat(' + n + ',minmax(0,1fr))';
+    const lib = [], gps = [], tk = [];
+    for (let i = w0; i < w1; i++) {
+        const x = m.marca[i] ? ' es-x' : '';
+        const a = sl[i];
+        lib.push('<span class="m180-mz-c' + x + (enBloque(i) && !m.marca[i] ? ' es-x' : '') + '" style="background:' + (a ? M180_ACTIVIDADES[a].color : '#eef2f7') + '" title="' + m180GpsHora(i) + ' · libreta: ' + (M180_ACT_TXT[a] || 'sin anotar') + '"></span>');
+        const v = gs[i], planta = (Number.isFinite(m.lle) && i * 15 >= m.lle) || (Number.isFinite(m.sal) && (i + 1) * 15 <= m.sal);
+        const st = v === 1 ? 'background:' + M180_GPS_COLOR[1] : v === 2 ? 'background:' + M180_GPS_COLOR[2] : '';
+        gps.push('<span class="m180-mz-c' + x + (v ? '' : planta ? ' es-planta' : ' es-vacio') + '" style="' + st + '" title="' + m180GpsHora(i) + ' · GPS: ' + (v === 1 ? 'andando' : v === 2 ? 'detenido' : planta ? 'en la planta' : 'sin dato') + '"></span>');
+        tk.push('<span>' + (n <= 8 || i % 4 === 0 ? m180GpsHora(i) : '') + '</span>');
+    }
+    const pos = min => Math.max(0, Math.min(100, (min - w0 * 15) / tot * 100));
+    const marcas = (m180_gps.paradas || []).map((p, k) => ({ k: k + 1, de: m180GpsSeg(p.desde) / 60, a: m180GpsSeg(p.hasta) / 60 })).filter(q => q.a > w0 * 15 && q.de < w1 * 15)
+        .map(q => { const l = pos(q.de), w = Math.max(1.2, pos(q.a) - l); return '<span class="m180-mz-p" style="left:' + l + '%;width:' + w + '%" title="P' + q.k + ' ' + m180RevHora(q.de) + '–' + m180RevHora(q.a) + '">' + (w >= 5 ? 'P' + q.k : '') + '</span>'; });
+    if (Number.isFinite(m.lle) && m.lle >= w0 * 15 && m.lle <= w1 * 15) marcas.push('<span class="m180-mz-p es-planta" style="left:' + pos(m.lle) + '%">volvió ' + m180RevHora(m.lle) + '</span>');
+    if (Number.isFinite(m.sal) && m.sal >= w0 * 15 && m.sal <= w1 * 15) marcas.push('<span class="m180-mz-p es-planta" style="left:' + pos(m.sal) + '%">salió ' + m180RevHora(m.sal) + '</span>');
+    return '<div class="m180-mz" aria-hidden="true"><div class="m180-mz-t"><span>' + m180GpsHora(w0) + ' a ' + m180GpsHora(w1 % 96) + ', de 15 en 15 min</span><span><span class="m180-mz-x"></span>no cuadra</span></div>'
+        + '<div class="m180-mz-r"><span class="m180-mz-k">Libreta</span><div class="m180-mz-cs" style="' + cols + '">' + lib.join('') + '</div></div>'
+        + '<div class="m180-mz-r"><span class="m180-mz-k">GPS</span><div class="m180-mz-cs" style="' + cols + '">' + gps.join('') + '</div></div>'
+        + '<div class="m180-mz-r"><span class="m180-mz-k">Paradas</span><div class="m180-mz-ps">' + marcas.join('') + '</div></div>'
+        + '<div class="m180-mz-r"><span></span><div class="m180-mz-ts" style="' + cols + '">' + tk.join('') + '</div></div></div>';
+}
+
+function m180MomentoHtml(m) {
+    const fila = q => {
+        const e = m180_gps_ent && m180_gps_ent.paradas && m180_gps_ent.paradas[q.n - 1];
+        const ral = Number(q.p.ralentiMin), hayRal = q.p.ralentiMin != null && Number.isFinite(ral);
+        const motor = !hayRal ? '' : ral === 0 ? '<span class="m180-mo-mt es-off">motor apagado</span>' : '<span class="m180-mo-mt' + (ral >= (q.p.min || 0) ? ' es-on' : '') + '">motor ' + ral + (ral >= (q.p.min || 0) ? ' de ' + q.p.min : '') + ' min</span>';
+        return '<li><span class="m180-par-n">P' + q.n + '</span><span class="m180-mo-tm">' + String(q.p.desde).slice(0, 5) + ' · ' + q.p.min + ' min</span>'
+            + '<span class="m180-mo-lg" title="' + m180GpsEsc(q.p.lugar) + '">' + m180GpsEsc(m180LugarCorto(q.p.lugar)) + (e ? ' · entrega ' + m180GpsEsc(e.cliente || '') : '') + (q.rel ? ' · ' + q.rel : '') + '</span>' + motor + '</li>';
+    };
+    const ev = m.pars.length ? m.pars : m.vecinas;
+    return '<li class="m180-mo"><span class="m180-mo-n">' + m.n + '</span><div class="m180-mo-c">'
+        + '<div class="m180-mo-when">' + m180RevTramo(Math.floor(m.de / 15), Math.ceil(m.a / 15), m180RevHora(m.de) + ' – ' + m180RevHora(m.a)) + m.pills.map(p => '<span class="m180-rev-pill es-rev">' + p + '</span>').join('') + '</div>'
+        + '<p class="m180-mo-q">' + m.q + '</p><p class="m180-mo-w">' + m.why + '</p>'
+        + (ev.length ? '<ul class="m180-mo-ev">' + ev.map(fila).join('') + '</ul>' : '') + '</div>' + m180MomentoZoom(m) + '</li>';
+}
+
+window.m180DetalleToggle = function () {
+    const b = document.getElementById('m180-rev-mas'), p = document.getElementById('m180-rev-detalle');
+    if (!b || !p) return;
+    p.hidden = !p.hidden;
+    b.setAttribute('aria-expanded', p.hidden ? 'false' : 'true');
+    b.classList.toggle('es-abierto', !p.hidden);
+};
+window.m180OfiToggle = function () {
+    const b = document.getElementById('m180-ofi-btn'), p = document.getElementById('m180-ofi-panel');
+    if (!b || !p) return;
+    p.hidden = !p.hidden;
+    b.setAttribute('aria-expanded', p.hidden ? 'false' : 'true');
+};
+// El texto del botón que abre las paradas y facturas del día
+function m180RevDetalleTexto() {
+    const b = document.getElementById('m180-rev-mas-t');
+    if (!b) return;
+    const np = m180_gps && m180_gps.hay_datos ? (m180_gps.paradas || []).length : 0;
+    const nf = m180_gps_ent && Array.isArray(m180_gps_ent.entregas) ? m180_gps_ent.entregas.length : 0;
+    b.textContent = np || nf ? 'Ver las ' + np + ' ' + (np === 1 ? 'parada' : 'paradas') + (nf ? ' y las ' + nf + ' ' + (nf === 1 ? 'factura' : 'facturas') : '') + ' del día' : 'Ver las paradas y las facturas del día';
 }
 
 // ── «Cosas por revisar» (pedido del dueño, 05-11-2026) ─────────────────────────────────────────────────────────────────────────────────
@@ -4234,7 +4448,7 @@ function m180RevHora(min) { const m = Math.floor(min); return String(Math.floor(
 function m180RevDur(min) { min = Math.round(Math.abs(min)); return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
 function m180RevDurTxt(min) { min = Math.round(Math.abs(min)); const h = Math.floor(min / 60), m = min % 60; return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m || !h ? m + ' min' : ''); }
 function m180RevPill(k) { const e = M180_REV_EST[k]; return `<span class="m180-rev-pill es-${k}"><i class="bi ${e.i}" aria-hidden="true"></i>${e.t}</span>`; }
-function m180RevTramo(de, a) { return `<button type="button" class="m180-rev-tramo" onclick="window.m180MarcarTramo(${de}, ${a})" title="Marcar este tramo en las líneas de tiempo">${m180GpsHora(de)}–${m180GpsHora(a)}</button>`; }
+function m180RevTramo(de, a, txt) { return '<button type="button" class="m180-rev-tramo" onclick="window.m180MarcarTramo(' + de + ', ' + a + ')" title="Marcar este tramo en las líneas de tiempo">' + (txt || m180GpsHora(de) + '–' + m180GpsHora(a)) + '</button>'; }
 
 function m180RevisionPintar() {
     const host = document.getElementById('m180-revision');
@@ -4248,38 +4462,36 @@ function m180RevisionPintar() {
     L.efec = L.cond + L.aux;
     const trabajo = sl.map((v, i) => (v === 1 || v === 2 || v === 3) ? i : -1).filter(i => i >= 0);
     const g = m180_gps && m180_gps.hay_datos ? m180_gps : null;
-    const cmp = g ? m180GpsComparar() : null;
     const r = (g && g.resumen) || {};
-    const G = g ? { salida: m180GpsSeg(r.primero) / 60, llegada: m180GpsSeg(r.ultimo) / 60, mov: g.min_mov_gps, vel: r.velMax, km: r.km, patente: (g.vehiculo && g.vehiculo.patente) || '' } : null;
+    const G = g ? { salida: r.primero ? m180GpsSeg(r.primero) / 60 : NaN, llegada: r.ultimo ? m180GpsSeg(r.ultimo) / 60 : NaN, mov: g.min_mov_gps, vel: r.velMax, km: r.km, patente: (g.vehiculo && g.vehiculo.patente) || '' } : null;
+    const horaOk = m => Number.isFinite(m) ? m180RevHora(m) : '—';
 
-    const tira = () => {
-        const it = (t, v, c) => `<span class="m180-rev-tot"><span class="m180-rev-dot" style="background:${c}" aria-hidden="true"></span><span>${t}</span><b>${v}</b></span>`;
-        return `<div class="m180-rev-tira">${it('Conducción', m180RevDur(L.cond), M180_ACTIVIDADES[1].color)}${it('Tareas auxiliares', m180RevDur(L.aux), M180_ACTIVIDADES[3].color)}${it('Espera', m180RevDur(L.esp), M180_ACTIVIDADES[2].color)}${it('Descanso', m180RevDur(L.desc), M180_ACTIVIDADES[4].color)}
-            <span class="m180-rev-tot es-fuerte"><span>Jornada efectiva</span><b>${m180RevDur(L.efec)}</b></span>${G && G.km != null ? '<span class="m180-rev-tot"><span>Recorrido</span><b>' + String(G.km).replace('.', ',') + ' km</b></span>' : ''}</div>`;
-    };
+    // La banda de la tarjeta: patente, salida y regreso del camión, km y jornada efectiva (los totales por actividad ya están en la grilla)
+    const cabPat = document.getElementById('m180-rev-cab-pat'), readout = document.getElementById('m180-rev-readout');
+    const pat = (m180_gps && m180_gps.vehiculo && m180_gps.vehiculo.patente) || '';
+    if (cabPat) cabPat.textContent = pat ? '· ' + pat : '';
+    if (readout) readout.textContent = (G ? 'salió ' + horaOk(G.salida) + ' · volvió ' + horaOk(G.llegada) + (G.km != null ? ' · ' + String(G.km).replace('.', ',') + ' km' : '') + ' · ' : '') + 'jornada efectiva ' + m180RevDur(L.efec);
+    m180RevDetalleTexto();
     if (!trabajo.length) {
-        host.innerHTML = `<header class="m180-rev-head"><h3 class="m180-rev-big" id="m180-rev-titulo">La libreta todavía no tiene horas de trabajo</h3>
-            <p class="m180-rev-sub">Cuando se marquen conducción, espera o tareas, aquí aparece lo que hay que revisar contra el GPS y las reglas del Art. 25 bis.</p></header>${tira()}`;
+        host.innerHTML = '<div class="m180-rev-sum"><span class="m180-rev-sum-t" id="m180-rev-titulo">La libreta todavía no tiene horas de trabajo</span>'
+            + '<span class="m180-rev-sum-s">Cuando se marquen conducción, espera o tareas, aquí aparece lo que hay que preguntarle al chofer.</span></div>';
         return;
     }
     L.ini = trabajo[0] * 15; L.fin = (trabajo[trabajo.length - 1] + 1) * 15;
 
-    const hall = [], orden = [], sinRevisar = [];
-    const minDe = rs => rs.reduce((s, x) => s + (x.a - x.de) * 15, 0);
-
-    // 1. Conducción continua (Art. 25 bis)
+    const fuera = [], orden = [], sinRevisar = [], conversar = [];
+    // Conducción continua (Art. 25 bis): se revisa solo con la libreta
     const corridas = [];
     for (let i = 0; i < 96;) { if (sl[i] !== 1) { i++; continue; } let j = i; while (j < 96 && sl[j] === 1) j++; corridas.push({ de: i, a: j }); i = j; }
     const maxCont = corridas.reduce((m, c) => Math.max(m, (c.a - c.de) * 15), 0);
     if (lim.conduccion_continua_min == null) sinRevisar.push('conducción continua (falta configurar el límite)');
     else {
         const excesos = corridas.filter(c => (c.a - c.de) * 15 > lim.conduccion_continua_min);
-        if (excesos.length) hall.push({ k: 'mal', t: `La libreta marca <b>${m180RevDurTxt(maxCont)}</b> de conducción seguida, sobre el límite de ${m180RevDurTxt(lim.conduccion_continua_min)}`,
+        if (excesos.length) fuera.push({ t: 'La libreta marca <b>' + m180RevDurTxt(maxCont) + '</b> de conducción seguida, sobre el límite de ' + m180RevDurTxt(lim.conduccion_continua_min) + '.',
             s: 'El Art. 25 bis no permite manejar más tiempo seguido sin un descanso.', tramos: excesos });
-        else if (L.cond) orden.push(`Conducción continua máx. ${m180RevDur(maxCont)} (límite ${m180RevDur(lim.conduccion_continua_min)})`);
+        else if (L.cond) orden.push('conducción seguida máx. ' + m180RevDur(maxCont));
     }
-
-    // 2. Descanso ininterrumpido antes de empezar: el del comienzo del día más el del final del día anterior
+    // Descanso ininterrumpido antes de empezar: el del comienzo del día más el del final del día anterior
     let lead = 0; while (lead < 96 && sl[lead] === 4) lead++;
     const prev = ctx.dia_anterior || null;
     const fechaPrev = prev && prev.fecha ? window.formatFechaDDMMYYYY(prev.fecha) : 'el día anterior';
@@ -4287,64 +4499,65 @@ function m180RevisionPintar() {
     else if (!prev) sinRevisar.push('descanso antes de empezar (no se pudo leer el día anterior)');
     else if (prev.tiene_libreta) {
         const antes = prev.descanso_final_min + lead * 15;
-        if (antes < lim.descanso_min) hall.push({ k: 'mal', t: `Descanso antes de empezar: <b>${m180RevDurTxt(antes)}</b>, bajo el mínimo de ${m180RevDurTxt(lim.descanso_min)} seguidas`,
-            s: `Cuenta el descanso del final del ${fechaPrev} (${m180RevDurTxt(prev.descanso_final_min)}) y el del comienzo de este día (${m180RevDurTxt(lead * 15)}).`, tramos: lead ? [{ de: 0, a: lead }] : [] });
-        else orden.push(`Descanso antes de empezar ${m180RevDur(antes)} (mínimo ${m180RevDur(lim.descanso_min)})`);
+        if (antes < lim.descanso_min) fuera.push({ t: 'Descanso antes de empezar: <b>' + m180RevDurTxt(antes) + '</b>, bajo el mínimo de ' + m180RevDurTxt(lim.descanso_min) + ' seguidas.',
+            s: 'Cuenta el descanso del final del ' + fechaPrev + ' (' + m180RevDurTxt(prev.descanso_final_min) + ') y el del comienzo de este día (' + m180RevDurTxt(lead * 15) + ').', tramos: lead ? [{ de: 0, a: lead }] : [] });
+        else orden.push('descanso antes de empezar ' + m180RevDur(antes));
     } else if (M180_REV_TRABAJO_ASIS.includes(String(prev.estado || '').toUpperCase())) {
-        sinRevisar.push(`descanso antes de empezar (el ${fechaPrev} no tiene libreta)`);
+        sinRevisar.push('descanso antes de empezar (el ' + fechaPrev + ' no tiene libreta)');
     } else {
-        orden.push(`Descanso antes de empezar: el ${fechaPrev} no trabajó`);
+        orden.push('descanso antes de empezar: el ' + fechaPrev + ' no trabajó');
     }
 
-    // 3. Contra el GPS del camión
+    // Contra el GPS: los momentos, la conducción total y la velocidad
+    let M = { momentos: [], menores: [], involucradas: new Set(), sinRevisar: [] };
+    let vs = '';
     if (!g) {
         sinRevisar.push(m180_gps && !m180_gps.hay_datos ? 'comparación con el GPS (no tiene datos de ese día)' : 'comparación con el GPS (sin camión con GPS)');
     } else {
-        const condDet = cmp.rangos.filter(x => x.tipo === 'cond_detenido'), espMov = cmp.rangos.filter(x => x.tipo === 'espera_mov'), sinMov = cmp.rangos.filter(x => x.tipo === 'sin_libreta_mov');
-        const parCond = cmp.paradas.filter(x => x.estado === 'cond');
-        if (condDet.length) hall.push({ k: 'rev', t: `La libreta marca <b>conducción</b> en ${minDe(condDet) / 15} ${minDe(condDet) === 15 ? 'tramo' : 'tramos'} con el camión <b>detenido</b> (${m180RevDurTxt(minDe(condDet))})`,
-            s: parCond.length ? `Coinciden con ${parCond.length} ${parCond.length === 1 ? 'parada' : 'paradas'} del camión (${parCond.map(x => 'P' + x.n).join(', ')}). Si fueron entregas, van como tareas auxiliares.` : 'Si el camión estaba detenido trabajando, va como tareas auxiliares o espera.', tramos: condDet });
         if (tol == null) sinRevisar.push('hora de inicio, de término y conducción (falta configurar la tolerancia con el GPS)');
-        else {
-            const difIni = L.ini - G.salida, difFin = L.fin - G.llegada, difCond = L.cond - G.mov;
-            if (difFin > tol) hall.push({ k: 'rev', t: `La libreta termina a las <b>${m180RevHora(L.fin)}</b> y el camión volvió a la planta a las <b>${m180RevHora(G.llegada)}</b>`,
-                s: `${m180RevDurTxt(difFin)} de trabajo después de volver. Si fueron tareas en la planta, está bien; si no, sobran horas en la libreta.`, tramos: [] });
-            else if (difFin < -tol) hall.push({ k: 'rev', t: `El camión volvió a la planta a las <b>${m180RevHora(G.llegada)}</b> y la libreta termina a las <b>${m180RevHora(L.fin)}</b>`,
-                s: `Faltan ${m180RevDurTxt(difFin)} al final del día en la libreta.`, tramos: [] });
-            else orden.push(`Término: libreta ${m180RevHora(L.fin)}, camión ${m180RevHora(G.llegada)}`);
-            if (difIni < -tol) hall.push({ k: 'rev', t: `La libreta empieza a las <b>${m180RevHora(L.ini)}</b> y el camión salió de la planta a las <b>${m180RevHora(G.salida)}</b>`,
-                s: `${m180RevDurTxt(difIni)} de trabajo antes de salir. Si fueron tareas de carga en la planta, está bien.`, tramos: [] });
-            else if (difIni > tol) hall.push({ k: 'rev', t: `El camión salió de la planta a las <b>${m180RevHora(G.salida)}</b> y la libreta empieza a las <b>${m180RevHora(L.ini)}</b>`,
-                s: `Faltan ${m180RevDurTxt(difIni)} al comienzo del día en la libreta.`, tramos: [] });
-            else orden.push(`Inicio de jornada: libreta ${m180RevHora(L.ini)}, camión ${m180RevHora(G.salida)}`);
-            if (Math.abs(difCond) > tol) hall.push({ k: 'rev', t: `Conducción: la libreta marca <b>${m180RevDur(L.cond)}</b> y el camión anduvo <b>${m180RevDur(G.mov)}</b>`,
-                s: `${m180RevDurTxt(difCond)} de diferencia${difCond > 0 ? ' de más en la libreta' : ' que faltan en la libreta'}.`, tramos: [] });
-            else orden.push(`Conducción: libreta ${m180RevDur(L.cond)}, GPS ${m180RevDur(G.mov)}`);
+        M = m180MomentosCalc();
+        sinRevisar.push(...M.sinRevisar);
+        if (tol != null) {
+            if (Math.abs(L.ini - G.salida) <= tol) orden.push('inicio ' + m180RevHora(L.ini) + ', salida ' + horaOk(G.salida));
+            if (Math.abs(L.fin - G.llegada) <= tol) orden.push('término ' + m180RevHora(L.fin) + ', regreso ' + horaOk(G.llegada));
         }
-        if (espMov.length) hall.push({ k: 'rev', t: `La libreta marca <b>espera o descanso</b> en ${minDe(espMov) / 15} ${minDe(espMov) === 15 ? 'tramo' : 'tramos'} con el camión <b>andando</b> (${m180RevDurTxt(minDe(espMov))})`,
-            s: 'Ese tiempo debería ir como conducción.', tramos: espMov });
-        if (sinMov.length) hall.push({ k: 'rev', t: `${minDe(sinMov) / 15} ${minDe(sinMov) === 15 ? 'tramo' : 'tramos'} <b>sin registrar</b> con el camión andando (${m180RevDurTxt(minDe(sinMov))})`,
-            s: 'Falta anotar ese tiempo en la libreta.', tramos: sinMov });
+        const dif = L.cond - G.mov;
+        let pill = '';
+        if (tol != null) {
+            if (Math.abs(dif) <= tol) pill = '<span class="m180-rev-pill es-ok">calza</span>';
+            else {
+                // Qué momento explica la diferencia: el que más conducción anotada como otra cosa tiene (o al revés)
+                const cand = M.momentos.filter(m => dif < 0 ? m.net > 0 : m.net < 0).sort((x, y) => Math.abs(y.net) - Math.abs(x.net))[0];
+                pill = '<span class="m180-rev-pill es-rev">' + (dif < 0 ? 'faltan ' : 'sobran ') + m180RevDur(dif)
+                    + (cand ? ' · el momento ' + cand.n + ' explica ' + m180RevDur(cand.net) + ' de ' + m180RevDur(dif) : '') + '</span>';
+            }
+        }
+        vs = '<span class="m180-rev-vs">Conducción · libreta <b>' + m180RevDur(L.cond) + '</b> · GPS <b>' + m180RevDur(G.mov) + '</b>' + pill + '</span>';
         if (lim.velocidad_kmh == null) sinRevisar.push('velocidad (falta configurar el límite)');
-        else if (G.vel != null && G.vel > lim.velocidad_kmh) hall.push({ k: 'mal', t: `Velocidad máxima <b>${G.vel} km/h</b>, sobre el límite de ${lim.velocidad_kmh}`,
-            s: 'No es un error de la libreta: es para conversarlo con el chofer.', tramos: [] });
+        else if (G.vel != null && G.vel > lim.velocidad_kmh) conversar.push('llegó a <b>' + G.vel + ' km/h</b>; el límite es ' + lim.velocidad_kmh + '. No es un error de la libreta.');
+        const nPar = (g.paradas || []).length;
+        if (nPar) orden.push((nPar - M.involucradas.size) + ' de ' + nPar + ' paradas sin diferencias');
     }
 
-    const nRev = hall.filter(h => h.k === 'rev').length, nMal = hall.filter(h => h.k === 'mal').length;
-    // Textos con cifras armados con comillas: el compresor de la aplicación borra los espacios de un texto `${}` dentro de otro
-    const cuentaPill = (k, n, txt) => n ? '<span class="m180-rev-pill es-' + k + '"><i class="bi ' + M180_REV_EST[k].i + '" aria-hidden="true"></i>' + n + ' ' + txt + '</span>' : '';
-    const cuenta = cuentaPill('mal', nMal, 'fuera de norma') + cuentaPill('rev', nRev, 'por revisar') + cuentaPill('ok', orden.length, 'en orden');
-    const lineaSin = sinRevisar.length ? '<div class="m180-rev-sin"><i class="bi bi-dash-circle" aria-hidden="true"></i>No se revisó: ' + sinRevisar.join(' · ') + '</div>' : '';
-    const titulo = hall.length ? `${hall.length} ${hall.length === 1 ? 'cosa por revisar' : 'cosas por revisar'}` : (g ? 'La libreta calza con el GPS' : 'La libreta cumple las reglas');
-    const sub = g ? `Libreta contra el GPS del camión ${m180GpsEsc(G.patente)} · ordenadas por importancia${hall.some(h => h.tramos.length) ? ' · pulsa una hora para marcarla en la línea de tiempo' : ''}`
-        : 'Sin el GPS del camión se revisan solo las reglas de la libreta';
-    host.innerHTML = `<header class="m180-rev-head"><h3 class="m180-rev-big" id="m180-rev-titulo">${titulo}</h3><p class="m180-rev-sub">${sub}</p>
-            <div class="m180-rev-cuenta">${cuenta}</div></header>
-        ${hall.length ? `<ol class="m180-rev-lista">${hall.map(h => `<li class="m180-rev-h es-${h.k}"><div class="m180-rev-h-c">${m180RevPill(h.k)}<div class="m180-rev-h-t">${h.t}</div><div class="m180-rev-h-s">${h.s}</div>
-            ${h.tramos.length ? `<div class="m180-rev-h-tr">${h.tramos.map(x => m180RevTramo(x.de, x.a)).join('')}</div>` : ''}</div></li>`).join('')}</ol>` : ''}
-        ${orden.length ? `<div class="m180-rev-orden"><span class="m180-rev-orden-t"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>En orden</span>${orden.map(o => `<span class="m180-rev-orden-i">${o}</span>`).join('')}</div>` : ''}
-        ${lineaSin}
-        ${tira()}`;
+    const nMom = M.momentos.length;
+    const partes = [];
+    if (M.menores.length) partes.push(M.menores.length + (M.menores.length === 1 ? ' menor' : ' menores'));
+    if (conversar.length) partes.push(conversar.length + ' para conversar');
+    if (fuera.length) partes.push(fuera.length + ' fuera de norma');
+    const titulo = nMom ? nMom + ' ' + (nMom === 1 ? 'momento' : 'momentos') + ' para preguntarle' : (g ? 'La libreta calza con el GPS' : (fuera.length ? 'Revisar las reglas de la libreta' : 'La libreta cumple las reglas'));
+    const icono = (cls, path) => '<svg class="' + cls + '" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' + path + '</svg>';
+    let html = '<div class="m180-rev-sum"><span class="m180-rev-sum-t" id="m180-rev-titulo">' + titulo + '</span>'
+        + (partes.length ? '<span class="m180-rev-sum-s">' + partes.join(' · ') + '</span>' : '') + vs + '</div>';
+    html += fuera.map(f => '<div class="m180-rev-linea es-mal">' + icono('', '<path d="M12 3l9.5 16.5H2.5z"/><path d="M12 10v4"/><path d="M12 17h.01"/>')
+        + '<span><b>Fuera de norma:</b> ' + f.t + ' <span class="m180-rev-linea-s">' + f.s + '</span></span>'
+        + (f.tramos.length ? '<span class="m180-rev-linea-tr">' + f.tramos.map(x => m180RevTramo(x.de, x.a)).join('') + '</span>' : '') + '</div>').join('');
+    if (nMom) html += '<ol class="m180-mos">' + M.momentos.map(m180MomentoHtml).join('') + '</ol>';
+    html += M.menores.map(m => '<div class="m180-rev-linea es-menor"><span class="m180-mo-n es-menor">·</span><span><b>Menor · ' + m180RevHora(m.de) + ' a ' + m180RevHora(m.a) + ':</b> ' + m.menorTxt + '</span>'
+        + '<span class="m180-rev-linea-tr">' + m180RevTramo(Math.floor(m.de / 15), Math.ceil(m.a / 15)) + '</span></div>').join('');
+    html += conversar.map(c => '<div class="m180-rev-linea es-conv">' + icono('', '<path d="M12 14l4-4"/><path d="M3.3 19a9 9 0 1 1 17.4 0"/>') + '<span><b>Para conversar:</b> ' + c + '</span></div>').join('');
+    if (orden.length) html += '<div class="m180-rev-ok"><b><i class="bi bi-check-circle-fill" aria-hidden="true"></i> En orden</b>' + orden.map(o => '<span>' + o + '</span>').join('') + '</div>';
+    if (sinRevisar.length) html += '<div class="m180-rev-sin"><i class="bi bi-dash-circle" aria-hidden="true"></i>No se revisó: ' + sinRevisar.join(' · ') + '</div>';
+    host.innerHTML = html;
 }
 
 // Marca un tramo en la línea de tiempo de la libreta (y en la del GPS) y la muestra

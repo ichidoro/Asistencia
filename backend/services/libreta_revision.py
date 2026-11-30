@@ -14,7 +14,12 @@ AJUSTES_REVISION = {
     "libreta_descanso_ininterrumpido_horas": ("descanso_min", 60),
     "libreta_tolerancia_gps_minutos": ("tolerancia_min", 1),
     "gps_velocidad_limite_kmh": ("velocidad_kmh", 1),
+    # Cómo se agrupan las diferencias con el GPS en «momentos» bajo la libreta (dueño, 29-11-2026), en tramos de 15 minutos
+    "libreta_gps_union_tramos": ("union_tramos", 1),
+    "libreta_gps_menor_tramos": ("menor_tramos", 1),
 }
+# Ajustes que pueden valer 0 (0 tiene un significado: diferencias sin separación, o ningún momento menor)
+ADMITEN_CERO = {"tolerancia_min", "union_tramos", "menor_tramos"}
 
 # Valores iniciales de esos ajustes (se siembran una vez; después manda lo que diga Configuración)
 SEMILLAS_REVISION = [
@@ -26,6 +31,10 @@ SEMILLAS_REVISION = [
      "Minutos de diferencia entre la libreta y el GPS que todavía se consideran que calzan (inicio, término y conducción)"),
     ("gps_velocidad_limite_kmh", "90",
      "Velocidad máxima de referencia de los camiones en km/h (switch de velocidad, reporte semanal y revisión de la libreta)"),
+    ("libreta_gps_union_tramos", "2",
+     "Tramos de 15 minutos sin diferencia que pueden separar dos diferencias con el GPS para mostrarlas juntas como un solo momento"),
+    ("libreta_gps_menor_tramos", "1",
+     "Un momento con estos tramos de 15 minutos o menos, sin nada más, se muestra como menor (0 = ninguno)"),
 ]
 
 DESCANSO = 4  # código del descanso en los 96 tramos de la libreta (1 conducción, 2 espera, 3 tareas auxiliares, 4 descanso)
@@ -44,7 +53,7 @@ def limites_desde_ajustes(filas: List[Dict[str, Any]]) -> Dict[str, Optional[flo
             v = float(str(f.get("valor")).replace(",", "."))
         except (TypeError, ValueError):
             continue
-        if v < 0 or (v == 0 and campo != "tolerancia_min"):
+        if v < 0 or (v == 0 and campo not in ADMITEN_CERO):
             continue
         out[campo] = round(v * factor, 2)
     return out

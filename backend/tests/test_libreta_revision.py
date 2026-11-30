@@ -11,18 +11,28 @@ def test_limites_se_convierten_a_minutos_y_kmh():
              {"clave": "libreta_descanso_ininterrumpido_horas", "valor": "8,5"},
              {"clave": "libreta_tolerancia_gps_minutos", "valor": "15"},
              {"clave": "gps_velocidad_limite_kmh", "valor": "90"},
+             {"clave": "libreta_gps_union_tramos", "valor": "2"},
+             {"clave": "libreta_gps_menor_tramos", "valor": "1"},
              {"clave": "otra_cosa", "valor": "3"}]
-    assert limites_desde_ajustes(filas) == {"conduccion_continua_min": 300, "descanso_min": 510, "tolerancia_min": 15, "velocidad_kmh": 90}
+    assert limites_desde_ajustes(filas) == {"conduccion_continua_min": 300, "descanso_min": 510, "tolerancia_min": 15, "velocidad_kmh": 90,
+                                            "union_tramos": 2, "menor_tramos": 1}
 
 
 def test_limite_que_falta_o_no_es_numero_queda_sin_valor():
     lim = limites_desde_ajustes([{"clave": "libreta_conduccion_continua_max_horas", "valor": "cinco"},
                                  {"clave": "gps_velocidad_limite_kmh", "valor": "0"}])
-    assert lim == {"conduccion_continua_min": None, "descanso_min": None, "tolerancia_min": None, "velocidad_kmh": None}
+    assert lim == {"conduccion_continua_min": None, "descanso_min": None, "tolerancia_min": None, "velocidad_kmh": None,
+                   "union_tramos": None, "menor_tramos": None}
 
 
 def test_tolerancia_cero_es_valida():
     assert limites_desde_ajustes([{"clave": "libreta_tolerancia_gps_minutos", "valor": "0"}])["tolerancia_min"] == 0
+
+
+def test_union_y_menor_admiten_cero():
+    # 0 tramos: diferencias seguidas sin separación forman un momento; 0 menores: ningún momento va en gris (dueño, 29-11-2026)
+    lim = limites_desde_ajustes([{"clave": "libreta_gps_union_tramos", "valor": "0"}, {"clave": "libreta_gps_menor_tramos", "valor": "0"}])
+    assert lim["union_tramos"] == 0 and lim["menor_tramos"] == 0
 
 
 def test_cada_limite_tiene_su_semilla():

@@ -519,6 +519,9 @@ async def set_ajuste(
         elif clave == "gps_velocidad_limite_kmh":
             if num < 1 or num > 200 or num != int(num):
                 raise HTTPException(status_code=400, detail="La velocidad es en km/h enteros, de 1 a 200.")
+        elif clave in ("libreta_gps_union_tramos", "libreta_gps_menor_tramos"):
+            if num < 0 or num > 16 or num != int(num):
+                raise HTTPException(status_code=400, detail="Son tramos de 15 minutos enteros, de 0 a 16.")
         elif num <= 0 or num > 24:
             raise HTTPException(status_code=400, detail="Las horas deben ser mayores que 0 y no más de 24.")
         valor = str(int(num)) if num == int(num) else str(num)

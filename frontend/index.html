@@ -1600,6 +1600,10 @@
                                                         <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-libreta-tolerancia" data-clave="libreta_tolerancia_gps_minutos" min="0" max="120"></div></div>
                                                     <div class="fcB-campo"><div class="fcB-et"><label for="ajuste-gps-velocidad">Velocidad máxima de los camiones (km/h)</label><p>Sobre esta velocidad el GPS marca exceso: en el switch de velocidad, en el reporte semanal y en la revisión de la libreta.</p></div>
                                                         <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-gps-velocidad" data-clave="gps_velocidad_limite_kmh" min="1" max="200"></div></div>
+                                                    <div class="fcB-campo"><div class="fcB-et"><label for="ajuste-gps-union">Unir diferencias con el GPS (tramos de 15 min)</label><p>Bajo la libreta, las diferencias con el GPS separadas por estos tramos o menos se muestran juntas como un solo momento, con una sola pregunta para el chofer.</p></div>
+                                                        <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-gps-union" data-clave="libreta_gps_union_tramos" min="0" max="16"></div></div>
+                                                    <div class="fcB-campo"><div class="fcB-et"><label for="ajuste-gps-menor">Momento menor (tramos de 15 min)</label><p>Un momento con estos tramos o menos, sin nada más, se muestra en gris como menor (por ejemplo, el traslado entre dos entregas). 0 = ninguno.</p></div>
+                                                        <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-gps-menor" data-clave="libreta_gps_menor_tramos" min="0" max="16"></div></div>
                                                     <div class="fcB-campo"><div class="fcB-et"><label for="ajuste-gps-caida">Aviso de GPS sin respuesta (minutos)</label><p>Si Nexacol no responde durante estos minutos seguidos, se avisa una vez a los chats de la alerta de velocidad que está detenida, y otra vez cuando vuelve. 0 = no avisar.</p></div>
                                                         <div class="fcB-ctl"><input type="number" step="1" class="fcB-inp num" id="ajuste-gps-caida" data-clave="gps_aviso_caida_minutos" min="0" max="1440"></div></div>
                                                 </div>
@@ -3937,24 +3941,30 @@
                                 </div>
                             </div>
 
-                            <!-- Bajo las dos líneas de tiempo: «cosas por revisar» de la libreta contra el GPS y las reglas del Art. 25 bis (pedido del dueño,
-                                 05-11-2026; reemplaza los cuadros de resumen y los de comparación). Lo arma m180RevisionPintar; el detalle de paradas, m180GpsPintar. -->
-                            <section id="m180-gps-panel" class="m180-rev" aria-labelledby="m180-rev-titulo">
+                            <!-- Bajo las dos líneas de tiempo (propuesta A del dueño, 29-11-2026): una tarjeta como las de arriba con los «momentos» en que la
+                                 libreta y el GPS no cuadran, cada uno con su pregunta para el chofer, la hora ampliada y las paradas de ese rato. Las paradas y las
+                                 facturas del día se abren al pedirlas; las facturas que no calzan van a «Oficina». La grilla y el GPS no cambian. -->
+                            <section id="m180-gps-panel" class="m180-card m180-rev" aria-labelledby="m180-rev-cab">
+                                <div class="m180-card-head">
+                                    <span class="m180-card-title" id="m180-rev-cab"><i class="bi bi-clipboard2-check-fill"></i> Libreta contra el GPS<span id="m180-rev-cab-pat"></span></span>
+                                    <span class="m180-rev-head-d">
+                                        <span class="m180-readout" id="m180-rev-readout"></span>
+                                        <button type="button" class="m180-ofi" id="m180-ofi-btn" hidden aria-expanded="false" aria-controls="m180-ofi-panel" onclick="window.m180OfiToggle()" title="Facturas para revisar con facturación y bodega"><i class="bi bi-briefcase" aria-hidden="true"></i>Oficina <b id="m180-ofi-n"></b></button>
+                                    </span>
+                                </div>
+                                <div id="m180-ofi-panel" class="m180-ofi-panel" hidden></div>
+                                <span id="m180-gps-estado" class="m180-rev-estado" role="status" aria-live="polite"></span>
+                                <div id="m180-gps-aviso" class="m180-gps-aviso"></div>
                                 <div id="m180-revision"></div>
-                                <div class="m180-rev-gps">
-                                    <span id="m180-gps-estado" class="m180-rev-estado" role="status" aria-live="polite"></span>
+                                <button type="button" class="m180-rev-mas" id="m180-rev-mas" aria-expanded="false" aria-controls="m180-rev-detalle" onclick="window.m180DetalleToggle()"><span id="m180-rev-mas-t">Ver las paradas y las facturas del día</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                                <div id="m180-rev-detalle" class="m180-rev-detalle" hidden>
                                     <div id="m180-gps-resultado"></div>
+                                    <div id="m180-gps-entregas" style="display:none;">
+                                        <div class="m180-ent-cab"><span id="m180-ent-sub"></span></div>
+                                        <div id="m180-ent-body"></div>
+                                    </div>
                                 </div>
                             </section>
-
-                            <!-- Facturas que llevaba el camión contra sus paradas (Nexacol, por patente): aparecen junto con el GPS -->
-                            <div id="m180-gps-entregas" class="m180-card mt-3 mb-0" style="display:none;">
-                                <div class="m180-card-head">
-                                    <span class="m180-card-title"><i class="bi bi-box-seam-fill"></i> Facturas del camión · ¿calzan con las paradas?</span>
-                                    <span id="m180-ent-sub" class="m180-readout"></span>
-                                </div>
-                                <div id="m180-ent-body" class="p-3"></div>
-                            </div>
                         </div>
 
                         <div class="modal-footer border-0 p-3 bg-white d-flex justify-content-between align-items-center">

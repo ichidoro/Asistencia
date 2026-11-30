@@ -1654,7 +1654,9 @@ window.loadAjustesSistema = async function() {
             'libreta_descanso_ininterrumpido_horas': 'ajuste-libreta-descanso',
             'libreta_tolerancia_gps_minutos': 'ajuste-libreta-tolerancia',
             'gps_velocidad_limite_kmh': 'ajuste-gps-velocidad',
-            'gps_aviso_caida_minutos': 'ajuste-gps-caida'
+            'gps_aviso_caida_minutos': 'ajuste-gps-caida',
+            'libreta_gps_union_tramos': 'ajuste-gps-union',
+            'libreta_gps_menor_tramos': 'ajuste-gps-menor'
         };
 
         // Rellenar valores
