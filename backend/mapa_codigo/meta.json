@@ -1,7 +1,7 @@
 {
- "armado": "2026-11-30T02:11:49+00:00",
- "publicado": "2026-11-30T02:11:50+00:00",
- "commit": "43a2696",
+ "armado": "2026-11-30T14:18:45+00:00",
+ "publicado": "2026-11-30T14:18:45+00:00",
+ "commit": "39d8167",
  "archivos_leidos": 321,
  "archivos": {
   "backend/__init__.py": "15b872549425a46322d2a58126618299",
@@ -271,7 +271,7 @@
   "frontend/js/justificaciones_individuales.js": "93bff9aece1b7bccbcbbf7dd6530e7b5",
   "frontend/js/llaves_ui.js": "6f822ef42d8d1883e7c830ce125941dc",
   "frontend/js/main.js": "d3c323b16daa60bb1c7b21821903f170",
-  "frontend/js/marcaciones_manuales.js": "756cc34d51173c72c8a71ce6e8d1a3e0",
+  "frontend/js/marcaciones_manuales.js": "65e750762d9ff77231253fde0352d45d",
   "frontend/js/marcaciones_ui.js": "d92aa0df035b9b3087869b19e8626298",
   "frontend/js/modal_stack.js": "c036f1bfe31f5fa95fa170296d036451",
   "frontend/js/perdonazo_panel.js": "df07b5348c7358cc07247d337d6a089d",

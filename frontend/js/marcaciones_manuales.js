@@ -4370,47 +4370,165 @@ function m180MomentoTextos(m, sl, entDe, paradas) {
     if (faltaIni) m.pills.push('faltan ' + d(faltaIni.a - faltaIni.de) + ' al comienzo');
 }
 
-// La hora ampliada de un momento: libreta y GPS tramo a tramo, las paradas a su hora exacta y la salida o el regreso a la planta
-function m180MomentoZoom(m) {
-    const sl = (m180_slots || []).map(Number), gs = m180_gps.slots_gps || [];
-    const w0 = Math.max(0, Math.floor(m.de / 15) - 1), w1 = Math.min(96, Math.ceil(m.a / 15) + 1), n = w1 - w0, tot = n * 15;
-    const enBloque = i => m.bloques.some(b => i >= Math.floor(b.de / 15) && i < Math.ceil(b.a / 15));
-    const cols = 'grid-template-columns:repeat(' + n + ',minmax(0,1fr))';
-    const lib = [], gps = [], tk = [];
-    for (let i = w0; i < w1; i++) {
-        const x = m.marca[i] ? ' es-x' : '';
-        const a = sl[i];
-        lib.push('<span class="m180-mz-c' + x + (enBloque(i) && !m.marca[i] ? ' es-x' : '') + '" style="background:' + (a ? M180_ACTIVIDADES[a].color : '#eef2f7') + '" title="' + m180GpsHora(i) + ' · libreta: ' + (M180_ACT_TXT[a] || 'sin anotar') + '"></span>');
-        const v = gs[i], planta = (Number.isFinite(m.lle) && i * 15 >= m.lle) || (Number.isFinite(m.sal) && (i + 1) * 15 <= m.sal);
-        const st = v === 1 ? 'background:' + M180_GPS_COLOR[1] : v === 2 ? 'background:' + M180_GPS_COLOR[2] : '';
-        gps.push('<span class="m180-mz-c' + x + (v ? '' : planta ? ' es-planta' : ' es-vacio') + '" style="' + st + '" title="' + m180GpsHora(i) + ' · GPS: ' + (v === 1 ? 'andando' : v === 2 ? 'detenido' : planta ? 'en la planta' : 'sin dato') + '"></span>');
-        tk.push('<span>' + (n <= 8 || i % 4 === 0 ? m180GpsHora(i) : '') + '</span>');
+// Cada momento con la «cinta fina» y sus preguntas (dueño, 30-11-2026). Arriba, la libreta y el GPS en cintas delgadas, con el nombre y la hora
+// de cada tramo encima, las paradas a su hora exacta y cada diferencia en una banda suave con su número; debajo, con el mismo número, la pregunta
+// para el chofer, por qué y las paradas de ese rato. Las diferencias son las del momento (m180MomentosCalc): tramos que no cuadran y lo anotado en
+// la planta. Lo que el GPS no puede saber (camión detenido con auxiliares, espera o descanso) no se pregunta: ahí manda la libreta.
+const M180_CF_NOM = { 0: ['Nada anotado', 'Nada'], 1: ['Conducción', 'Cond.'], 2: ['Espera', 'Esp.'], 3: ['Tareas auxiliares', 'Auxiliares', 'Aux.'], 4: ['Descanso', 'Desc.'] };
+const M180_CF_SVG = 'http://www.w3.org/2000/svg';
+let m180_cf_obs = null;
+
+function m180CfLugar(q) { const ps = m180LugarCorto(q.lugar).split(',').map(x => x.trim()); const a = ps[0].split(' - ')[0]; return ps[1] ? a + ', ' + ps[1] : a; }
+function m180CfRachas(de, a) {
+    const sl = (m180_slots || []).map(Number), out = [];
+    for (let i = Math.floor(de / 15); i < Math.ceil(a / 15); i++) { const k = sl[i] || 0, u = out[out.length - 1]; if (u && u.k === k) u.a = (i + 1) * 15; else out.push({ k, de: i * 15, a: (i + 1) * 15 }); }
+    return out;
+}
+function m180CfParadas() {
+    return ((m180_gps && m180_gps.paradas) || []).map((p, k) => ({ n: k + 1, de: m180GpsSeg(p.desde) / 60, a: m180GpsSeg(p.hasta) / 60, min: p.min, lugar: p.lugar, ral: p.ralentiMin,
+        ent: m180_gps_ent && m180_gps_ent.paradas ? m180_gps_ent.paradas[k] : null }));
+}
+
+// Las diferencias del momento, en orden y numeradas
+function m180CfDiferencias(m) {
+    const lle = m.lle, sal = m.sal, propios = new Set(m.tramos);
+    const motivo = i => !propios.has(i) || !m.marca[i] ? null : m.marca[i];
+    const out = [];
+    for (let i = Math.floor(m.de / 15); i < Math.ceil(m.a / 15);) {
+        const k = motivo(i); if (!k) { i++; continue; }
+        const mov = k !== 'cond_detenido';
+        let j = i; while (j < 96 && motivo(j) && (motivo(j) !== 'cond_detenido') === mov) j++;
+        let de = i * 15, a = j * 15;
+        if (Number.isFinite(lle) && de < lle && a > lle) a = lle;   // se corta a la hora exacta en que el camión volvió o salió
+        if (Number.isFinite(sal) && de < sal && a > sal) de = sal;
+        out.push({ tipo: mov ? 'mov' : 'det', de, a, t0: i * 15, t1: j * 15 }); i = j;
     }
-    const pos = min => Math.max(0, Math.min(100, (min - w0 * 15) / tot * 100));
-    const marcas = (m180_gps.paradas || []).map((p, k) => ({ k: k + 1, de: m180GpsSeg(p.desde) / 60, a: m180GpsSeg(p.hasta) / 60 })).filter(q => q.a > w0 * 15 && q.de < w1 * 15)
-        .map(q => { const l = pos(q.de), w = Math.max(1.2, pos(q.a) - l); return '<span class="m180-mz-p" style="left:' + l + '%;width:' + w + '%" title="P' + q.k + ' ' + m180RevHora(q.de) + '–' + m180RevHora(q.a) + '">' + (w >= 5 ? 'P' + q.k : '') + '</span>'; });
-    if (Number.isFinite(m.lle) && m.lle >= w0 * 15 && m.lle <= w1 * 15) marcas.push('<span class="m180-mz-p es-planta" style="left:' + pos(m.lle) + '%">volvió ' + m180RevHora(m.lle) + '</span>');
-    if (Number.isFinite(m.sal) && m.sal >= w0 * 15 && m.sal <= w1 * 15) marcas.push('<span class="m180-mz-p es-planta" style="left:' + pos(m.sal) + '%">salió ' + m180RevHora(m.sal) + '</span>');
-    return '<div class="m180-mz" aria-hidden="true"><div class="m180-mz-t"><span>' + m180GpsHora(w0) + ' a ' + m180GpsHora(w1 % 96) + ', de 15 en 15 min</span><span><span class="m180-mz-x"></span>no cuadra</span></div>'
-        + '<div class="m180-mz-r"><span class="m180-mz-k">Libreta</span><div class="m180-mz-cs" style="' + cols + '">' + lib.join('') + '</div></div>'
-        + '<div class="m180-mz-r"><span class="m180-mz-k">GPS</span><div class="m180-mz-cs" style="' + cols + '">' + gps.join('') + '</div></div>'
-        + '<div class="m180-mz-r"><span class="m180-mz-k">Paradas</span><div class="m180-mz-ps">' + marcas.join('') + '</div></div>'
-        + '<div class="m180-mz-r"><span></span><div class="m180-mz-ts" style="' + cols + '">' + tk.join('') + '</div></div></div>';
+    m.bloques.forEach(b => out.push({ tipo: b.tipo, de: b.de, a: b.a, t0: Math.floor(b.de / 15) * 15, t1: Math.ceil(b.a / 15) * 15 }));
+    out.sort((x, y) => x.de - y.de).forEach((x, k) => { x.n = k + 1; x.planta = x.tipo === 'despues' || x.tipo === 'antes'; });
+    return out;
+}
+
+// La pregunta y el porqué de una diferencia
+function m180CfTextos(f) {
+    const h = m180RevHora, esc = m180GpsEsc, rango = h(f.de) + ' a ' + h(f.a);
+    const nom = k => M180_ACT_TXT[k] || 'nada';
+    const acts = m180Unicos(m180CfRachas(f.t0, f.t1).map(x => x.k));
+    const ps = m180CfParadas().filter(q => q.a > f.de && q.de < f.a);
+    const ent = q => q.ent && q.ent.cliente ? ', <em>entrega ' + esc(q.ent.cliente) + '</em>' : '';
+    if (f.tipo === 'mov') {
+        const mins = ps.map(q => q.min), mn = Math.min(...mins), mx = Math.max(...mins), nada = acts.length === 1 && acts[0] === 0;
+        const paro = !ps.length ? '' : (ps.length === 1 ? ' Solo paró ' + mn + ' min: ' : ' Solo paró poco rato, de ' + mn + ' a ' + mx + ' min: ')
+            + ps.map(q => 'P' + q.n + ' ' + esc(m180CfLugar(q)) + ' (' + q.min + ' min' + ent(q) + ')').join(', ') + '.';
+        return { q: (nada ? '¿Qué hizo de ' : '¿Iba manejando de ') + rango + '?',
+            v: (nada ? 'No anotó nada, y el camión iba andando.' : 'Anotó ' + m180ListaY(acts.map(nom)) + ', pero el camión iba andando.') + paro };
+    }
+    if (f.tipo === 'det') {
+        const p = ps.slice().sort((x, y) => (y.min || 0) - (x.min || 0))[0], com = p ? m180ComunaDe(p.lugar) : '';
+        const motor = q => { const r = Number(q.ral); if (q.ral == null || !Number.isFinite(r)) return ''; return r === 0 ? ', motor apagado' : r >= (q.min || 0) ? ', motor encendido todo el rato' : ', motor encendido ' + r + ' min'; };
+        return { q: '¿Qué hizo mientras el camión estuvo detenido' + (com ? ' en ' + esc(com) : '') + '?',
+            v: 'Anotó conducción, pero el camión estuvo detenido' + (ps.length ? ': ' + ps.map(q => 'P' + q.n + ' ' + esc(m180CfLugar(q)) + ' (' + q.min + ' min' + motor(q) + ent(q) + ')').join(', ') : '') + '.' };
+    }
+    const r = m180ListaY(m180Unicos(m180CfRachas(f.de, f.a).map(x => nom(x.k))));
+    if (f.tipo === 'despues') return { q: '¿Qué tareas hizo en la planta de ' + rango + '?', v: 'El camión volvió a la planta a las ' + h(f.de) + ' y la libreta sigue con ' + r + ' hasta las ' + h(f.a) + '. El GPS no ve lo que se hace dentro de la planta.' };
+    if (f.tipo === 'antes') return { q: '¿Qué hizo en la planta de ' + rango + '?', v: 'La libreta empieza con ' + r + ' a las ' + h(f.de) + ' y el camión salió de la planta a las ' + h(f.a) + '. El GPS no ve lo que se hace dentro de la planta.' };
+    if (f.tipo === 'falta_fin') return { q: '¿A qué hora terminó la jornada?', v: 'La libreta termina a las ' + h(f.de) + ', pero el camión volvió a la planta a las ' + h(f.a) + '.' };
+    return { q: '¿A qué hora empezó la jornada?', v: 'El camión salió de la planta a las ' + h(f.de) + ', pero la libreta empieza a las ' + h(f.a) + '.' };
+}
+
+// Dibuja la cinta de un momento al ancho que tenga (se vuelve a dibujar si cambia el ancho; oculta no se dibuja)
+function m180CfDibujar(svg) {
+    const m = svg._m, difs = svg._difs, W = svg.clientWidth;
+    if (!m || !W) return;
+    while (svg.firstChild) svg.firstChild.remove();
+    const h = m180RevHora, chico = W < 620;
+    const el = (tag, at, par, txt) => { const e = document.createElementNS(M180_CF_SVG, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; if (par) par.appendChild(e); return e; };
+    // Deja el texto más largo que cabe completo (cada variante son partes con su estilo)
+    const fit = (variantes, maxW, at) => { for (const v of variantes) { const t = el('text', at, svg); v.forEach(([tx, a2]) => el('tspan', a2 || {}, t, tx)); if (t.getComputedTextLength() <= maxW) return t; t.remove(); } return null; };
+    const w0 = Math.max(0, Math.floor(m.de / 15) - 1), w1 = Math.min(96, Math.ceil(m.a / 15) + 1), T0 = w0 * 15, T1 = w1 * 15;
+    const L = chico ? 58 : 150, R = W - 4, H = chico ? 150 : 172;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+    const x = t => L + (Math.max(T0, Math.min(T1, t)) - T0) / (T1 - T0) * (R - L);
+    const rid = 'm180-cf-r' + m.n, pt = el('pattern', { id: rid, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, el('defs', {}, svg));
+    el('rect', { width: 7, height: 7, fill: '#f6f8fb' }, pt); el('rect', { width: 2.5, height: 7, fill: '#d8dfe8' }, pt);
+    const Y = chico ? { hora: 13, lab1: 50, lib: 56, lab2: 96, gps: 102, par: 118, parT: 134, b0: 26, bh: 116 } : { hora: 14, lab1: 56, lib: 64, lab2: 112, gps: 120, par: 138, parT: 156, b0: 30, bh: 136 };
+    difs.forEach(f => el('rect', { x: x(f.de), y: Y.b0, width: Math.max(x(f.a) - x(f.de), 2), height: Y.bh, rx: 10, fill: f.planta ? '#f3f4ff' : '#fff1f2' }, svg));
+    const paso = (T1 - T0) <= 240 ? 30 : (T1 - T0) > 300 && chico ? 120 : 60;   // en un rato corto también las medias horas
+    for (let t = Math.ceil(T0 / 30) * 30; t <= T1; t += 30) {
+        el('line', { x1: x(t), x2: x(t), y1: Y.hora + 10, y2: Y.parT + 4, stroke: t % 60 === 0 ? '#e6ebf1' : '#f2f5f8' }, svg);
+        if (t % paso === 0) el('text', { x: x(t), y: Y.hora, 'text-anchor': 'middle', 'font-size': chico ? 11 : 12, 'font-weight': 500, fill: '#94a3b8' }, svg, h(t));
+    }
+    el('text', { x: 0, y: Y.lib + 9, 'font-size': chico ? 12.5 : 14, 'font-weight': 600, fill: '#0f172a' }, svg, 'Libreta');
+    el('text', { x: 0, y: Y.gps + 9, 'font-size': chico ? 12.5 : 14, 'font-weight': 600, fill: '#0f172a' }, svg, 'GPS');
+    if (!chico) { el('text', { x: 0, y: Y.lib + 25, 'font-size': 12, fill: '#7b8798' }, svg, 'lo que anotó el chofer'); el('text', { x: 0, y: Y.gps + 25, 'font-size': 12, fill: '#7b8798' }, svg, 'lo que hizo el camión'); }
+    // Libreta, con los colores de la grilla de arriba
+    m180CfRachas(T0, T1).filter(r => r.k).forEach(r => {
+        const A = M180_ACTIVIDADES[r.k], n = M180_CF_NOM[r.k], x0 = x(r.de) + 1.5, w = x(r.a) - x(r.de) - 3, hr = '  ' + h(r.de) + '–' + h(r.a);
+        el('rect', { x: x0, y: Y.lib, width: Math.max(w, 2), height: 12, rx: 6, fill: A.color }, svg);
+        const b = { 'font-weight': 600, fill: A.ink }, g = { fill: '#94a3b8', 'font-weight': 500 };
+        fit([[[n[0], b], [hr, g]], [[n[1] || n[0], b], [hr, g]], [[n[0], b]], [[n[1] || n[0], b]], [[n[n.length - 1], b]]], w - 2, { x: x0 + 1, y: Y.lab1, 'font-size': chico ? 11.5 : 12.5 });
+    });
+    // GPS: andando, detenido o en la planta; el borde con la planta va a la hora exacta de salida o de regreso
+    const gs = m180_gps.slots_gps || [], lle = m.lle, sal = m.sal;
+    const enPlanta = i => (Number.isFinite(lle) && (i + 1) * 15 > lle) || (Number.isFinite(sal) && i * 15 < sal);
+    const g = [];
+    for (let i = w0; i < w1; i++) { const k = gs[i] === 1 ? 'mov' : gs[i] === 2 ? 'det' : enPlanta(i) ? 'planta' : null, u = g[g.length - 1]; if (u && u.k === k) u.a = (i + 1) * 15; else g.push({ k, de: i * 15, a: (i + 1) * 15 }); }
+    g.forEach((r, k) => {
+        const s = g[k + 1]; if (!s || s.de !== r.a) return;
+        if (s.k === 'planta' && r.k !== 'planta' && Number.isFinite(lle) && Math.abs(lle - r.a) < 15) { r.a = lle; s.de = lle; }
+        if (r.k === 'planta' && s.k !== 'planta' && Number.isFinite(sal) && Math.abs(sal - r.a) < 15) { r.a = sal; s.de = sal; }
+    });
+    g.filter(r => r.k).forEach(r => {
+        const x0 = x(r.de) + 1.5, w = x(r.a) - x(r.de) - 3;
+        el('rect', { x: x0, y: Y.gps, width: Math.max(w, 2), height: 12, rx: 6, fill: r.k === 'mov' ? '#334155' : r.k === 'det' ? '#d3dbe5' : 'url(#' + rid + ')' }, svg);
+        const t = r.k === 'mov' ? ['Andando', '#334155'] : r.k === 'det' ? ['Detenido', '#64748b'] : ['En la planta', '#64748b'];
+        const extra = r.k !== 'planta' ? '  ' + h(r.de) + '–' + h(r.a) : Number.isFinite(lle) && Math.abs(r.de - lle) < 1 ? '  desde las ' + h(lle) + ' · el GPS no ve adentro' : Number.isFinite(sal) && Math.abs(r.a - sal) < 1 ? '  hasta las ' + h(sal) + ' · el GPS no ve adentro' : '';
+        const b = { 'font-weight': 600, fill: t[1] }, gr = { fill: '#94a3b8', 'font-weight': 500 };
+        fit([[[t[0], b], [extra, gr]], [[t[0], b]], [[t[0].slice(0, 3) + '.', b]]], w - 2, { x: x0 + 1, y: Y.lab2, 'font-size': chico ? 11.5 : 12.5 });
+    });
+    // Paradas a su hora exacta; un número que chocaría con el anterior no se escribe
+    let ult = -1e9;
+    m180CfParadas().filter(q => q.a > T0 && q.de < T1).forEach(q => {
+        const x0 = x(q.de), w = Math.max(x(q.a) - x0, 4);
+        el('rect', { x: x0, y: Y.par, width: w, height: 4, rx: 2, fill: '#b45309' }, svg);
+        const cx = x0 + w / 2, t = el('text', { x: cx, y: Y.parT, 'text-anchor': 'middle', 'font-size': chico ? 10.5 : 11, 'font-weight': 600, fill: '#b45309' }, svg, 'P' + q.n + (w > 70 ? ' · ' + q.min + ' min' : ''));
+        const tw = t.getComputedTextLength(); if (cx - tw / 2 < ult + 4) t.remove(); else ult = cx + tw / 2;
+    });
+    difs.forEach(f => {
+        const cx = Math.min(x(f.de) + 14, x(f.a) - 4);
+        el('circle', { cx, cy: Y.b0, r: chico ? 9 : 10, fill: f.planta ? '#4f46e5' : '#e11d48' }, svg);
+        el('text', { x: cx, y: Y.b0 + 4, 'text-anchor': 'middle', 'font-size': chico ? 10.5 : 11.5, 'font-weight': 700, fill: '#fff' }, svg, String(f.n));
+    });
 }
 
 function m180MomentoHtml(m) {
-    const fila = q => {
-        const e = m180_gps_ent && m180_gps_ent.paradas && m180_gps_ent.paradas[q.n - 1];
-        const ral = Number(q.p.ralentiMin), hayRal = q.p.ralentiMin != null && Number.isFinite(ral);
-        const motor = !hayRal ? '' : ral === 0 ? '<span class="m180-mo-mt es-off">motor apagado</span>' : '<span class="m180-mo-mt' + (ral >= (q.p.min || 0) ? ' es-on' : '') + '">motor ' + ral + (ral >= (q.p.min || 0) ? ' de ' + q.p.min : '') + ' min</span>';
-        return '<li><span class="m180-par-n">P' + q.n + '</span><span class="m180-mo-tm">' + String(q.p.desde).slice(0, 5) + ' · ' + q.p.min + ' min</span>'
-            + '<span class="m180-mo-lg" title="' + m180GpsEsc(q.p.lugar) + '">' + m180GpsEsc(m180LugarCorto(q.p.lugar)) + (e ? ' · entrega ' + m180GpsEsc(e.cliente || '') : '') + (q.rel ? ' · ' + q.rel : '') + '</span>' + motor + '</li>';
-    };
-    const ev = m.pars.length ? m.pars : m.vecinas;
-    return '<li class="m180-mo"><span class="m180-mo-n">' + m.n + '</span><div class="m180-mo-c">'
-        + '<div class="m180-mo-when">' + m180RevTramo(Math.floor(m.de / 15), Math.ceil(m.a / 15), m180RevHora(m.de) + ' – ' + m180RevHora(m.a)) + m.pills.map(p => '<span class="m180-rev-pill es-rev">' + p + '</span>').join('') + '</div>'
-        + '<p class="m180-mo-q">' + m.q + '</p><p class="m180-mo-w">' + m.why + '</p>'
-        + (ev.length ? '<ul class="m180-mo-ev">' + ev.map(fila).join('') + '</ul>' : '') + '</div>' + m180MomentoZoom(m) + '</li>';
+    const h = m180RevHora;
+    const difs = m180CfDiferencias(m);
+    const nDif = difs.filter(f => !f.planta).length, nPla = difs.length - nDif;
+    const resumen = difs.length + (difs.length === 1 ? ' pregunta' : ' preguntas') + ' para el chofer: '
+        + [nDif ? nDif + (nDif === 1 ? ' no cuadra' : ' no cuadran') + ' con el GPS' : '', nPla ? nPla + ' en la planta' : ''].filter(Boolean).join(' y ');
+    const preguntas = difs.map(f => {
+        const t = m180CfTextos(f);
+        return '<li class="m180-cf-p' + (f.planta ? ' es-planta' : '') + '"><span class="m180-cf-n">' + f.n + '</span><div class="m180-cf-h"><b>' + h(f.de) + ' – ' + h(f.a) + '</b><span>' + m180RevDurTxt(f.a - f.de) + '</span></div>'
+            + '<div class="m180-cf-t"><p class="m180-cf-q">' + t.q + '</p><p class="m180-cf-v">' + t.v.replace(/\.\.(\s|$)/g, '.$1') + '</p></div>'
+            + '<span class="m180-cf-e">' + (f.planta ? 'En la planta' : f.tipo.startsWith('falta') ? 'Falta anotar' : 'No cuadra') + '</span></li>';
+    }).join('');
+    return '<li class="m180-mo m180-cf"><span class="m180-mo-n">' + m.n + '</span><div class="m180-cf-c">'
+        + '<div class="m180-cf-cab"><h3>Entre las ' + h(m.de) + ' y las ' + h(m.a) + '</h3><span class="m180-cf-res">' + resumen + '</span>' + m180RevTramo(Math.floor(m.de / 15), Math.ceil(m.a / 15), 'Ver en la libreta') + '</div>'
+        + '<svg class="m180-cf-svg" role="img" aria-label="' + m180GpsEsc('Libreta contra GPS de ' + h(m.de) + ' a ' + h(m.a)) + '"></svg>'
+        + '<div class="m180-cf-pt">Qué preguntarle</div><ol class="m180-cf-lista">' + preguntas + '</ol></div></li>';
+}
+
+// Después de pintar los momentos: dibuja cada cinta y la vuelve a dibujar si cambia el ancho (o cuando la ventana se muestra)
+function m180CfDibujarTodos(momentos) {
+    if (!m180_cf_obs && typeof ResizeObserver === 'function') m180_cf_obs = new ResizeObserver(es => es.forEach(e => m180CfDibujar(e.target)));
+    document.querySelectorAll('#m180-revision .m180-cf').forEach((li, k) => {
+        const m = momentos[k], svg = li.querySelector('.m180-cf-svg');
+        if (!m || !svg) return;
+        svg._m = m; svg._difs = m180CfDiferencias(m);
+        m180CfDibujar(svg);
+        if (m180_cf_obs) m180_cf_obs.observe(svg);
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => document.querySelectorAll('#m180-revision .m180-cf-svg').forEach(m180CfDibujar));
 }
 
 window.m180DetalleToggle = function () {
@@ -4529,7 +4647,7 @@ function m180RevisionPintar() {
                 // Qué momento explica la diferencia: el que más conducción anotada como otra cosa tiene (o al revés)
                 const cand = M.momentos.filter(m => dif < 0 ? m.net > 0 : m.net < 0).sort((x, y) => Math.abs(y.net) - Math.abs(x.net))[0];
                 pill = '<span class="m180-rev-pill es-rev">' + (dif < 0 ? 'faltan ' : 'sobran ') + m180RevDur(dif)
-                    + (cand ? ' · el momento ' + cand.n + ' explica ' + m180RevDur(cand.net) + ' de ' + m180RevDur(dif) : '') + '</span>';
+                    + (cand ? (Math.abs(cand.net) >= Math.abs(dif) ? ' · lo explica el momento ' + cand.n : ' · el momento ' + cand.n + ' explica ' + m180RevDur(cand.net) + ' de ' + m180RevDur(dif)) : '') + '</span>';
             }
         }
         vs = '<span class="m180-rev-vs">Conducción · libreta <b>' + m180RevDur(L.cond) + '</b> · GPS <b>' + m180RevDur(G.mov) + '</b>' + pill + '</span>';
@@ -4558,6 +4676,7 @@ function m180RevisionPintar() {
     if (orden.length) html += '<div class="m180-rev-ok"><b><i class="bi bi-check-circle-fill" aria-hidden="true"></i> En orden</b>' + orden.map(o => '<span>' + o + '</span>').join('') + '</div>';
     if (sinRevisar.length) html += '<div class="m180-rev-sin"><i class="bi bi-dash-circle" aria-hidden="true"></i>No se revisó: ' + sinRevisar.join(' · ') + '</div>';
     host.innerHTML = html;
+    m180CfDibujarTodos(M.momentos);
 }
 
 // Marca un tramo en la línea de tiempo de la libreta (y en la del GPS) y la muestra
