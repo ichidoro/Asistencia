@@ -92,6 +92,18 @@ def _rellena_un_hueco(marcas: List[Dict[str, Any]], fecha_hora: str, tipo: str) 
             and str(despues[0]["tipo"] or "").strip().lower() in opuesto)
 
 
+def _abre_la_jornada(marcas: List[Dict[str, Any]], fecha_hora: str, tipo: str) -> bool:
+    """True si una ENTRADA suelta va antes de la primera marca del día y esa primera marca es una SALIDA: el reloj no
+    tiene la llegada y la marca la completa (la propuesta de la regla 27, SALIDA · ENTRADA · SALIDA, caso 28-11-2026,
+    turno 04:00-09:00, primera marca SALIDA 07:36). Es el espejo de la SALIDA que cierra la última ENTRADA. Si la primera
+    marca es una ENTRADA sigue bloqueada: escribir una más temprano borraría el atraso (para eso está el Perdonazo)."""
+    if str(tipo or "").strip().lower() != "entrada" or not marcas:
+        return False
+    primera = min(marcas, key=lambda m: str(m["fecha_hora"])[:19])
+    return (str(fecha_hora)[:19] < str(primera["fecha_hora"])[:19]
+            and str(primera["tipo"] or "").strip().lower() in _TIPOS_SALIDA)
+
+
 def _duracion_texto(fh_desde: str, fh_hasta: str) -> str:
     minutos = _min_abs(fh_hasta) - _min_abs(fh_desde)
     return f"{minutos // 60} h {minutos % 60:02d} min"
@@ -140,11 +152,13 @@ async def agregar_marcacion_manual(
         solo_salida = bool((hora_salida and not hora_entrada) or (tipo == "Salida" and hora and not hora_entrada and not hora_salida))
         cierra_entrada = solo_salida and bool(await _hora_de_entrada_sin_cerrar(db, empleado_id, fecha))
         # Una marca suelta que rellena un hueco entre dos marcas (la propuesta de la regla en «Corregir marcas del día»,
-        # caso 19-11-2026: Entrada · Entrada · Salida, faltaba la salida a colación) tampoco pisa al reloj.
+        # caso 19-11-2026: Entrada · Entrada · Salida, faltaba la salida a colación) tampoco pisa al reloj. Ni una ENTRADA
+        # antes de la primera marca cuando esa primera es una SALIDA (regla 27, caso 28-11-2026: faltaba la llegada).
         rellena_hueco = False
         if has_bio_in and has_bio_out and not cierra_entrada and tipo and hora and not hora_entrada and not hora_salida:
-            rellena_hueco = _rellena_un_hueco(await AsistenciaRepository(db).get_marcas_del_dia_en_orden(empleado_id, fecha),
-                                              f"{fecha} {_hora_con_segundos(hora)}", tipo)
+            marcas_dia = await AsistenciaRepository(db).get_marcas_del_dia_en_orden(empleado_id, fecha)
+            fh_nueva = f"{fecha} {_hora_con_segundos(hora)}"
+            rellena_hueco = _rellena_un_hueco(marcas_dia, fh_nueva, tipo) or _abre_la_jornada(marcas_dia, fh_nueva, tipo)
         if has_bio_in and has_bio_out and not cierra_entrada and not rellena_hueco and not getattr(current_user, 'is_superuser', False):
             raise HTTPException(
                 status_code=400,

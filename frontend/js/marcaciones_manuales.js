@@ -1288,7 +1288,7 @@ function _mmOpcionesTres(cont, host, empId, dateStr, P, opciones, titulo) {
                 const resp2 = await r2.json().catch(() => ({}));
                 if (r2.status !== 200) {
                     Avisos.error((cambios.length ? 'Se guardó el tipo de las marcas, pero no la ' + op.marca.tipo.toUpperCase() + ': ' : 'No se guardó la marca: ')
-                        + (resp2.detail || 'error') + '. Vuelva a abrir el día para completarlo.');
+                        + String(resp2.detail || 'error').replace(/[.\s]+$/, '') + '. Vuelva a abrir el día para completarlo.');
                     if (guardarPie) guardarPie.disabled = false;
                     return;
                 }

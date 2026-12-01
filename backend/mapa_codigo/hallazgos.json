@@ -139,7 +139,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1678,
+  "total": 1679,
   "top": [
    {
     "funcion": "sync_marcaciones",
