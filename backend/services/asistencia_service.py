@@ -2524,6 +2524,7 @@ class AsistenciaService:
         search: Optional[str] = None,
         areas_permitidas: Optional[List] = None,
         empleado_id: Optional[int] = None,
+        cargo_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Vista Matriz por rango de fechas (endpoint /matriz/).
@@ -2542,6 +2543,7 @@ class AsistenciaService:
             empleado_id=empleado_id,
             fecha_inicio_override=fecha_inicio,
             fecha_fin_override=fecha_fin,
+            cargo_id=cargo_id,
         )
 
 
@@ -2556,6 +2558,7 @@ class AsistenciaService:
         empleado_id: Optional[int] = None,
         fecha_inicio_override: Optional[str] = None,
         fecha_fin_override: Optional[str] = None,
+        cargo_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Datos enriquecidos para la Vista Equipo (matrix) y Vista Calendario.
@@ -2611,6 +2614,10 @@ class AsistenciaService:
         q_emp += " ORDER BY e.apellido_paterno ASC, e.apellido_materno ASC, e.nombre ASC"
         emp_rows = await db.fetch_all(q_emp, tuple(params_emp))
         empleados = [dict(e) for e in emp_rows]
+        if cargo_id:
+            # Filtro «Cargo» de la grilla: quienes tuvieron ese cargo algún día del período (ver services/cargos_periodo.py)
+            from backend.services.cargos_periodo import cargos_en_periodo, con_cargo
+            empleados = con_cargo(empleados, await cargos_en_periodo(db, [e['id'] for e in empleados], fecha_inicio, fecha_fin), cargo_id)
         emp_ids = [e['id'] for e in empleados]
 
 

@@ -23,6 +23,7 @@ async def export_asistencia_excel(
     fecha_fin: str = Query(..., description="Fecha fin (YYYY-MM-DD)"),
     area: str = Query(None, description="Filtro opcional por área para exportar"),
     turno_id: Optional[int] = Query(None, description="Filtro opcional por turno para exportar"),
+    cargo_id: Optional[int] = Query(None, description="Filtro opcional por cargo (quienes lo tuvieron algún día del período)"),
     db: Database = Depends(get_db),
     current_user: SecurityContext = Depends(RequirePermission("reportes.exportar"))
 ):
@@ -40,8 +41,8 @@ async def export_asistencia_excel(
     asistencia_repo = AsistenciaRepository(db)
     asistencia_service = AsistenciaService(asistencia_repo)
     service = ReportService(asistencia_service)
-    
-    excel_file = await service.generate_excel_report(fecha_inicio, fecha_fin, area, turno_id=turno_id)
+
+    excel_file = await service.generate_excel_report(fecha_inicio, fecha_fin, area, turno_id=turno_id, cargo_id=cargo_id)
     
     if not excel_file:
          return Response(status_code=status.HTTP_404_NOT_FOUND, content="No hay datos para el rango seleccionado")

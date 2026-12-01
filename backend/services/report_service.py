@@ -145,18 +145,21 @@ class ReportService:
 
         return (lbl, color, bold)
 
-    async def generate_excel_report(self, fecha_inicio: str, fecha_fin: str, area: str = None, turno_id: int = None) -> BytesIO:
+    async def generate_excel_report(self, fecha_inicio: str, fecha_fin: str, area: str = None, turno_id: int = None,
+                                    cargo_id: int = None) -> BytesIO:
         """
-        Genera el reporte Excel oficial de cierre o mensual para el periodo y area dados.
+        Genera el reporte Excel oficial de cierre o mensual para el periodo y area dados. Con `cargo_id` (filtro «Cargo»
+        de la grilla), solo quienes tuvieron ese cargo algún día del período.
         """
         try:
             f_ini = date.fromisoformat(fecha_inicio)
             f_fin = date.fromisoformat(fecha_fin)
             rango_dias = [(f_ini + timedelta(days=i)) for i in range((f_fin - f_ini).days + 1)]
-            
+
             # Obtener datos de la matriz del periodo
             matrix_data = await self.asistencia_service.get_matrix_data_with_projections(
-                f_ini.month, f_ini.year, area=area, turno_id=turno_id, fecha_inicio_override=fecha_inicio, fecha_fin_override=fecha_fin
+                f_ini.month, f_ini.year, area=area, turno_id=turno_id, fecha_inicio_override=fecha_inicio, fecha_fin_override=fecha_fin,
+                cargo_id=cargo_id
             )
             return await self._generate_excel_workbook(matrix_data, rango_dias, area)
         except Exception as e:

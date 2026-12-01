@@ -31,6 +31,7 @@
 .marcaciones-filter-bar .row > [class*="col-"]:nth-child(4) { animation-delay: 145ms; }
 .marcaciones-filter-bar .row > [class*="col-"]:nth-child(5) { animation-delay: 170ms; }
 .marcaciones-filter-bar .row > [class*="col-"]:nth-child(6) { animation-delay: 195ms; }
+.marcaciones-filter-bar .row > [class*="col-"]:nth-child(7) { animation-delay: 220ms; }
 .mx-entra { animation: mxEntra 150ms ease-out both; }
 
 /* ── Plegables ────────────────────────────────────────────────────────────

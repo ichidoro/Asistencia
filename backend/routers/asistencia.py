@@ -304,6 +304,7 @@ async def get_matriz_asistencia(
     turno_id: Optional[int] = Query(None),
     search: Optional[str] = Query(None),
     empleado_id: Optional[int] = Query(None),
+    cargo_id: Optional[int] = Query(None, description="Solo quienes tuvieron ese cargo algún día del período"),
     service: AsistenciaService = Depends(get_asistencia_service),
     bono_service: BonoService = Depends(get_bono_service),
     current_user: SecurityContext = Depends(RequirePermission("marcaciones.ver"))
@@ -327,7 +328,8 @@ async def get_matriz_asistencia(
         last_day = _cal.monthrange(hoy.year, hoy.month)[1]
         fecha_fin = hoy.replace(day=last_day).strftime("%Y-%m-%d")
 
-    data = await service.get_matriz_periodo(fecha_inicio, fecha_fin, area_filter, turno_id, search, areas_permitidas=areas_permitidas, empleado_id=empleado_id)
+    data = await service.get_matriz_periodo(fecha_inicio, fecha_fin, area_filter, turno_id, search, areas_permitidas=areas_permitidas,
+                                            empleado_id=empleado_id, cargo_id=cargo_id)
     
     # Siempre incluir la lista maestra de todos los bonos activos (columnas estáticas)
     todos_bonos = await bono_service.config_repo.get_all_bonos()
@@ -423,13 +425,14 @@ async def get_filters_data(
     anio: Optional[int] = Query(None),
     fecha_inicio: Optional[str] = Query(None),
     fecha_fin: Optional[str] = Query(None),
+    cargo_id: Optional[int] = Query(None),
     emp_service: EmpleadoService = Depends(get_empleado_service),
     turno_service: TurnoService = Depends(get_turno_service),
     current_user: SecurityContext = Depends(RequirePermission("marcaciones.ver"))
 ):
     """
     Endpoint consolidado para obtener empleados, turnos y áreas filtradas para los filtros con RLS.
-    Soporta cascada 4 niveles: Mes/Año → Área → Horario → Empleado.
+    Soporta cascada: Mes/Año → Área → Horario → Cargo → Empleado.
     Optimiza la performance al reducir el número de peticiones.
     """
     # RLS: Si pide un área, verificarla. Si no pide, filtrar por sus permitidas.
@@ -462,11 +465,22 @@ async def get_filters_data(
         empleados = [dict(r) for r in emp_rows]
     else:
         empleados = await emp_service.get_lookup(area=area, activo=True, areas_permitidas=areas_permitidas)
-    
+
+    # 3. Cargos de esas personas en el período (filtro «Cargo», 01-12-2026); con un cargo elegido, la lista de
+    #    empleados se acota a quienes lo tuvieron algún día del período
+    from backend.services.cargos_periodo import cargos_en_periodo, con_cargo, lista_de_cargos
+    db = emp_service.repository.db
+    empleados = [dict(e) for e in empleados]
+    cargos_por_persona = await cargos_en_periodo(db, [e["id"] for e in empleados], f_desde, f_hasta)
+    cargos = await lista_de_cargos(db, cargos_por_persona)
+    if cargo_id:
+        empleados = con_cargo(empleados, cargos_por_persona, cargo_id)
+
     return {
         "areas": areas_con_horario,
         "empleados": empleados,
-        "turnos": turnos
+        "turnos": turnos,
+        "cargos": cargos,
     }
 
 @router.get("/empleados/sin-turno-activos/")

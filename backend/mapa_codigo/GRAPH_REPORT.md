@@ -1,17 +1,17 @@
-# Graph Report - Asistencia  (2026-11-30)
+# Graph Report - Asistencia  (2026-12-01)
 
 ## Corpus Check
-- 316 files · ~604,704 words
+- 317 files · ~605,585 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 64 file(s) not represented in the graph (top: .css 33, .woff2 14, (none) 6)
 
 ## Summary
-- 6369 nodes · 14887 edges · 311 communities (228 shown, 83 thin omitted)
+- 6378 nodes · 14910 edges · 336 communities (230 shown, 106 thin omitted)
 - Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 1975 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `39d81677`
+- Built from commit: `36f527be`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,16 +21,16 @@
 - m180GpsPintar
 - ConfiguracionRepository
 - alerta_velocidad.py
-- EmpleadoService
+- .update_empleado
 - DashboardApp.jsx
 - render_pdf
 - sql_compat.py
 - configuracion_ui.js
 - main
-- get
+- routers/configuracion.py
 - test_reglas_salida.py
 - 3. Lo que propongo, por etapas
-- routers/configuracion.py
+- create_pagador
 - ConfiguracionService
 - test_reloj_gana_y_marcas_futuras.py
 - routers/whatsapp.py
@@ -47,7 +47,7 @@
 - seguridad_ui + index
 - cuadre_ui
 - test_marcas_dia_cruce_medianoche.py
-- .procesar_empleado_dia
+- AsistenciaService
 - QuantumMatrixEngine
 - whatsapp_resumen.py
 - test_compensar_inasistencia.py
@@ -55,13 +55,13 @@
 - Any
 - pytest
 - propuesta_tres_marcas
-- marcaciones_del_dia
+- asistencia_marcas.py
 - test_gps_entregas
 - marcaciones_ui
 - test_cuadre_al_validar_jornada.py
 - typing
 - ReportService
-- JustificacionTipoCreate
+- JustificacionBase
 - recalculo_service.py
 - BioAlbaScraper
 - test_reglas_guardia
@@ -73,7 +73,7 @@
 - LlavesRepository
 - sync_wizard + index
 - Any
-- test_bonos_por_periodo.py
+- CambioLaborService
 - login_limiter.py
 - test_rutas_con_sesion.py
 - VisitasRepository
@@ -84,7 +84,7 @@
 - json
 - test_ciclo_sin_horas_fijas
 - test_roles_auditoria.py
-- SecurityContext
+- EmpleadoRepository
 - test_marcas_manuales_turno_noche.py
 - test_cuadre_politica + cuadre_service
 - CargoRepository
@@ -98,8 +98,8 @@
 - ficha_persona.js
 - buscador
 - arana_consultas.py
-- delete
-- CambioLaborService
+- CuadreService
+- asistencia_compensaciones.py
 - test_bono_semanal_fill_rate.py
 - whatsapp_service.py
 - quantum_matrix_engine.py
@@ -115,18 +115,18 @@
 - services/__init__.py
 - FlotaRepository
 - BOLSA_FLEXIBLE (tipo de horario)
-- asistencia_libreta.py
+- reasignar_turno_acompanante_180h
 - test_marca_suelta_y_feriado_nocturno + quantum_matrix_engine
 - static_minify + static_files
-- test_pantallas.py
-- Any
+- test_fallas_16_11.py
+- informe_cierre_pdf.py
 - hallazgos_codigo.py
 - test_regla3_cual_pausa.py
 - routers/productos_4.py
 - sincronizar_asistencia_stream
 - compensar_inasistencia + llaves_ui
 - marcaciones_ui
-- ruta_velocidad
+- empleados.py
 - requirements + REGLAS_ASISTENCIA
 - re
 - test_borrado_permanente.py
@@ -155,10 +155,10 @@
 - EasyTimeClient
 - manifest
 - PorteriaRepository
-- _get
+- gps_nexacol.py
 - test_a_mano_el_resumen_personal_muestra_y_envia_los_dos_mensajes
-- test_reglas_marcas.py
-- inicio_continuo
+- repositories/turno.py
+- TurnoCreate
 - reglas_marcas_def.py
 - calendario_ui + index
 - test_bono_por_cargo_de_cada_dia.py
@@ -175,10 +175,11 @@
 - asyncio
 - asignaciones_ui.js
 - exportar_turnos_ciclo.py
-- bono.py
+- EmpleadoService
+- turnos.py
 - CatalogCache
 - routers/seguridad.py
-- test_bonos_montos_en_informe.py
+- .get_empleado
 - test_permiso_marcas_per
 - marcaciones_ui
 - google_drive.py
@@ -187,12 +188,12 @@
 - test_dashboard_indicadores.py
 - reincorporacion_ui + index
 - compensaciones_he_panel
-- test_en_curso_varias_marcas.py
+- TurnoService
 - login
 - test_visor_turnos_asignados.py
 - TurnoRepository
 - routers/productos_4.py
-- gps_nexacol.py
+- Any
 - routers/sync.py
 - alerts_ui.js
 - test_cierre_paso3_cuadre.py
@@ -200,14 +201,13 @@
 - test_tolerancias_turno.py
 - BonoService
 - schemas/auth.py
-- get_tipos_justificacion
 - CLAUDE + PLAN_PENDIENTE
 - marcaciones_ui
 - update_banner
 - telegram_porteria.py
 - config.py
 - AsistenciaRepository
-- acompanantes_del_dia
+- update_estado_asistencia
 - asyncio
 - test_huella_y_en_curso_vencido.py
 - _TiempoPeticionMiddleware
@@ -217,7 +217,7 @@
 - .sync_marcaciones
 - initConfiguracionUI
 - auth.js
-- routers/cuadre.py
+- SecurityContext
 - test_reabrir_un_periodo.py
 - backup-postgres
 - cron-sync
@@ -231,13 +231,13 @@
 - startup_ui.js
 - visitas_ui.js
 - sw.js
-- test_cargos_de_la_lista_en_bonos.py
+- get_catalogo_hallazgos
 - .resumen
 - revisar_sql.py
-- test_procesar_dia_con_force_deja_fuera_los_dias_cerrados
+- os
 - pathlib
 - test_resumen_general_cada_franja_hace_lo_suyo
-- publicar_mapa.py
+- get
 - create_catalogo_hallazgo
 - test_bolsa_avance.py
 - velocidades_choferes
@@ -247,16 +247,16 @@
 - .init_tables
 - _rellena_un_hueco
 - saveTipoJustificacion
-- _num
-- visible
-- test_procesar_dia_omite_a_quien_ya_tiene_el_dia_y_dice_cuantos_calculo
+- test_libro_minutos.py
+- update_ubicacion
+- initMarcacionesUI
 - sys_utils.py
 - environment
 - test_orden_bonos_b6.py
-- _get_now_local
+- EmpleadoUpdate
 - RequireAnyPermission
 - test_historial_cierres_periodo.py
-- HumanDecisionMerger
+- get_periodo_rrhh_resumen_global
 - StartupManager
 - test_nombres_definidos.py
 - GoogleDriveService
@@ -264,7 +264,7 @@
 - _fila
 - NotificationService
 - test_mas2_a_horas_extra.py
-- ._solve_core
+- ._colacion_y_permisos
 - test_ayudantes_unicos.py
 - ._run
 - test_telegram_espera_el_plazo_y_no_avisa_una_marca_deshecha
@@ -276,7 +276,7 @@
 - test_cierre_jornadas_por_validar.py
 - crearNota
 - Marca manual no puede ser futura (_marca_en_el_futuro)
-- fast_json.py
+- .get_areas_filter
 - db
 - delete_rol
 - Propuesta para dias de 3 marcas (propuesta_tres_marcas)
@@ -284,29 +284,40 @@
 - healthcheck
 - _analizar_dia
 - SyncService
-- get_reproceso_status
+- marcar_no_cumple
 - _SvcGeneral
-- test_cierre_resumen.py
+- mxComboLista
 - entorno
 - cargarPersonas
 - cron-resumen-whatsapp.sh
+- .get_expiring_contracts
 - read_users_me
 - cron-alerta-velocidad.sh
-- vel_camion_dia
+- listar_areas
 - login_page
 - delete_libreta_180h
+- schemas/empleado.py
 - global_exception_handler
 - cierre.py
 - get_startup_status
 - configure_logging
 - open_browser
+- estadisticas_empleados
+- consolidar_ubicacion
+- _loadMarcacionesDataImpl
+- get_empleados_lookup
+- renderWizardStep
+- set_notificaciones_area
+- set_periodo_rrhh_activo
+- test_borradores_duplicados.py
+- _enlazados_libreta
 
 ## God Nodes (most connected - your core abstractions)
 1. `SecurityContext` - 332 edges
 2. `AsistenciaRepository` - 182 edges
 3. `AsistenciaService` - 176 edges
 4. `ConfiguracionRepository` - 156 edges
-5. `EmpleadoRepository` - 149 edges
+5. `EmpleadoRepository` - 151 edges
 6. `ConfiguracionService` - 114 edges
 7. `SeguridadRepository` - 110 edges
 8. `e()` - 87 edges
@@ -334,7 +345,7 @@
 - **Simulador de la regleta de 96 cuartos de hora** — frontend_manual_choferes_180h_inicializarsimulador, frontend_manual_choferes_180h_seleccionarherramienta, frontend_manual_choferes_180h_alternarslot, frontend_manual_choferes_180h_actualizarvisuales, frontend_manual_choferes_180h_auditarreglas, frontend_manual_choferes_180h_cargarescenario, frontend_manual_choferes_180h_limpiarsimulador [EXTRACTED 1.00]
 - **Reglas sobre marcas manuales (fecha de salida, reloj gana, no futuras, quitar)** — backend_docs_reglas_asistencia_salida_manual_turno_noche, backend_docs_reglas_asistencia_reloj_gana_manual, backend_docs_reglas_asistencia_marca_manual_futura, backend_docs_reglas_asistencia_quitar_marca_manual [INFERRED 0.85]
 
-## Communities (311 total, 83 thin omitted)
+## Communities (336 total, 106 thin omitted)
 
 ### Community 0 - "Recomendaciones #1 a #9 ordenadas por ganancia/costo"
 Cohesion: 0.14
@@ -345,24 +356,20 @@ Cohesion: 0.14
 Nodes (22): m180CfDibujar(), m180CfDibujarTodos(), m180CfDiferencias(), m180CfLugar(), m180CfParadas(), m180CfRachas(), m180CfTextos(), m180ComunaDe() (+14 more)
 
 ### Community 3 - "ConfiguracionRepository"
-Cohesion: 0.06
-Nodes (5): ConfiguracionRepository, seed_estados_asistencia(), update_estado_asistencia(), test_con_un_periodo_ya_reabierto_no_se_reabre_otro(), test_otra_area_del_mismo_periodo_si_se_puede_reabrir()
+Cohesion: 0.03
+Nodes (10): ConfiguracionRepository, get_periodos_rrhh(), seed_estados_asistencia(), BonoReglaCreate, _aplica(), _DB, test_guardar_una_regla_con_cargos_de_la_lista(), test_la_regla_compara_el_cargo_de_la_persona_no_su_nombre() (+2 more)
 
 ### Community 4 - "alerta_velocidad.py"
 Cohesion: 0.13
 Nodes (15): _hora(), mensaje_caida(), mensaje_vuelta(), minutos_caida(), paso_caida(), registrar_nexacol(), _envios(), RepoFalso (+7 more)
-
-### Community 5 - "EmpleadoService"
-Cohesion: 0.02
-Nodes (43): Empleado, actualizar_empleado(), BajaRequest, buscar_empleados(), cambiar_labor(), CambioLaborRequest, confirmar_cambio_area(), crear_empleado() (+35 more)
 
 ### Community 6 - "DashboardApp.jsx"
 Cohesion: 0.06
 Nodes (63): dependencies, react@^18.3.1, react-dom@^18.3.1, devDependencies, @types/react@^18.3.3, @types/react-dom@^18.3.0, vite@^5.3.1, @vitejs/plugin-react@^4.3.1 (+55 more)
 
 ### Community 7 - "render_pdf"
-Cohesion: 0.07
-Nodes (41): Fuentes Barlow TTF para el informe de cierre PDF, bajas_de(), _check_flowable(), __init__(), coberturas(), columnas(), detalle_bonos(), _dm() (+33 more)
+Cohesion: 0.09
+Nodes (28): bajas_de(), _check_flowable(), __init__(), columnas(), detalle_bonos(), _dm(), _f(), hms() (+20 more)
 
 ### Community 8 - "sql_compat.py"
 Cohesion: 0.16
@@ -374,27 +381,27 @@ Nodes (18): addBonoReglaRow(), bonosList, catalogoCargosBono, COLOR_OPTIONS, cor
 
 ### Community 10 - "main"
 Cohesion: 0.06
-Nodes (59): AVATAR_GRADIENTS, _batch, btnCancelModal, btnCloseModal, btnNext, btnNuevoEmpleado, btnPrev, btnSync (+51 more)
+Nodes (60): AVATAR_GRADIENTS, _batch, btnCancelModal, btnCloseModal, btnNext, btnNuevoEmpleado, btnPrev, btnSync (+52 more)
 
-### Community 11 - "get"
-Cohesion: 0.06
-Nodes (13): get_ajuste(), get_bonos(), get_catalogo_areas(), get_catalogo_generos(), get_email_cierre_rrhh(), get_email_rrhh(), get_estados_asistencia(), get_feriados() (+5 more)
+### Community 11 - "routers/configuracion.py"
+Cohesion: 0.04
+Nodes (40): actualizar_razon_nota_credito(), add_feriado(), AreaCreateRequest, _auditar(), calcular_fin_justificacion(), CargoCreateRequest, CargoRenombrarRequest, CargoUnirRequest (+32 more)
 
 ### Community 12 - "test_reglas_salida.py"
 Cohesion: 0.05
-Nodes (31): orden_propuesto(), propuesta_cinco_marcas(), _BaseFalsa, _coherente_sin_salida(), _js(), _marcas(), _motor(), _registro_limpio() (+23 more)
+Nodes (37): orden_propuesto(), _BaseFalsa, _bien_marcada(), _camino_propio(), _coherente_sin_salida(), _js(), _marcas(), _motor() (+29 more)
 
 ### Community 13 - "3. Lo que propongo, por etapas"
 Cohesion: 0.08
 Nodes (23): 1.1 bis Lo que se configura en cada justificación (Configuración → Justificaciones) y qué efecto tiene en los bonos, 1.1 Lo que se configura en la pantalla (Configuración → Bonos), 1.2 Bonos configurados hoy, 1.3 Cómo se pierde hoy, 1.4 Dónde se ve, 1. Cómo funciona hoy, 2.1 Graves: afectan lo que se paga, 2.2 Configuración que falta (para no escribir reglas en el código) (+15 more)
 
-### Community 14 - "routers/configuracion.py"
-Cohesion: 0.06
-Nodes (23): actualizar_razon_nota_credito(), add_feriado(), AreaCreateRequest, CargoCreateRequest, CargoRenombrarRequest, CargoUnirRequest, crear_razon_nota_credito(), create_area_manual() (+15 more)
+### Community 14 - "create_pagador"
+Cohesion: 0.22
+Nodes (5): create_pagador(), PagadorBase, PagadorCreate, PagadorResponse, Config
 
 ### Community 15 - "ConfiguracionService"
 Cohesion: 0.06
-Nodes (11): create_bono(), delete_bono(), get_all_ajustes(), get_justificaciones(), get_notificaciones_areas(), get_pagadores(), update_bono(), BonoCreate (+3 more)
+Nodes (14): create_bono(), create_tipo_justificacion(), delete_bono(), get_bonos(), set_ajuste(), update_bono(), update_pagador(), update_tipo_justificacion() (+6 more)
 
 ### Community 16 - "test_reloj_gana_y_marcas_futuras.py"
 Cohesion: 0.07
@@ -407,6 +414,10 @@ Nodes (30): agregar_destino(), agregar_persona_destino(), alerta_velocidad_cron(
 ### Community 18 - "test_libreta_en_orden.py"
 Cohesion: 0.18
 Nodes (16): _error(), _guardar(), test_al_abrir_la_ventana_recibe_el_bloqueo_los_enlazados_y_el_permiso(), test_borrar_nunca_en_periodo_cerrado_y_avisa_los_dias_posteriores(), test_el_acompanante_de_un_periodo_cerrado_no_se_toca(), test_inasistencia_y_reasignar_un_dia_nuevo_van_en_orden(), test_la_copia_no_se_hace_si_el_acompanante_tiene_un_dia_anterior_pendiente_y_se_avisa(), test_la_copia_se_hace_si_el_acompanante_no_tiene_pendientes() (+8 more)
+
+### Community 19 - "AreaRepository"
+Cohesion: 0.07
+Nodes (4): AreaRepository, wizard_provider_bonos(), wizard_provider_turnos(), WizardProviderRequest
 
 ### Community 20 - "marcaciones_manuales"
 Cohesion: 0.06
@@ -448,21 +459,25 @@ Nodes (32): actualizarCuenta(), barrasDia(), base(), boton(), cargar(), cuenta()
 Cohesion: 0.09
 Nodes (18): FakeDB, FakeEmpleados, FakeRepo, FakeService, FakeUser, _horas(), _panel(), _reclasificar() (+10 more)
 
+### Community 32 - "AsistenciaService"
+Cohesion: 0.03
+Nodes (25): _recalcular_periodo_activo(), HoraExtraRepository, cerrar_periodo_rrhh(), post_asignacion_individual(), post_batch_sync(), _batch_bg(), post_reprocesar_periodo_empleado(), procesar_asistencia() (+17 more)
+
 ### Community 33 - "QuantumMatrixEngine"
-Cohesion: 0.07
-Nodes (16): fecha_libreta_del_horario(), normalizar_fecha_corte(), QuantumMatrixEngine, _regimen(), test_cada_horario_cambia_a_libreta_en_su_propia_fecha(), test_el_calculo_del_dia_lee_la_fecha_del_horario(), test_la_fecha_del_horario_se_valida_al_guardar(), test_la_leyenda_de_la_linea_violeta_sobrevive_al_minificador() (+8 more)
+Cohesion: 0.10
+Nodes (14): _libreta_bloqueo(), es_horario_libreta(), fecha_libreta_del_horario(), normalizar_fecha_corte(), regimen_del_dia(), QuantumMatrixEngine, _regimen(), test_cada_horario_cambia_a_libreta_en_su_propia_fecha() (+6 more)
 
 ### Community 34 - "whatsapp_resumen.py"
-Cohesion: 0.08
-Nodes (29): armar_mensaje(), armar_mensaje_cierre(), armar_mensaje_general(), armar_mensaje_jefatura(), _barra(), construir(), destinos_chat(), destinos_de() (+21 more)
+Cohesion: 0.07
+Nodes (35): armar_mensaje(), armar_mensaje_cierre(), armar_mensaje_general(), armar_mensaje_jefatura(), _barra(), construir(), destinos_chat(), destinos_de() (+27 more)
 
 ### Community 35 - "test_compensar_inasistencia.py"
-Cohesion: 0.09
-Nodes (16): _auditar(), bolsa_despues_de_deuda(), compensar(), _es_bolsa(), evaluar_opciones(), opciones(), quitar(), AttendanceAdjustmentResolver (+8 more)
+Cohesion: 0.10
+Nodes (15): _auditar(), bolsa_despues_de_deuda(), compensar(), _es_bolsa(), evaluar_opciones(), opciones(), quitar(), AttendanceAdjustmentResolver (+7 more)
 
 ### Community 36 - "test_reglas_motor + quantum_matrix_engine"
-Cohesion: 0.13
-Nodes (28): _rebote_defecto(), _dia(), L(), _registro_limpio(), _regla(), test_bajo_el_minimo_con_pausa_marcada_se_descuenta_solo_la_pausa(), test_bolsa_flexible_no_cambia_con_el_minimo_con_pausa(), test_colacion_turno_descarta_la_pausa_y_colacion_medida_la_usa() (+20 more)
+Cohesion: 0.12
+Nodes (29): _aplicar_extremos(), _rebote_defecto(), _dia(), L(), _registro_limpio(), _regla(), test_bajo_el_minimo_con_pausa_marcada_se_descuenta_solo_la_pausa(), test_bolsa_flexible_no_cambia_con_el_minimo_con_pausa() (+21 more)
 
 ### Community 37 - "Any"
 Cohesion: 0.08
@@ -473,36 +488,36 @@ Cohesion: 0.12
 Nodes (4): _leer(), test_el_rojo_intenso_se_puede_elegir_y_se_dibuja(), test_los_textos_de_la_grilla_sobreviven_al_minificador(), test_los_textos_de_la_ventana_sobreviven_al_minificador()
 
 ### Community 39 - "propuesta_tres_marcas"
-Cohesion: 0.15
-Nodes (9): _dist_reloj(), _min_reloj(), propuesta_tres_marcas(), propuesta_una_marca(), test_entrada_entrada_salida_falta_la_salida_a_colacion(), test_entrada_salida_salida_falta_la_vuelta_de_colacion(), test_propuesta_reglas_26_27_6_28_29(), test_propuesta_tres_marcas_con_el_horario() (+1 more)
+Cohesion: 0.11
+Nodes (12): _propuesta_dia_tres_marcas(), _dist_reloj(), _min_reloj(), propuesta_cinco_marcas(), propuesta_tres_marcas(), propuesta_una_marca(), test_cinco_marcas_sobra_una_y_queda_como_la_regla_2(), test_entrada_entrada_salida_falta_la_salida_a_colacion() (+4 more)
 
-### Community 40 - "marcaciones_del_dia"
-Cohesion: 0.09
-Nodes (14): _armar_salida_manual(), _colacion_tipica(), _duracion_texto(), fecha_de_la_salida(), _hora_con_segundos(), _ids_de_json(), marcaciones_del_dia(), _marcas_del_dia() (+6 more)
+### Community 40 - "asistencia_marcas.py"
+Cohesion: 0.07
+Nodes (21): agregar_marcacion_manual(), agregar_marcaciones_masivas(), _armar_salida_manual(), _colacion_tipica(), _duracion_texto(), eliminar_jornada_especial_manual(), fecha_de_la_salida(), _hora_con_segundos() (+13 more)
 
 ### Community 41 - "test_gps_entregas"
-Cohesion: 0.14
-Nodes (27): clave_entrega(), cruzar_entregas(), observaciones_de(), entrega(), estados(), paso(), test_calles_numeradas_se_comparan_por_numero_y_direccion(), test_con_coordenada_exacta_mide_la_distancia() (+19 more)
+Cohesion: 0.16
+Nodes (25): cruzar_entregas(), entrega(), estados(), paso(), test_calles_numeradas_se_comparan_por_numero_y_direccion(), test_con_coordenada_exacta_mide_la_distancia(), entrega_en(), test_coordenada_aproximada_no_se_mide() (+17 more)
 
 ### Community 42 - "marcaciones_ui"
-Cohesion: 0.05
-Nodes (50): _auditoriaBloqueoCache, calcularMetricasEmpleado(), _calibContext, cargarPeriodosEnToolbar(), CARGO_ICONOS, CARGO_REGLAS, cargoIconoHtml(), categoriaCargo() (+42 more)
+Cohesion: 0.08
+Nodes (20): _auditoriaBloqueoCache, _calibContext, CARGO_ICONOS, CARGO_REGLAS, cargoIconoHtml(), categoriaCargo(), _checkAuditoriaBloqueoImpl(), confirmAprobacionHE() (+12 more)
 
 ### Community 43 - "test_cuadre_al_validar_jornada.py"
-Cohesion: 0.15
-Nodes (10): fechas_abiertas(), _cuadre(), _RepoCuadre, test_el_recalculo_de_una_persona_reparte_el_cuadre_despues_de_guardar(), test_gonzalez_con_cero_y_un_mas_dos_validado_como_horas_extra(), test_los_dias_cerrados_no_entran_al_reparto(), test_se_reparte_una_sola_vez_por_tramo(), reaplicar_para() (+2 more)
+Cohesion: 0.17
+Nodes (9): _cuadre(), _RepoCuadre, test_el_recalculo_de_una_persona_reparte_el_cuadre_despues_de_guardar(), test_gonzalez_con_cero_y_un_mas_dos_validado_como_horas_extra(), test_los_dias_cerrados_no_entran_al_reparto(), test_se_reparte_una_sola_vez_por_tramo(), reaplicar_para(), test_sin_politica_no_se_reparte_nada() (+1 more)
 
 ### Community 44 - "typing"
-Cohesion: 0.04
-Nodes (15): get_db(), lifespan(), get_current_user(), RequirePermission(), ensure_single_instance(), get_asistencia_service(), MarcaTipoItem, ReclasificarMarcasRequest (+7 more)
+Cohesion: 0.05
+Nodes (6): get_db(), get_current_user(), RequirePermission(), get_asistencia_service(), test_la_purga_del_registro_de_auditoria_usa_su_columna_de_fecha(), test_visitas_usa_la_hora_de_chile_con_cambio_de_horario()
 
 ### Community 45 - "ReportService"
-Cohesion: 0.12
-Nodes (3): ReportService, test_excel_muestra_el_monto_y_el_total_de_bonos(), test_excel_lee_las_columnas_del_libro()
+Cohesion: 0.10
+Nodes (4): ReportService, test_el_informe_usa_lo_guardado_y_no_recalcula(), test_excel_muestra_el_monto_y_el_total_de_bonos(), test_excel_lee_las_columnas_del_libro()
 
-### Community 46 - "JustificacionTipoCreate"
-Cohesion: 0.11
-Nodes (8): create_tipo_justificacion(), update_tipo_justificacion(), JustificacionTipoBase, JustificacionTipoCreate, JustificacionTipoResponse, Config, _Repo, test_justificacion_nueva_no_se_guarda_sin_efecto_en_cada_bono()
+### Community 46 - "JustificacionBase"
+Cohesion: 0.29
+Nodes (6): JustificacionBase, JustificacionResponse, Config, JustificacionTipoBase, JustificacionTipoResponse, Config
 
 ### Community 47 - "recalculo_service.py"
 Cohesion: 0.13
@@ -536,12 +551,12 @@ Nodes (19): fetchAndRenderWizardStep3(), fetchAndRenderWizardStep3_Pagadores(), 
 Cohesion: 0.08
 Nodes (7): ReglasMarcasRepository, dias_de_la_regla(), dias_ejemplo_de_la_regla(), dias_por_revisar(), evaluar_dia(), listar_reglas(), vigilante()
 
-### Community 58 - "test_bonos_por_periodo.py"
-Cohesion: 0.15
-Nodes (16): test_un_bono_por_periodo_respeta_el_alcance(), _DB, _dias(), _dias_turno(), _evaluar(), _matriz(), _servicio(), test_dias_del_inicio_del_periodo_en_el_mes_anterior_se_revisan() (+8 more)
+### Community 58 - "CambioLaborService"
+Cohesion: 0.06
+Nodes (26): CambioLaborService, _dia_antes(), tramos_con_cambio(), _fecha(), inicio_continuo(), inicios_de_turno(), test_un_bono_por_periodo_respeta_el_alcance(), _DB (+18 more)
 
 ### Community 59 - "login_limiter.py"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (10): _ahora(), _clave_usuario(), _es_ip(), ip_cliente(), limpiar(), LoginBloqueado, _podar(), registrar_fallo() (+2 more)
 
 ### Community 60 - "test_rutas_con_sesion.py"
@@ -553,40 +568,40 @@ Cohesion: 0.07
 Nodes (11): VisitasRepository, _calcular_dv(), get_estado_dia(), get_historial(), _limpiar_rut(), _now_chile(), parsear_cedula(), parsear_scan() (+3 more)
 
 ### Community 62 - "test_efecto_justificaciones_en_bonos.py"
-Cohesion: 0.14
-Nodes (15): _bono(), _calificar(), _DB, _dias_turno(), _matriz(), _matriz_bolsa(), test_bolsa_cuenta_los_dias_justificados_como_ciclo(), test_el_goce_de_sueldo_ya_no_decide_el_bono() (+7 more)
+Cohesion: 0.10
+Nodes (16): _bono(), _calificar(), _DB, _dias_turno(), _matriz(), _matriz_bolsa(), _Repo, test_bolsa_cuenta_los_dias_justificados_como_ciclo() (+8 more)
 
 ### Community 63 - "test_perdonazo_guiado + cuadre_service"
-Cohesion: 0.18
-Nodes (23): causas_dia(), dia(), fila_he(), _plan(), test_aviso_cuando_perdonar_alcanzaria_para_compensar_una_inasistencia(), test_colacion_sin_horas_extra_queda_como_deuda_y_los_atrasos_se_perdonan(), test_con_tolerancia_cero_los_segundos_marcados_se_perdonan_con_la_marca(), test_el_perdon_del_cuadre_nunca_borra_colacion_ni_permisos() (+15 more)
+Cohesion: 0.19
+Nodes (24): causas_dia(), plegar_libro(), dia(), fila_he(), _plan(), test_aviso_cuando_perdonar_alcanzaria_para_compensar_una_inasistencia(), test_colacion_sin_horas_extra_queda_como_deuda_y_los_atrasos_se_perdonan(), test_con_tolerancia_cero_los_segundos_marcados_se_perdonan_con_la_marca() (+16 more)
 
 ### Community 66 - "json"
-Cohesion: 0.12
-Nodes (13): get_libreta_180h(), contexto_revision(), descanso_final_minutos(), limites_desde_ajustes(), _DB, _Repo, test_contexto_con_libreta_del_dia_anterior(), test_contexto_sin_libreta_del_dia_anterior_informa_su_estado() (+5 more)
+Cohesion: 0.13
+Nodes (12): contexto_revision(), descanso_final_minutos(), limites_desde_ajustes(), _DB, _Repo, test_contexto_con_libreta_del_dia_anterior(), test_contexto_sin_libreta_del_dia_anterior_informa_su_estado(), test_descanso_final_cuenta_solo_lo_ultimo_seguido() (+4 more)
 
 ### Community 67 - "test_ciclo_sin_horas_fijas"
-Cohesion: 0.18
-Nodes (22): _ciclo(), _dia(), _ganador(), _ganador_diario(), _marca(), test_con_rotacion_diaria_las_marcas_de_dia_en_domingo_son_dia_libre_trabajado(), test_con_rotacion_diaria_quien_hace_la_noche_queda_en_la_noche(), test_con_rotacion_diaria_salir_justo_cuando_empieza_la_noche_no_es_hacer_la_noche() (+14 more)
+Cohesion: 0.13
+Nodes (25): QuantumShiftWeekMatcher, _ciclo(), _dia(), _ganador(), _ganador_diario(), _marca(), test_con_rotacion_diaria_las_marcas_de_dia_en_domingo_son_dia_libre_trabajado(), test_con_rotacion_diaria_quien_hace_la_noche_queda_en_la_noche() (+17 more)
 
 ### Community 68 - "test_roles_auditoria.py"
 Cohesion: 0.25
 Nodes (6): token_para_renovar(), detalle_cambio_rol(), test_el_caso_del_13_de_octubre_quedaria_retratado(), test_el_token_se_renueva_cuando_le_queda_menos_de_la_mitad(), test_muchos_cambios_se_resumen_en_conteos(), test_sin_cambios_y_vuelta_a_por_areas()
 
-### Community 69 - "SecurityContext"
+### Community 69 - "EmpleadoRepository"
 Cohesion: 0.03
-Nodes (54): SecurityContext, EmpleadoRepository, _bolsa_despues_de_deuda(), compensar_inasistencia(), condonar_deuda(), create_compensacion(), create_intercambio(), delete_compensacion() (+46 more)
+Nodes (27): Empleado, EmpleadoRepository, _bolsa_despues_de_deuda(), create_compensacion(), delete_compensacion(), delete_intercambio(), get_bolsa_he_disponible(), get_inasistencias_disponibles() (+19 more)
 
 ### Community 70 - "test_marcas_manuales_turno_noche.py"
 Cohesion: 0.07
 Nodes (31): _agregar(), _entrada_sin_cerrar(), FakeDB, FakeEmpleados, FakeRepo, FakeService, FakeUser, _insertadas() (+23 more)
 
 ### Community 71 - "test_cuadre_politica + cuadre_service"
-Cohesion: 0.13
-Nodes (25): asignar_minutos(), hhmmss(), plegar_libro(), dia(), por_fecha(), test_calendario_trae_todos_los_dias_del_tramo_con_los_minutos_del_libro(), test_con_politica_la_aprobacion_parcial_no_es_hallazgo(), test_horas_insuficientes_el_cero_dice_cuanto_falta() (+17 more)
+Cohesion: 0.17
+Nodes (15): asignar_minutos(), dia(), por_fecha(), test_calendario_trae_todos_los_dias_del_tramo_con_los_minutos_del_libro(), test_con_politica_la_aprobacion_parcial_no_es_hallazgo(), test_horas_insuficientes_el_cero_dice_cuanto_falta(), test_jornada_especial_aprobada_como_hora_extra_cubre_primero(), test_la_cobertura_de_turno_no_la_reescribe_la_politica() (+7 more)
 
 ### Community 72 - "CargoRepository"
-Cohesion: 0.06
-Nodes (12): CargoRepository, _auditar(), cerrar_permiso(), create_cargo_manual(), delete_area(), delete_cargo_alias(), get_catalogo_cargos(), patch_area_aplica_flota() (+4 more)
+Cohesion: 0.09
+Nodes (4): CargoRepository, toggle_cargo_exclusion(), unir_cargo(), uso_del_cargo()
 
 ### Community 73 - "test_salidas_seguidas_ultima"
 Cohesion: 0.22
@@ -601,8 +616,8 @@ Cohesion: 0.18
 Nodes (20): m180GpsAjustarEtiquetas(), m180GpsAuto(), m180GpsAviso(), m180GpsCargarVehiculos(), m180GpsEntregas(), m180GpsEntregasPintar(), m180GpsEsc(), m180GpsEsShell() (+12 more)
 
 ### Community 76 - "pytest"
-Cohesion: 0.11
-Nodes (22): MarcaNoCumple, marcar_no_cumple(), NotaCredito, _validar_notas(), domingo_de(), hoja_fill_rate(), _persona(), _Repo (+14 more)
+Cohesion: 0.15
+Nodes (18): NotaCredito, _validar_notas(), hoja_fill_rate(), _persona(), _Repo, test_el_valor_solo_cuenta_si_la_razon_descuenta(), test_hoja_con_semanas_notas_y_descuento_aparte(), test_la_hoja_muestra_pendiente_la_semana_con_dias_sin_evaluar() (+10 more)
 
 ### Community 77 - "mapa_codigo.py"
 Cohesion: 0.14
@@ -625,28 +640,28 @@ Cohesion: 0.23
 Nodes (21): abrir(), abrirItem(), abrirTramo(), accionesConfig(), accionesQue(), armar(), boton(), cerrar() (+13 more)
 
 ### Community 82 - "arana_consultas.py"
-Cohesion: 0.09
-Nodes (11): anillos(), norm(), simplificar(), test_ninguna_consulta_nombra_tablas_o_columnas_que_no_existen(), es_falla(), _pedir(), recorrer(), cargar() (+3 more)
+Cohesion: 0.07
+Nodes (22): _clave(), get_libreta_180h(), anillos(), norm(), simplificar(), _medir_pagina(), navegador(), _preparar() (+14 more)
 
-### Community 83 - "delete"
+### Community 83 - "CuadreService"
+Cohesion: 0.14
+Nodes (8): aviso_inasistencia(), calendario_tramo(), CuadreService, es_dia_especial(), _f(), mapa_guiados(), plan_perdonazo(), simular_sin_guia()
+
+### Community 84 - "asistencia_compensaciones.py"
 Cohesion: 0.12
-Nodes (5): delete_area_alias(), delete_feriado(), delete_notificaciones_area(), delete_periodo_rrhh(), delete_tipo_justificacion()
-
-### Community 84 - "CambioLaborService"
-Cohesion: 0.13
-Nodes (6): CambioLaborService, _dia_antes(), tramos_con_cambio(), test_cambio_antes_de_un_cambio_futuro_dura_hasta_el(), test_cambio_en_el_primer_dia_de_un_tramo_lo_reemplaza(), test_corta_el_tramo_vigente_el_dia_antes()
+Nodes (18): compensar_inasistencia(), condonar_deuda(), create_intercambio(), _empleado_visible(), opciones_compensar_inasistencia(), quitar_compensacion_inasistencia(), AprobarHERequest, AsignacionIndividual (+10 more)
 
 ### Community 85 - "test_bono_semanal_fill_rate.py"
-Cohesion: 0.24
-Nodes (14): _dias(), _evaluar(), test_a_quien_se_le_paga_areas_y_horarios(), test_descanso_operativo_deja_la_semana_proporcional(), test_efecto_sin_configurar_no_paga_y_lo_dice(), test_justificacion_que_cuenta_como_cumplida_no_descuenta(), test_libres_feriados_y_justificados_no_se_evaluan(), test_licencia_e_inasistencia_hacen_perder_la_semana() (+6 more)
+Cohesion: 0.22
+Nodes (15): evaluar_persona(), _dias(), _evaluar(), test_a_quien_se_le_paga_areas_y_horarios(), test_descanso_operativo_deja_la_semana_proporcional(), test_efecto_sin_configurar_no_paga_y_lo_dice(), test_justificacion_que_cuenta_como_cumplida_no_descuenta(), test_libres_feriados_y_justificados_no_se_evaluan() (+7 more)
 
 ### Community 86 - "whatsapp_service.py"
 Cohesion: 0.10
-Nodes (16): activo(), contactos(), desconectar(), destino_valido(), enviar(), estado(), grupos(), _llamar() (+8 more)
+Nodes (15): activo(), desconectar(), destino_valido(), enviar(), estado(), grupos(), _llamar(), normalizar_telefono() (+7 more)
 
 ### Community 87 - "quantum_matrix_engine.py"
-Cohesion: 0.06
-Nodes (19): _aplicar_alternada(), _aplicar_extremos(), _aplicar_orden(), _bordes_ciclos(), _es_el_borde_mas_cercano(), _lo_trabajado_entra_en_el_ciclo(), _marcas_como_las_lee_la_regla(), QuantumPhaseTopology (+11 more)
+Cohesion: 0.05
+Nodes (19): _ajuste_numero(), _aplicar_alternada(), _aplicar_orden(), _bordes_ciclos(), _es_el_borde_mas_cercano(), _get_now_local(), _lo_trabajado_entra_en_el_ciclo(), _marcas_como_las_lee_la_regla() (+11 more)
 
 ### Community 88 - "test_dos_entradas_y_salida.py"
 Cohesion: 0.39
@@ -669,12 +684,12 @@ Cohesion: 0.19
 Nodes (7): _correr(), _Db, _Repo, _servicio(), test_agrega_solo_el_periodo_cerrado(), test_fechas_y_tipo_validos(), test_no_se_cruza_con_otro_contrato()
 
 ### Community 94 - "cuadre_service.py"
-Cohesion: 0.14
-Nodes (15): aviso_inasistencia(), calendario_tramo(), es_dia_especial(), _f(), filas_para_reparto(), mapa_guiados(), marcar_filas_fijas(), _minutos_del_dia() (+7 more)
+Cohesion: 0.19
+Nodes (8): filas_para_reparto(), marcar_filas_fijas(), _minutos_del_dia(), presupuesto_he(), _filas(), test_el_mas_dos_y_lo_decidido_a_mano_siguen_fijos(), test_el_presupuesto_de_la_guia_cuenta_esas_horas(), test_el_reparto_incluye_las_horas_extra_de_dias_libres_y_feriados()
 
 ### Community 95 - "sync_monitor.py"
-Cohesion: 0.22
-Nodes (11): _ahora(), _cargar(), _condiciones(), _destinatarios(), _enviar(), estado_actual(), _fmt(), _fmt_vista() (+3 more)
+Cohesion: 0.17
+Nodes (12): NotificationService, _ahora(), _cargar(), _condiciones(), _destinatarios(), _enviar(), estado_actual(), _fmt() (+4 more)
 
 ### Community 96 - "test_sin_horario_no_se_anota"
 Cohesion: 0.20
@@ -685,64 +700,60 @@ Cohesion: 0.25
 Nodes (16): c(), d(), e(), f(), g(), h(), h(), i() (+8 more)
 
 ### Community 98 - "services/__init__.py"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (20): actualizar_regla(), apagar_regla(), confirmar_dia(), correr_regla(), crear_regla(), ensayar_la_regla(), estado_corrida(), guardar_ajuste() (+12 more)
 
 ### Community 99 - "FlotaRepository"
-Cohesion: 0.05
+Cohesion: 0.06
 Nodes (11): finish_startup(), FlotaRepository, _auditar(), create_vehiculo(), delete_vehiculo(), get_estado_dia(), get_historial(), get_maestro() (+3 more)
 
 ### Community 100 - "BOLSA_FLEXIBLE (tipo de horario)"
 Cohesion: 0.12
 Nodes (13): Bloque extra +2 (asistencia_emergencia_gap_horas), BOLSA_FLEXIBLE (tipo de horario), services/cierre_service.py (bloqueo del cierre), Dashboard: definiciones de cada numero, services/dashboard_detalle.py (Ver detalle), services/dashboard_indicadores.py (Indicadores), services/dashboard_pendientes.py (Lo que falta hacer), Dias por revisar (MARCA_REVISION_REGLA, Confirmar que esta bien) (+5 more)
 
-### Community 101 - "asistencia_libreta.py"
-Cohesion: 0.07
-Nodes (27): _enlazados_libreta(), _exigir_libreta_ingresable(), get_libreta_foto(), get_ocr_status(), Libreta180hInasistenciaRequest, Libreta180hReasignarRequest, _libreta_bloqueo(), LibretaOcrBase64Payload (+19 more)
+### Community 101 - "reasignar_turno_acompanante_180h"
+Cohesion: 0.14
+Nodes (10): _exigir_libreta_ingresable(), Libreta180hInasistenciaRequest, Libreta180hReasignarRequest, LibretaOcrBase64Payload, marcar_inasistencia_libreta_180h(), ocr_libreta_180h_base64(), ocr_libreta_180h_upload(), PurgaMarcasRelojRequest (+2 more)
 
 ### Community 102 - "test_marca_suelta_y_feriado_nocturno + quantum_matrix_engine"
-Cohesion: 0.17
-Nodes (11): fecha_feriado_de_la_jornada(), _dia(), test_al_agregar_la_salida_la_segunda_jornada_es_un_mas_dos_por_aprobar(), test_con_la_regla_28_apagada_la_segunda_jornada_solo_queda_anotada(), test_en_un_dia_libre_la_segunda_jornada_queda_aparte_de_la_jornada_especial(), test_la_entrada_sola_queda_en_el_dia_y_no_se_pierde(), test_la_noche_del_domingo_antes_del_feriado_es_del_feriado(), test_la_salida_olvidada_despues_de_colacion_es_otro_caso_regla_26() (+3 more)
+Cohesion: 0.10
+Nodes (19): fecha_feriado_de_la_jornada(), MultiBlockTensorSolver, _dia(), test_dos_llamados_el_mismo_dia_se_suman(), test_el_llamado_queda_como_bloque_aparte(), test_en_un_dia_de_trabajo_sus_minutos_son_horas_extra(), test_en_un_dia_libre_queda_aparte_de_la_jornada_especial(), test_sin_marcas_no_hay_colacion() (+11 more)
 
 ### Community 103 - "static_minify + static_files"
 Cohesion: 0.14
 Nodes (6): CachedStaticFiles, bundle_css(), contenido_minificado(), _es_minificable(), minificar_css(), minificar_js()
 
-### Community 104 - "test_pantallas.py"
-Cohesion: 0.23
-Nodes (10): _medir_pagina(), navegador(), _preparar(), _sembrar_sesion(), _sesion(), test_el_detector_si_detecta(), test_paginas_sin_contenido_inalcanzable(), test_pantallas_sin_errores_de_javascript() (+2 more)
+### Community 104 - "test_fallas_16_11.py"
+Cohesion: 0.14
+Nodes (16): BaseQueAnota, _funcion(), test_alta_y_edicion_avisan_si_el_area_no_existe(), test_cambiar_un_turno_que_no_existe_no_toca_dias_ni_areas(), test_confirmar_cambio_de_area_lee_area_id_y_no_usa_update_empleado(), test_set_area_actual_solo_toca_la_ficha(), _turno_minimo(), ciclos_de_importacion() (+8 more)
 
-### Community 105 - "Any"
-Cohesion: 0.16
-Nodes (13): armar_personas(), cierre_completo(), dias_persona(), generar_informes_cierre(), he_mas2_persona(), he_por_dia(), horas_ausencias(), horas_bolsa() (+5 more)
+### Community 105 - "informe_cierre_pdf.py"
+Cohesion: 0.08
+Nodes (32): Fuentes Barlow TTF para el informe de cierre PDF, armar_personas(), bonos_persona(), cierre_completo(), coberturas(), dias_persona(), generar_informes_cierre(), he_mas2_persona() (+24 more)
 
 ### Community 106 - "hallazgos_codigo.py"
-Cohesion: 0.23
-Nodes (6): test_hallazgos_se_calculan_sin_umbrales(), analizar(), archivos_propios(), _funciones_py(), _ignorados(), _se_ignora()
+Cohesion: 0.14
+Nodes (9): test_hallazgos_se_calculan_sin_umbrales(), analizar(), archivos_propios(), _funciones_py(), _ignorados(), _se_ignora(), actualizar(), huella() (+1 more)
 
 ### Community 107 - "test_regla3_cual_pausa.py"
 Cohesion: 0.24
 Nodes (10): pausas_de(), _dia(), test_con_minimo_cero_decide_como_siempre(), test_corte_umbral_con_dos_pausas_despues_del_corte_elige_la_mas_parecida(), test_corte_umbral_descarta_la_pausa_que_termina_antes_de_las_13(), test_la_deuda_casi_no_cambia_solo_el_nombre_de_los_minutos(), test_parecida_toma_la_pausa_mas_parecida_en_minutos(), test_pausas_segun_la_lectura() (+2 more)
 
-### Community 108 - "routers/productos_4.py"
-Cohesion: 0.08
-Nodes (7): Productos4Repository, evaluar_periodo(), get_periodo_status(), listar_entregas(), listar_productos(), obtener_consolidado(), Productos4Service
-
 ### Community 109 - "sincronizar_asistencia_stream"
-Cohesion: 0.28
-Nodes (7): sincronizar_asistencia_stream(), _run_sync(), _stream(), sincronizar_empleados_stream(), _run_sync(), _on_progress(), _stream()
+Cohesion: 0.16
+Nodes (10): sincronizar_asistencia_stream(), _run_sync(), _stream(), sincronizar_empleados_stream(), _run_sync(), _on_progress(), _stream(), test_connection() (+2 more)
 
 ### Community 110 - "compensar_inasistencia + llaves_ui"
 Cohesion: 0.16
 Nodes (17): Articulo22Module, actualizarSeleccion(), aLaVista(), animarCompensacion(), asegurarModal(), avisar(), dibujarFlecha(), esc() (+9 more)
 
 ### Community 111 - "marcaciones_ui"
-Cohesion: 0.18
-Nodes (16): Etapa 2: un solo ayudante por tarea (**hecha**), updateBulkSortIcons(), updateSortIcons(), _analiticaCellBadge(), _analiticaCellContent(), _buildRichTooltipData(), _buildTooltipArt25bis(), cierreGetHEContextBadges() (+8 more)
+Cohesion: 0.20
+Nodes (15): Etapa 2: un solo ayudante por tarea (**hecha**), updateBulkSortIcons(), _analiticaCellBadge(), _analiticaCellContent(), _buildRichTooltipData(), _buildTooltipArt25bis(), cierreGetHEContextBadges(), _escComillas() (+7 more)
 
-### Community 112 - "ruta_velocidad"
-Cohesion: 0.12
-Nodes (10): exceso_velocidad(), uno(), gps_dia_libreta(), gps_vehiculos_libreta(), ruta_velocidad(), decimar_ruta(), exceso_dia(), ruta_velocidad() (+2 more)
+### Community 112 - "empleados.py"
+Cohesion: 0.16
+Nodes (14): BajaRequest, cambiar_labor(), CambioLaborRequest, confirmar_cambio_area(), obtener_historial_cargos(), procesar_vencimiento(), reactivar_empleado(), registrar_baja_empleado() (+6 more)
 
 ### Community 113 - "requirements + REGLAS_ASISTENCIA"
 Cohesion: 0.14
@@ -753,12 +764,12 @@ Cohesion: 0.18
 Nodes (11): add_implicit_order(), fix_group_by(), _fix_one(), _item_expr_alias(), _literal_spans(), _mask(), _norm(), _split_top() (+3 more)
 
 ### Community 115 - "test_borrado_permanente.py"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (6): BorradoPermanenteBloqueado, BaseFalsa, correr(), test_borra_todas_las_tablas_la_ficha_y_deja_registro(), test_con_dias_en_tramo_cerrado_no_borra_nada(), test_si_una_tabla_no_se_puede_borrar_se_deshace_todo()
 
 ### Community 116 - "calzar_choferes"
-Cohesion: 0.16
-Nodes (17): _norm(), segundos_sobre_limite(), _buscador(), buscar(), calzar_choferes(), _palabras(), patentes_planificadas(), test_patentes_planificadas_calza_nombres_sin_orden_y_no_adivina() (+9 more)
+Cohesion: 0.13
+Nodes (20): decimar_ruta(), segundos_sobre_limite(), vel_max_de_puntos(), _buscador(), buscar(), calzar_choferes(), _palabras(), patentes_planificadas() (+12 more)
 
 ### Community 117 - "rut_visible"
 Cohesion: 0.33
@@ -769,12 +780,16 @@ Cohesion: 0.16
 Nodes (10): _preparar(), test_cada_reloj_sale_con_el_grupo_de_su_codigo_de_easytime(), test_con_el_ajuste_en_cero_manda_el_estado_de_easytime(), test_el_umbral_sale_del_ajuste(), test_lo_guardado_hace_mas_de_tres_ciclos_ya_no_se_muestra_como_vigente(), test_reloj_en_linea_sin_actividad_pasa_a_sin_conexion(), test_si_easytime_no_responde_se_conserva_lo_leido_y_queda_sin_dato(), test_sin_consulta_previa_no_se_muestra_nada() (+2 more)
 
 ### Community 119 - "test_bolsa_prorrateo.py"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (19): aplicar_prorrateo(), baja_del_periodo(), calcular_prorrateo_bolsa(), fecha_en_vigencia(), _leer_fecha(), salida_decidida(), test_regla_de_la_baja_del_periodo(), test_egreso_el_13_de_octubre_caso_real_reyes() (+11 more)
 
 ### Community 120 - "asistencia"
 Cohesion: 0.25
 Nodes (12): currentReporteList, diaSemana(), getAreasCache(), initAsistencia(), loadChartData(), loadReporte(), _pollReprocesoPeriodo(), populateReportAreas() (+4 more)
+
+### Community 121 - "CalendarioService"
+Cohesion: 0.07
+Nodes (4): CalendarioRepository, _Repo, test_el_arranque_pasa_a_quien_ya_tiene_el_dia_calculado_y_no_usa_force(), test_procesar_dia_omite_a_quien_ya_tiene_el_dia_y_dice_cuantos_calculo()
 
 ### Community 122 - "test_revision_conserva_he.py"
 Cohesion: 0.21
@@ -789,11 +804,11 @@ Cohesion: 0.31
 Nodes (8): _cuantos(), para_coordinar(), _bolsa(), _ciclo(), test_bolsa_bajo_la_meta_y_sobre_la_meta(), test_ciclo_inasistencias_sin_justificar(), test_ciclo_quien_debe_horas_ordenado_de_mayor_a_menor(), test_inactivos_no_aparecen_y_el_corte_no_pasa_el_fin_del_periodo()
 
 ### Community 126 - "test_whatsapp_service.py"
-Cohesion: 0.09
-Nodes (26): armar_mensaje(), armar_mensaje_chofer(), contacto_del_chofer(), detectar(), nuevos(), revisar(), _async(), _camion() (+18 more)
+Cohesion: 0.10
+Nodes (21): armar_mensaje(), armar_mensaje_chofer(), contacto_del_chofer(), detectar(), nuevos(), revisar(), _async(), _camion() (+13 more)
 
 ### Community 127 - "SeguridadRepository"
-Cohesion: 0.13
+Cohesion: 0.09
 Nodes (7): get_seguridad_repo(), SeguridadRepository, get_repo(), get_auditoria(), get_permisos(), get_roles(), get_usuarios()
 
 ### Community 128 - "marcar_presencia"
@@ -802,7 +817,7 @@ Nodes (8): exportar_excel(), _fmt_hm(), get_empleados_art22(), get_estado_dia(),
 
 ### Community 129 - "test_informe_cierre_pdf.py"
 Cohesion: 0.08
-Nodes (11): horas_dias(), sin_descuento(), _dias(), test_balance_de_horas_cuadra_al_segundo_sin_perdonazos(), test_bolsa_no_usadas_no_es_descuento(), test_generar_un_solo_tipo_o_solo_la_lista(), run(), test_horas_de_otros_dias_entran_al_balance() (+3 more)
+Nodes (11): _dias(), _persona(), test_balance_de_horas_cuadra_al_segundo_sin_perdonazos(), test_bolsa_no_usadas_no_es_descuento(), test_generar_un_solo_tipo_o_solo_la_lista(), run(), test_jornadas_programadas_menos_ausencias(), test_preinforme_lo_dice_y_no_lleva_firmas() (+3 more)
 
 ### Community 130 - "deshacer_porteria.py"
 Cohesion: 0.31
@@ -841,28 +856,28 @@ Cohesion: 0.17
 Nodes (11): background_color, categories, description, display, icons, id, name, orientation (+3 more)
 
 ### Community 140 - "PorteriaRepository"
-Cohesion: 0.07
-Nodes (11): PorteriaRepository, create_ubicacion(), delete_catalogo_hallazgo(), delete_ubicacion(), get_catalogo_hallazgos(), get_foto_ronda(), get_rondas_recientes(), get_ubicaciones() (+3 more)
+Cohesion: 0.13
+Nodes (7): PorteriaRepository, _auditar(), create_catalogo_hallazgo(), delete_catalogo_hallazgo(), delete_ubicacion(), get_porteria_repository(), update_catalogo_hallazgo()
 
-### Community 141 - "_get"
-Cohesion: 0.18
-Nodes (6): _con_detalle(), _get(), GpsNexacolError, _login(), buscar(), detalle()
+### Community 141 - "gps_nexacol.py"
+Cohesion: 0.08
+Nodes (18): _con_detalle(), uno(), uno(), calcular_slots(), exceso_dia(), _get(), GpsNexacolError, _login() (+10 more)
 
 ### Community 142 - "test_a_mano_el_resumen_personal_muestra_y_envia_los_dos_mensajes"
 Cohesion: 0.10
 Nodes (8): test_a_mano_el_resumen_personal_muestra_y_envia_los_dos_mensajes(), test_listar_destinatarios_marca_quien_recibe_y_respeta_el_filtro(), contactos(), test_resumen_a_jefatura_ofrece_personas_de_cualquier_area(), test_resumen_a_jefatura_vacio_no_se_envia(), construir(), enviar(), test_resumen_general_sin_novedades_avisa_solo_que_no_hubo_atrasos()
 
-### Community 143 - "test_reglas_marcas.py"
-Cohesion: 0.13
-Nodes (13): firma_marcas(), grupo_de_secuencia(), secuencia_en_revision(), _base(), test_el_codigo_no_trae_reglas_ni_notas_escritas(), test_firma_de_marcas_estable_y_ordenada(), test_grupos_de_pantalla(), test_la_regla_creada_desde_la_bandeja_nace_valida() (+5 more)
+### Community 143 - "repositories/turno.py"
+Cohesion: 0.18
+Nodes (13): AsignacionCreate, AsignacionResponse, Config, AsignacionUpdateDate, PlantillaCreate, PlantillaResponse, Config, TurnoBase (+5 more)
 
-### Community 144 - "inicio_continuo"
-Cohesion: 0.40
-Nodes (3): _fecha(), inicio_continuo(), test_inicio_del_turno_continuo()
+### Community 144 - "TurnoCreate"
+Cohesion: 0.14
+Nodes (6): create_turno(), _exigir_colacion(), update_turno(), TurnoCreate, test_el_horario_ya_no_guarda_la_casilla_de_viajes(), test_un_horario_sin_colacion_no_se_guarda()
 
 ### Community 145 - "reglas_marcas_def.py"
-Cohesion: 0.10
-Nodes (20): no_calcula(), numerar_sin_numero(), opciones_efectivas(), secuencias_alcanzables(), tiene_salida(), validar_orden(), validar_regla(), _reglas() (+12 more)
+Cohesion: 0.07
+Nodes (25): firma_marcas(), grupo_de_secuencia(), no_calcula(), numerar_sin_numero(), opciones_efectivas(), secuencia_en_revision(), secuencias_alcanzables(), tiene_salida() (+17 more)
 
 ### Community 146 - "calendario_ui + index"
 Cohesion: 0.33
@@ -873,16 +888,16 @@ Cohesion: 0.21
 Nodes (8): _cal(), _matriz(), test_bono_del_cargo_en_proporcion_a_los_dias_en_cada_labor(), test_dos_reglas_con_montos_distintos_en_el_mismo_bono(), test_la_ficha_o_bioalba_corrigen_el_tramo_vigente_sin_partir_el_periodo(), test_sin_cambio_de_labor_es_el_calculo_de_siempre(), test_un_bono_que_no_depende_del_cargo_no_cambia(), test_una_falta_en_la_labor_anterior_hace_perder_solo_ese_bono()
 
 ### Community 148 - "bono_semanal.py"
-Cohesion: 0.12
-Nodes (15): evaluar_bono_semanal(), evaluar_persona(), notas_de(), semana_siguiente(), semanas_del_periodo(), test_semanas_que_terminan_en_el_periodo(), _periodos(), test_con_el_fin_en_domingo_la_ultima_semana_se_paga_completa_y_no_queda_cortada() (+7 more)
+Cohesion: 0.15
+Nodes (11): evaluar_bono_semanal(), notas_de(), semana_siguiente(), semanas_del_periodo(), test_semanas_que_terminan_en_el_periodo(), test_con_el_fin_en_domingo_la_ultima_semana_se_paga_completa_y_no_queda_cortada(), test_una_semana_cortada_no_se_paga_en_el_periodo_donde_se_corta(), test_el_chofer_tiene_sus_notas_y_el_peoneta_las_ve_como_acompanante() (+3 more)
 
 ### Community 149 - "separar_informes"
-Cohesion: 0.24
-Nodes (9): _informe(), _persona(), test_conteo_aparte_y_totales_iguales(), test_en_el_pdf_las_bajas_van_al_final_de_su_horario(), __init__(), test_sin_aviso_de_recuperar_horas_para_quien_se_va(), _con_jx(), test_tabla_con_una_columna_por_fecha() (+1 more)
+Cohesion: 0.14
+Nodes (14): horas_txt(), separar_informes(), _informe(), _persona(), test_conteo_aparte_y_totales_iguales(), test_en_el_pdf_las_bajas_van_al_final_de_su_horario(), __init__(), test_sin_aviso_de_recuperar_horas_para_quien_se_va() (+6 more)
 
 ### Community 151 - "test_jornadas_extra_en_informe.py"
-Cohesion: 0.47
-Nodes (4): _etiqueta(), _inf(), test_columna_recuadro_y_resumen(), test_cuenta_las_jornadas_extra_con_sus_dias()
+Cohesion: 0.50
+Nodes (3): _etiqueta(), _inf(), test_cuenta_las_jornadas_extra_con_sus_dias()
 
 ### Community 152 - "justificaciones_individuales"
 Cohesion: 0.33
@@ -916,17 +931,17 @@ Nodes (7): _asignacionesDataCache, initAsignacionesUI(), loadAsignacionesAreas()
 Cohesion: 0.39
 Nodes (3): exportar(), _json_default(), main()
 
-### Community 162 - "bono.py"
-Cohesion: 0.33
-Nodes (7): BonoAsignacionBase, BonoAsignacionCreate, BonoAsignacionResponse, Config, BonoBase, BonoResponse, Config
+### Community 161 - "EmpleadoService"
+Cohesion: 0.15
+Nodes (6): crear_empleado(), get_cumpleanos(), get_empleado_service(), obtener_matriz_bonos(), EmpleadoCreate, EmpleadoService
+
+### Community 162 - "turnos.py"
+Cohesion: 0.15
+Nodes (7): export_turnos_ciclo(), get_asistencia_service(), get_assignments_matrix(), get_turno_service(), get_turnos(), get_turnos_stats_por_area(), exportar_turnos_ciclo()
 
 ### Community 164 - "routers/seguridad.py"
 Cohesion: 0.15
 Nodes (6): create_usuario(), get_repo(), update_rol(), update_usuario(), _validar_permisos_extra(), UsuarioUpdate
-
-### Community 165 - "test_bonos_montos_en_informe.py"
-Cohesion: 0.27
-Nodes (7): bonos_persona(), _inf(), test_columnas_de_bonos_en_pesos_con_su_total(), test_detalle_de_bonos_no_pagados_y_en_parte(), test_monto_y_detalle_de_cada_bono_de_la_persona(), test_pdf_con_bonos_se_dibuja(), test_resumen_de_arriba_suma_los_bonos_a_pagar()
 
 ### Community 166 - "test_permiso_marcas_per"
 Cohesion: 0.36
@@ -937,7 +952,7 @@ Cohesion: 0.29
 Nodes (6): _getCellTipHtml(), _leyendaEstadosHtml(), renderVistaAnalitica(), _positionFlyTip(), _showFlyTip(), vaToggleFilter()
 
 ### Community 168 - "google_drive.py"
-Cohesion: 0.18
+Cohesion: 0.29
 Nodes (6): actualizar(), cargar_lista(), estado_actual(), numeros_del_archivo(), test_la_lista_de_pendientes_se_informa(), test_no_aparecen_valores_fijos_nuevos_en_el_calculo()
 
 ### Community 169 - "deshacer_porteria.py"
@@ -949,8 +964,8 @@ Cohesion: 0.09
 Nodes (14): app_version(), cancion_pascua(), chrome_devtools_json(), favicon(), get_config(), health_check(), huevo_pascua(), index_redirect() (+6 more)
 
 ### Community 171 - "test_dashboard_indicadores.py"
-Cohesion: 0.14
-Nodes (12): calcular(), comparar(), _div(), donde(), gravedad(), _sumas(), test_calculo_de_cada_indicador(), test_comparar_con_el_promedio_de_los_tramos_anteriores() (+4 more)
+Cohesion: 0.12
+Nodes (14): calcular(), comparar(), DashboardIndicadores, acc(), _div(), donde(), gravedad(), _sumas() (+6 more)
 
 ### Community 172 - "reincorporacion_ui + index"
 Cohesion: 0.40
@@ -960,9 +975,9 @@ Nodes (4): REINC_PASOS, reincFetchBioAlbaDiff(), reincState, reincUpdateUI()
 Cohesion: 0.43
 Nodes (5): actualizarMinutosSugeridos(), cargarCompensacionesEmpleado(), cargarHE_Disponibles(), formatMinutesReadable(), minutesToTimeString()
 
-### Community 174 - "test_en_curso_varias_marcas.py"
-Cohesion: 0.30
-Nodes (10): _dia(), test_bolsa_flexible_no_cambia(), test_con_la_colacion_marcada_y_antes_de_la_salida_sigue_en_curso(), test_feriado_trabajado_no_cambia(), test_la_espera_sale_del_horario(), test_la_salida_a_la_hora_cierra_el_dia(), test_pasada_la_espera_del_horario_se_calcula_como_siempre(), test_turno_de_noche_que_termina_hoy_sigue_en_curso() (+2 more)
+### Community 174 - "TurnoService"
+Cohesion: 0.18
+Nodes (5): asignar_turno(), bulk_assign_turnos(), delete_turno(), AsignacionBulk, TurnoService
 
 ### Community 175 - "login"
 Cohesion: 0.33
@@ -972,21 +987,17 @@ Nodes (7): Panel de marca con olas (acceso.css, acceso_olas.js, Barlow), Huevo d
 Cohesion: 0.31
 Nodes (6): _Db, _dia(), _horarios(), _Repo, test_turno_con_varias_opciones_usa_lo_calculado_y_no_adivina_lo_demas(), test_turno_de_una_opcion_muestra_su_hora_y_los_libres()
 
-### Community 177 - "TurnoRepository"
-Cohesion: 0.04
-Nodes (27): TurnoRepository, get_bono_service(), get_empleado_service(), get_turno_service(), asignar_turno(), bulk_assign_turnos(), create_turno(), delete_turno() (+19 more)
-
 ### Community 178 - "routers/productos_4.py"
-Cohesion: 0.28
-Nodes (11): api_cerrar_periodo(), api_reabrir_periodo(), AsignacionGuardarRequest, _auditar(), CierrePeriodoRequest, crear_producto(), editar_producto(), EntregaGuardarRequest (+3 more)
+Cohesion: 0.22
+Nodes (16): api_cerrar_periodo(), api_reabrir_periodo(), AsignacionGuardarRequest, _auditar(), CierrePeriodoRequest, crear_producto(), EntregaGuardarRequest, evaluar_periodo() (+8 more)
 
-### Community 179 - "gps_nexacol.py"
-Cohesion: 0.10
-Nodes (19): calcular_slots(), _coincide(), _comunas_cercanas(), consolidar_ubicacion(), _hm(), _identificadores_calle(), _metros(), _palabras() (+11 more)
+### Community 179 - "Any"
+Cohesion: 0.14
+Nodes (14): clave_entrega(), _coincide(), entregas_dia(), _hm(), _identificadores_calle(), _norm(), observaciones_de(), _palabras() (+6 more)
 
 ### Community 180 - "routers/sync.py"
 Cohesion: 0.15
-Nodes (21): ejecutar_cron_sync(), ejecutar_sync_empleados(), preview_empleados(), sincronizar_asistencia(), sincronizar_asistencia_empleado(), sincronizar_asistencia_sync(), sincronizar_empleados(), sincronizar_empleados_sync() (+13 more)
+Nodes (19): ejecutar_cron_sync(), ejecutar_sync_empleados(), preview_empleados(), sincronizar_asistencia(), sincronizar_asistencia_empleado(), sincronizar_asistencia_sync(), sincronizar_empleados(), sincronizar_empleados_sync() (+11 more)
 
 ### Community 181 - "alerts_ui.js"
 Cohesion: 0.52
@@ -1005,11 +1016,11 @@ Cohesion: 0.33
 Nodes (9): _dia(), test_atraso_de_segundos_con_tolerancia_cero_se_marca(), test_atraso_dentro_de_la_tolerancia_real_no_se_marca_y_la_deuda_se_cuenta(), test_con_rango_de_anticipacion_la_entrada_temprana_se_ajusta_a_la_hora(), test_con_tolerancia_de_salida_de_un_minuto_el_dia_queda_ok_pero_la_deuda_se_cuenta(), test_entrada_exacta_y_salida_exacta_no_marcan_nada(), test_hector_con_tolerancia_cero_queda_en_salida_adelantada(), test_sin_rango_de_anticipacion_cuenta_la_hora_real_de_entrada() (+1 more)
 
 ### Community 185 - "BonoService"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (3): BonoService, _regla_con_cargo(), test_el_beneficio_no_sale_en_los_bonos_en_pesos()
 
 ### Community 186 - "schemas/auth.py"
-Cohesion: 0.22
+Cohesion: 0.19
 Nodes (14): LogAuditoriaResponse, LoginRequest, PermisoBase, PermisoResponse, RolBase, RolCreate, RolResponse, Config (+6 more)
 
 ### Community 189 - "marcaciones_ui"
@@ -1025,24 +1036,24 @@ Cohesion: 0.25
 Nodes (5): _avisar_tras_plazo(), avisar_marca(), _buscar_chat(), es_vigilado(), _norm()
 
 ### Community 192 - "config.py"
-Cohesion: 0.21
-Nodes (6): agrupar(), _causa(), _dia(), test_agrupa_por_persona_ordena_y_conserva_cada_registro(), test_causa_legible_de_un_dia_sin_trabajar(), test_programado_igual_que_el_indicador()
+Cohesion: 0.16
+Nodes (11): agrupar(), _causa(), DashboardDetalle, val(), _h(), _prog(), _num(), _dia() (+3 more)
 
 ### Community 193 - "AsistenciaRepository"
-Cohesion: 0.03
-Nodes (23): AsistenciaRepository, HoraExtraRepository, eliminar_jornada_especial_manual(), _hora_de_entrada_sin_cerrar(), quitar_marcacion_manual(), export_asistencia_excel(), export_asistencia_excel_range(), get_stats_periodo() (+15 more)
+Cohesion: 0.06
+Nodes (3): AsistenciaRepository, paga(), test_selector_de_inasistencias_no_pide_columnas_que_no_existen()
 
-### Community 194 - "acompanantes_del_dia"
-Cohesion: 0.25
-Nodes (3): acompanantes_del_dia(), buscar_nc(), detalle_nc()
+### Community 194 - "update_estado_asistencia"
+Cohesion: 0.14
+Nodes (3): patch_area_aplica_flota(), _sigla_efectiva(), update_estado_asistencia()
 
 ### Community 195 - "asyncio"
-Cohesion: 0.09
-Nodes (8): test_excel_por_rango_recibe_la_matriz_del_periodo(), _DB, test_al_reabrir_se_borran(), test_el_informe_usa_lo_guardado_y_no_recalcula(), test_guarda_el_resultado_completo_de_cada_bono(), test_lee_lo_guardado_del_area_cerrada(), test_preinforme_si_el_area_no_esta_cerrada(), test_tramos_un_boton_por_tipo_de_horario()
+Cohesion: 0.10
+Nodes (7): test_ninguna_consulta_nombra_tablas_o_columnas_que_no_existen(), test_excel_por_rango_recibe_la_matriz_del_periodo(), _DB, test_al_reabrir_se_borran(), test_guarda_el_resultado_completo_de_cada_bono(), test_lee_lo_guardado_del_area_cerrada(), test_tramos_un_boton_por_tipo_de_horario()
 
 ### Community 196 - "test_huella_y_en_curso_vencido.py"
-Cohesion: 0.05
-Nodes (38): espera_vencida(), _hora(), vencidos(), _archivo(), archivos_del_calculo(), huella(), _importados(), BaseQueAnota (+30 more)
+Cohesion: 0.08
+Nodes (23): _recalcular_hoy_si_cambio_el_calculo(), espera_vencida(), _hora(), vencidos(), _archivo(), archivos_del_calculo(), huella(), _importados() (+15 more)
 
 ### Community 197 - "_TiempoPeticionMiddleware"
 Cohesion: 0.22
@@ -1056,61 +1067,57 @@ Nodes (3): barrer(), iniciar(), nombrar()
 Cohesion: 0.83
 Nodes (3): envget(), psql_(), restore-test.sh script
 
-### Community 201 - ".sync_marcaciones"
-Cohesion: 0.09
-Nodes (13): _reprocesar_bg(), _batch_bg(), create_justificacion(), recalculate_attendance_job(), delete_justificacion(), recalc_job(), update_justificacion(), recalc_job_put() (+5 more)
-
 ### Community 202 - "initConfiguracionUI"
 Cohesion: 0.29
 Nodes (7): _doLoadMetadata(), initConfiguracionUI(), loadEmailSettings(), loadMetadata(), loadPagadores(), pagadoresFichaB(), renderPagadoresList()
 
-### Community 204 - "routers/cuadre.py"
-Cohesion: 0.25
-Nodes (10): decidir_politica(), guardar_tolerancia(), libro_empleado(), libro_periodo(), PoliticaRequest, quitar_politica(), _servicio(), ToleranciaRequest (+2 more)
+### Community 204 - "SecurityContext"
+Cohesion: 0.07
+Nodes (25): SecurityContext, acompanantes_del_dia(), buscar_nc(), detalle_nc(), get_libreta_foto(), get_ocr_status(), get_job_progress(), get_reproceso_status() (+17 more)
 
 ### Community 205 - "test_reabrir_un_periodo.py"
-Cohesion: 0.16
-Nodes (5): _base(), BaseSqlite, test_al_reabrir_solo_queda_vigente_el_periodo_reabierto(), test_el_mes_en_curso_no_impide_reabrir(), _vigentes()
+Cohesion: 0.13
+Nodes (7): _base(), BaseSqlite, test_al_reabrir_solo_queda_vigente_el_periodo_reabierto(), test_con_un_periodo_ya_reabierto_no_se_reabre_otro(), test_el_mes_en_curso_no_impide_reabrir(), test_otra_area_del_mismo_periodo_si_se_puede_reabrir(), _vigentes()
 
-### Community 231 - "test_cargos_de_la_lista_en_bonos.py"
-Cohesion: 0.21
-Nodes (7): BonoReglaCreate, _aplica(), _DB, test_guardar_una_regla_con_cargos_de_la_lista(), test_la_regla_compara_el_cargo_de_la_persona_no_su_nombre(), test_las_reglas_de_hoy_pasan_a_cargos_de_la_lista(), test_una_regla_con_nombres_escritos_se_convierte()
+### Community 231 - "get_catalogo_hallazgos"
+Cohesion: 0.14
+Nodes (5): get_catalogo_hallazgos(), get_foto_ronda(), get_rondas_recientes(), get_ubicaciones(), ping_connection()
 
 ### Community 232 - ".resumen"
-Cohesion: 0.29
-Nodes (4): DashboardPendientes, _pct(), resumir_contratos(), test_contratos_se_agrupan_por_fecha_sin_nombres()
+Cohesion: 0.17
+Nodes (8): suma(), _area_de(), DashboardPendientes, _pct(), resumir_contratos(), visible(), test_contratos_se_agrupan_por_fecha_sin_nombres(), test_el_area_se_muestra_segun_filtro_y_alcance()
 
 ### Community 233 - "revisar_sql.py"
 Cohesion: 0.21
 Nodes (6): _translate_cached(), convert_placeholders(), consultas(), main(), revisar(), url_local()
 
-### Community 234 - "test_procesar_dia_con_force_deja_fuera_los_dias_cerrados"
-Cohesion: 0.14
-Nodes (5): _leer(), test_bundle_armado_y_avisos(), test_fuente_del_dashboard(), _Repo, test_procesar_dia_con_force_deja_fuera_los_dias_cerrados()
+### Community 234 - "os"
+Cohesion: 0.08
+Nodes (20): _leer(), test_bundle_armado_y_avisos(), test_fuente_del_dashboard(), _Repo, test_procesar_dia_con_force_deja_fuera_los_dias_cerrados(), _dia(), test_bolsa_flexible_no_cambia(), test_con_la_colacion_marcada_y_antes_de_la_salida_sigue_en_curso() (+12 more)
 
 ### Community 235 - "pathlib"
 Cohesion: 0.09
-Nodes (4): _leer(), test_el_acta_antigua_ya_no_existe(), test_una_sola_logica_para_la_previsualizacion(), test_el_horario_ya_no_guarda_la_casilla_de_viajes()
+Nodes (7): _leer(), test_el_acta_antigua_ya_no_existe(), test_una_sola_logica_para_la_previsualizacion(), _leer(), test_el_resumen_entrega_otros_y_compensaciones(), test_la_pantalla_del_cierre_muestra_ambas_lineas(), test_los_textos_sobreviven_al_minificador()
 
 ### Community 236 - "test_resumen_general_cada_franja_hace_lo_suyo"
 Cohesion: 0.14
 Nodes (4): test_cada_franja_envia_solo_sus_avisos(), destinos_chat(), enviar_resumen(), test_resumen_general_cada_franja_hace_lo_suyo()
 
-### Community 237 - "publicar_mapa.py"
-Cohesion: 0.31
-Nodes (3): actualizar(), huella(), main()
+### Community 237 - "get"
+Cohesion: 0.14
+Nodes (6): buscar_empleados(), get_historial_bajas(), listar_empleados(), obtener_empleado(), obtener_empleado_por_rut(), obtener_historial_areas()
 
 ### Community 238 - "create_catalogo_hallazgo"
-Cohesion: 0.14
-Nodes (6): _auditar(), create_catalogo_hallazgo(), deshacer_registro(), get_porteria_repository(), sync_rondas(), upload_photo()
+Cohesion: 0.17
+Nodes (3): deshacer_registro(), sync_rondas(), upload_photo()
 
 ### Community 239 - "test_bolsa_avance.py"
-Cohesion: 0.32
+Cohesion: 0.31
 Nodes (3): bolsa_es_definitiva(), test_a_mitad_de_tramo_no_es_definitivo(), test_con_el_tramo_terminado_si_es_definitivo()
 
 ### Community 240 - "velocidades_choferes"
-Cohesion: 0.11
-Nodes (7): EntregaUbicacionesRepository, _aprender_historial(), gps_entregas_libreta(), _velocidad_de_libreta(), velocidades_choferes(), entregas_dia(), paso_coherente()
+Cohesion: 0.07
+Nodes (12): lifespan(), ensure_single_instance(), EntregaUbicacionesRepository, _aprender_historial(), exceso_velocidad(), gps_dia_libreta(), gps_entregas_libreta(), gps_vehiculos_libreta() (+4 more)
 
 ### Community 241 - "PeriodoRRHHCreate"
 Cohesion: 0.18
@@ -1124,17 +1131,13 @@ Nodes (6): _rellena_un_hueco(), test_la_salida_a_colacion_entre_dos_entradas_se_
 Cohesion: 0.40
 Nodes (5): closeModalTipoJ(), _leerEfectos(), _leerFormularioBono(), _leerPickerCargos(), saveTipoJustificacion()
 
-### Community 248 - "_num"
-Cohesion: 0.40
-Nodes (5): DashboardDetalle, val(), _h(), _prog(), _num()
+### Community 248 - "test_libro_minutos.py"
+Cohesion: 0.27
+Nodes (10): hhmmss(), dia(), massiel(), test_aprobado_por_sobre_lo_trabajado_se_avisa(), test_bloques_y_rechazos_son_no_pagadas(), test_dia_sin_deuda_bruta_guardada_no_inventa_perdon(), test_el_motor_guarda_la_deuda_antes_del_perdon(), test_horas_insuficientes_dejan_pendiente_y_saldo_negativo() (+2 more)
 
-### Community 249 - "visible"
-Cohesion: 0.24
-Nodes (5): DashboardIndicadores, suma(), acc(), visible(), test_el_area_se_muestra_segun_filtro_y_alcance()
-
-### Community 250 - "test_procesar_dia_omite_a_quien_ya_tiene_el_dia_y_dice_cuantos_calculo"
-Cohesion: 0.13
-Nodes (3): _Repo, test_el_arranque_pasa_a_quien_ya_tiene_el_dia_calculado_y_no_usa_force(), test_procesar_dia_omite_a_quien_ya_tiene_el_dia_y_dice_cuantos_calculo()
+### Community 250 - "initMarcacionesUI"
+Cohesion: 0.18
+Nodes (12): cargarPeriodosEnToolbar(), _checkForChanges(), confirmarCierreRRHH(), getMetadata(), initMarcacionesUI(), loadAreasForSync(), loadMarcacionesDependentFilters(), loadMarcacionesFilters() (+4 more)
 
 ### Community 251 - "sys_utils.py"
 Cohesion: 0.23
@@ -1145,12 +1148,12 @@ Cohesion: 0.20
 Nodes (10): environment, environment, DATABASE_URL, PORT, POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, TZ (+2 more)
 
 ### Community 253 - "test_orden_bonos_b6.py"
-Cohesion: 0.12
-Nodes (10): BonoReglaBase, BonoReglaResponse, Config, _Db, test_empleado_update_acepta_cargo_id(), test_resolve_catalogs_no_borra_art22_de_sincronizado(), test_update_empleado_sin_import_local_de_date(), test_bolsa_por_sus_dos_nombres() (+2 more)
+Cohesion: 0.14
+Nodes (13): BonoAsignacionBase, BonoAsignacionCreate, BonoAsignacionResponse, Config, BonoBase, BonoReglaBase, BonoReglaResponse, Config (+5 more)
 
-### Community 254 - "_get_now_local"
-Cohesion: 0.22
-Nodes (5): _recalcular_hoy_si_cambio_el_calculo(), _recalcular_periodo_activo(), _cuando_cambio(), _get_now_local(), Etapa 6: repartir `routers/asistencia.py` por tema (#3 de la auditoría del grafo) (**hecha**)
+### Community 254 - "EmpleadoUpdate"
+Cohesion: 0.24
+Nodes (5): EmpleadoUpdate, _Db, test_empleado_update_acepta_cargo_id(), test_resolve_catalogs_no_borra_art22_de_sincronizado(), test_update_empleado_sin_import_local_de_date()
 
 ### Community 255 - "RequireAnyPermission"
 Cohesion: 0.22
@@ -1159,6 +1162,10 @@ Nodes (4): RequireAnyPermission(), permission_checker(), permission_checker(), c
 ### Community 256 - "test_historial_cierres_periodo.py"
 Cohesion: 0.24
 Nodes (4): _base(), BaseSqlite, test_cada_cierre_trae_el_nombre_de_su_periodo(), test_cero_trae_todos_y_el_limite_se_sigue_respetando()
+
+### Community 257 - "get_periodo_rrhh_resumen_global"
+Cohesion: 0.22
+Nodes (3): get_historial_cierres_rrhh(), get_periodo_rrhh_resumen_global(), get_ultimo_cierre_rrhh()
 
 ### Community 260 - "test_nombres_definidos.py"
 Cohesion: 0.36
@@ -1169,12 +1176,8 @@ Cohesion: 0.31
 Nodes (9): mismos_tramos(), _fila(), test_al_editar_un_dia_validado_del_chofer_la_copia_solo_va_si_se_elige(), test_editar_un_dia_que_ya_tiene_libreta_no_se_frena_por_el_orden(), test_editar_un_dia_validado_antes_de_la_patente_no_la_pide(), test_el_chofer_edita_su_borrador_y_la_copia_igual_se_actualiza_pero_la_ajustada_no(), test_el_peoneta_solo_pasa_su_cambio_al_chofer_si_se_elige_y_no_le_cambia_la_patente(), test_mismos_tramos_compara_lo_guardado_con_lo_nuevo() (+1 more)
 
 ### Community 264 - "NotificationService"
-Cohesion: 0.11
-Nodes (21): adjuntos_html(), bloque_resumen(), boton(), caja(), correo(), destacados(), e(), fecha() (+13 more)
-
-### Community 266 - "._solve_core"
-Cohesion: 0.07
-Nodes (12): _ajuste_numero(), AutoMealOperator, _minutos_netos_jornada_aparte(), MultiBlockTensorSolver, SpecialWorkdayClassifier, _dia(), test_dos_llamados_el_mismo_dia_se_suman(), test_el_llamado_queda_como_bloque_aparte() (+4 more)
+Cohesion: 0.12
+Nodes (19): adjuntos_html(), bloque_resumen(), boton(), caja(), correo(), destacados(), e(), fecha() (+11 more)
 
 ### Community 267 - "test_ayudantes_unicos.py"
 Cohesion: 0.36
@@ -1208,6 +1211,10 @@ Nodes (5): _leer(), test_el_asistente_y_el_dashboard_las_muestran(), test_el_cie
 Cohesion: 0.42
 Nodes (7): abrirLista(), cerrarLista(), crearNota(), enlazarBuscador(), pintarCab(), pintarDet(), crearSelect()
 
+### Community 278 - ".get_areas_filter"
+Cohesion: 0.05
+Nodes (20): _default(), fast_json(), get_intercambios(), get_asistencia_matrix(), get_asistencia_stats(), get_auditoria_bloqueo(), get_bono_service(), get_empleado_service() (+12 more)
+
 ### Community 279 - "db"
 Cohesion: 0.33
 Nodes (6): command, container_name, image, restart, volumes, db
@@ -1221,51 +1228,63 @@ Cohesion: 0.40
 Nodes (5): healthcheck, interval, retries, test, timeout
 
 ### Community 286 - "SyncService"
-Cohesion: 0.10
-Nodes (9): check_guardian_areas(), ejecutar_sync_asistencia(), get_sync_logs(), preview_areas(), search_bioalba_empleado(), system_health(), test_connection(), SyncService (+1 more)
+Cohesion: 0.14
+Nodes (4): check_guardian_areas(), get_sync_logs(), preview_areas(), search_bioalba_empleado()
 
-### Community 287 - "get_reproceso_status"
-Cohesion: 0.33
-Nodes (3): get_job_progress(), get_reproceso_status(), reproceso_masivo_status()
+### Community 287 - "marcar_no_cumple"
+Cohesion: 0.25
+Nodes (4): MarcaNoCumple, marcar_no_cumple(), domingo_de(), test_el_bloqueo_lo_decide_el_domingo_de_la_semana()
 
 ### Community 288 - "_SvcGeneral"
 Cohesion: 0.33
 Nodes (3): _SvcGeneral, repository, db
 
-### Community 289 - "test_cierre_resumen.py"
-Cohesion: 0.53
-Nodes (4): _leer(), test_el_resumen_entrega_otros_y_compensaciones(), test_la_pantalla_del_cierre_muestra_ambas_lineas(), test_los_textos_sobreviven_al_minificador()
+### Community 289 - "mxComboLista"
+Cohesion: 0.33
+Nodes (7): mxComboAbrir(), mxComboCerrar(), mxComboElegir(), mxComboLista(), mxComboMarcar(), mxComboRefrescar(), mxNorm()
 
 ### Community 291 - "cargarPersonas"
 Cohesion: 0.24
 Nodes (13): abrirPop(), api(), cargarAvisos(), cargarPersonas(), cerrarPop(), disponibles(), enlazarMulti(), itemsMulti() (+5 more)
 
-### Community 301 - "vel_camion_dia"
-Cohesion: 0.33
-Nodes (4): uno(), vel_camion_dia(), vel_max_de_puntos(), test_vel_max_de_puntos_respaldo_de_libreta()
+### Community 304 - "schemas/empleado.py"
+Cohesion: 0.10
+Nodes (7): EmpleadoBase, EmpleadoListResponse, EmpleadoLookupResponse, EmpleadoSearchParams, PeriodoAnteriorRequest, ReincorporarRequest, _ValidateDatesMixin
 
 ### Community 307 - "cierre.py"
-Cohesion: 0.11
-Nodes (12): ejecutar_cierre(), EjecutarCierreRequest, evaluar_cierre(), fechas_del_periodo(), informe_pdf(), informe_pdf_archivo(), reabrir_cierre(), resumen_cierre() (+4 more)
+Cohesion: 0.10
+Nodes (13): ejecutar_cierre(), EjecutarCierreRequest, evaluar_cierre(), fechas_del_periodo(), informe_pdf(), informe_pdf_archivo(), reabrir_cierre(), resumen_cierre() (+5 more)
+
+### Community 314 - "consolidar_ubicacion"
+Cohesion: 0.33
+Nodes (4): _comunas_cercanas(), consolidar_ubicacion(), _metros(), test_ubicacion_aprendida_solo_con_dos_dias_que_coinciden()
+
+### Community 315 - "_loadMarcacionesDataImpl"
+Cohesion: 0.33
+Nodes (6): calcularMetricasEmpleado(), formatMinutesToHHMM(), _loadMarcacionesDataImpl(), _marcRestoreScroll(), _marcSnapScroll(), renderReporteEmpleado()
+
+### Community 317 - "renderWizardStep"
+Cohesion: 0.40
+Nodes (5): nextWizardStep(), openCierrePeriodoModal(), recargarPreEvaluacionCierre(), renderWizardStep(), updateWizardTabs()
 
 ## Knowledge Gaps
-- **33 isolated node(s):** `Lo que el grafo no ve (URLs, onclick, llamadas dinamicas)`, `Sin bucles de imports en el backend`, `Mapa del codigo graphify desactualizado`, `services/dashboard_detalle.py (Ver detalle)`, `services/dashboard_indicadores.py (Indicadores)` (+28 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2250 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **83 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **33 isolated node(s):** `services/reglas_marcas_corridas.py (ensayar_regla)`, `Lo que el grafo no ve (URLs, onclick, llamadas dinamicas)`, `Sin bucles de imports en el backend`, `Mapa del codigo graphify desactualizado`, `services/dashboard_detalle.py (Ver detalle)` (+28 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2254 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **106 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `SecurityContext` connect `SecurityContext` to `marcar_presencia`, `ConfiguracionRepository`, `EmpleadoService`, `get`, `PorteriaRepository`, `routers/configuracion.py`, `ConfiguracionService`, `routers/whatsapp.py`, `delete_rol`, `SyncService`, `get_reproceso_status`, `routers/seguridad.py`, `read_users_me`, `marcaciones_del_dia`, `typing`, `JustificacionTipoCreate`, `delete_libreta_180h`, `TurnoRepository`, `routers/productos_4.py`, `cierre.py`, `routers/sync.py`, `_repo`, `routers/llaves.py`, `Any`, `get_tipos_justificacion`, `VisitasRepository`, `AsistenciaRepository`, `acompanantes_del_dia`, `json`, `CargoRepository`, `.sync_marcaciones`, `pytest`, `routers/cuadre.py`, `mapa_codigo.py`, `delete`, `save_libreta_180h`, `services/__init__.py`, `FlotaRepository`, `asistencia_libreta.py`, `routers/productos_4.py`, `sincronizar_asistencia_stream`, `create_catalogo_hallazgo`, `ruta_velocidad`, `velocidades_choferes`, `PeriodoRRHHCreate`, `.get_areas_con_horario`, `SeguridadRepository`, `RequireAnyPermission`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
+- **Why does `SecurityContext` connect `SecurityContext` to `marcar_presencia`, `get_periodo_rrhh_resumen_global`, `ConfiguracionRepository`, `.update_empleado`, `routers/configuracion.py`, `PorteriaRepository`, `create_pagador`, `ConfiguracionService`, `TurnoCreate`, `routers/whatsapp.py`, `AreaRepository`, `.get_areas_filter`, `delete_rol`, `SyncService`, `marcar_no_cumple`, `AsistenciaService`, `EmpleadoService`, `turnos.py`, `routers/seguridad.py`, `.get_empleado`, `.get_expiring_contracts`, `read_users_me`, `asistencia_marcas.py`, `typing`, `listar_areas`, `TurnoService`, `delete_libreta_180h`, `routers/productos_4.py`, `cierre.py`, `routers/sync.py`, `_repo`, `estadisticas_empleados`, `routers/llaves.py`, `Any`, `schemas/auth.py`, `get_empleados_lookup`, `VisitasRepository`, `set_notificaciones_area`, `set_periodo_rrhh_activo`, `update_estado_asistencia`, `EmpleadoRepository`, `CargoRepository`, `mapa_codigo.py`, `arana_consultas.py`, `asistencia_compensaciones.py`, `save_libreta_180h`, `services/__init__.py`, `FlotaRepository`, `reasignar_turno_acompanante_180h`, `get_catalogo_hallazgos`, `routers/productos_4.py`, `get`, `create_catalogo_hallazgo`, `sincronizar_asistencia_stream`, `velocidades_choferes`, `PeriodoRRHHCreate`, `empleados.py`, `.get_areas_con_horario`, `update_ubicacion`, `SeguridadRepository`, `RequireAnyPermission`?**
+  _High betweenness centrality (0.097) - this node is a cross-community bridge._
 - **Are the 296 inferred relationships involving `SecurityContext` (e.g. with `exportar_excel()` and `get_empleados_art22()`) actually correct?**
   _`SecurityContext` has 296 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Lo que el grafo no ve (URLs, onclick, llamadas dinamicas)`, `Sin bucles de imports en el backend`, `Mapa del codigo graphify desactualizado` to the rest of the system?**
+- **What connects `services/reglas_marcas_corridas.py (ensayar_regla)`, `Lo que el grafo no ve (URLs, onclick, llamadas dinamicas)`, `Sin bucles de imports en el backend` to the rest of the system?**
   _33 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Recomendaciones #1 a #9 ordenadas por ganancia/costo` be split into smaller, more focused modules?**
   _Cohesion score 0.13725490196078433 - nodes in this community are weakly interconnected._
-- **Why does `AsistenciaService` connect `SecurityContext` to `HumanDecisionMerger`, `ConfiguracionRepository`, `EmpleadoService`, `routers/configuracion.py`, `ConfiguracionService`, `routers/whatsapp.py`, `SyncService`, `.procesar_empleado_dia`, `.aprobar_horas_extras_batch`, `QuantumMatrixEngine`, `marcaciones_del_dia`, `typing`, `ReportService`, `delete_libreta_180h`, `recalculo_service.py`, `TurnoRepository`, `cierre.py`, `BonoService`, `AsistenciaRepository`, `json`, `CuadreRepository`, `.sync_marcaciones`, `routers/cuadre.py`, `CambioLaborService`, `quantum_matrix_engine.py`, `save_libreta_180h`, `test_sin_horario_no_se_anota`, `services/__init__.py`, `asistencia_libreta.py`, `test_procesar_dia_con_force_deja_fuera_los_dias_cerrados`, `routers/productos_4.py`, `test_procesar_dia_omite_a_quien_ya_tiene_el_dia_y_dice_cuantos_calculo`, `_get_now_local`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+- **Why does `AsistenciaService` connect `AsistenciaService` to `get_periodo_rrhh_resumen_global`, `ConfiguracionRepository`, `routers/configuracion.py`, `ConfiguracionService`, `repositories/turno.py`, `routers/whatsapp.py`, `.get_areas_filter`, `QuantumMatrixEngine`, `EmpleadoService`, `turnos.py`, `.get_empleado`, `asistencia_marcas.py`, `typing`, `ReportService`, `TurnoService`, `delete_libreta_180h`, `recalculo_service.py`, `routers/productos_4.py`, `cierre.py`, `.update_assignment_date`, `BonoService`, `CambioLaborService`, `AsistenciaRepository`, `CuadreRepository`, `test_ciclo_sin_horas_fijas`, `_enlazados_libreta`, `EmpleadoRepository`, `.sync_marcaciones`, `SecurityContext`, `arana_consultas.py`, `CuadreService`, `asistencia_compensaciones.py`, `quantum_matrix_engine.py`, `save_libreta_180h`, `test_sin_horario_no_se_anota`, `services/__init__.py`, `reasignar_turno_acompanante_180h`, `os`, `sincronizar_asistencia_stream`, `test_bolsa_avance.py`, `velocidades_choferes`, `empleados.py`, `test_bolsa_prorrateo.py`, `CalendarioService`?**
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **Are the 40 inferred relationships involving `AsistenciaRepository` (e.g. with `acompanantes_del_dia()` and `marcar_no_cumple()`) actually correct?**
   _`AsistenciaRepository` has 40 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Articulo22Repository` be split into smaller, more focused modules?**

@@ -1,5 +1,5 @@
 {
- "archivos_revisados": 191,
+ "archivos_revisados": 192,
  "repetidas": {
   "total": 160,
   "top": [
@@ -139,7 +139,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1675,
+  "total": 1678,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -162,14 +162,14 @@
     "lineas": 485
    },
    {
+    "funcion": "get_matrix_data_with_projections",
+    "archivo": "backend/services/asistencia_service.py",
+    "lineas": 472
+   },
+   {
     "funcion": "render_pdf",
     "archivo": "backend/services/informe_cierre_pdf.py",
     "lineas": 471
-   },
-   {
-    "funcion": "get_matrix_data_with_projections",
-    "archivo": "backend/services/asistencia_service.py",
-    "lineas": 467
    },
    {
     "funcion": "_calcular_filas",
@@ -196,7 +196,7 @@
  "archivos_grandes": [
   {
    "archivo": "frontend/js/marcaciones_ui.js",
-   "lineas": 10181
+   "lineas": 10213
   },
   {
    "archivo": "frontend/js/marcaciones_manuales.js",
@@ -204,7 +204,7 @@
   },
   {
    "archivo": "backend/services/asistencia_service.py",
-   "lineas": 3446
+   "lineas": 3453
   },
   {
    "archivo": "frontend/js/sync_wizard.js",

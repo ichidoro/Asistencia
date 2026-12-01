@@ -4550,6 +4550,18 @@ tr:hover .emp-name-cell {
 
 /* ── Marcaciones: barra de filtros más grande y siempre por encima de la grilla ──────────────────────────── */
 .marcaciones-filter-bar { position: relative; z-index: 300; padding: 20px 24px 22px; }
+/* Con el filtro Cargo (01-12-2026) son siete piezas: si la barra mide al menos 1760 px por dentro van en una fila (período,
+   fechas, los cuatro selectores repartiendo lo que queda y el botón); más angosta, en dos filas (período, fechas y botón arriba;
+   los cuatro selectores abajo), para que ningún selector quede tan chico que corte «Todos los Horarios». Se mide la barra y no la
+   pantalla, porque el menú lateral abierto la angosta. Los selectores pueden achicarse y el texto largo termina en «…». */
+.marcaciones-filter-bar { container: mxfiltros / inline-size; }
+.marcaciones-filter-bar .row > [class*="col-"] { min-width: 0; }
+@container mxfiltros (min-width: 1760px) {
+    .marcaciones-filter-bar .row > .mx-f-per { flex: 0 0 auto; width: 16.6667%; order: 0 !important; }
+    .marcaciones-filter-bar .row > .mx-f-fec { flex: 0 0 auto; width: 25%; order: 0 !important; }
+    .marcaciones-filter-bar .row > .mx-f-sel { flex: 1 0 0%; width: auto; order: 0 !important; }
+    .marcaciones-filter-bar .row > .mx-f-ver { flex: 0 0 auto; width: 8.3333%; order: 0 !important; }
+}
 .marcaciones-filter-bar .form-label { margin-bottom: 6px; font-size: .78rem; }
 .marcaciones-filter-bar .form-control,
 .marcaciones-filter-bar .form-control-sm { min-height: 44px; padding: .5rem .85rem; border-radius: 10px; font-size: .94rem; }

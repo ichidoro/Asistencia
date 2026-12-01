@@ -186,6 +186,11 @@ async function downloadExcelReport() {
         if (uiTurno && uiTurno.value) {
             turnoParam = `&turno_id=${uiTurno.value}`;
         }
+        // El cargo elegido en la grilla también acota el Excel (01-12-2026)
+        const uiCargo = document.getElementById('marcacion-cargo');
+        if (uiCargo && uiCargo.value) {
+            turnoParam += `&cargo_id=${encodeURIComponent(uiCargo.value)}`;
+        }
     }
 
     if (!inicio || !fin) {

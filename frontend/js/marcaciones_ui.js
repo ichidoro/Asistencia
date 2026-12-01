@@ -30,6 +30,7 @@ window.stateMarcacionesApp = window.stateMarcacionesApp || {
     usuarioModificoFechas: false,
     area: "",
     turnoId: "",
+    cargoId: "",
     empleadoId: "",
     viewMode: 'conceptos', // 'conceptos', 'horas', 'he', 'acumulado', 'colacion', 'permisos'
     panelMode: 'analitica', // La vista única será siempre Analítica
@@ -67,7 +68,7 @@ function mxClaveFiltros() {
 window.mxGuardarFiltros = function () {
     try {
         const s = stateMarcacionesApp, va = window.vistaAnaliticaState || {};
-        const snap = { v: MX_FILTROS_VERSION, area: s.area || '', turnoId: String(s.turnoId || ''), empleadoId: String(s.empleadoId || ''), viewMode: s.viewMode || 'conceptos', va: { tabTipo: va.tabTipo === undefined ? null : va.tabTipo } };
+        const snap = { v: MX_FILTROS_VERSION, area: s.area || '', turnoId: String(s.turnoId || ''), cargoId: String(s.cargoId || ''), empleadoId: String(s.empleadoId || ''), viewMode: s.viewMode || 'conceptos', va: { tabTipo: va.tabTipo === undefined ? null : va.tabTipo } };
         MX_VA_BOOL.forEach(k => { snap.va[k] = va[k] === undefined ? null : va[k]; });
         // Las fechas solo se recuerdan si la persona las eligió: si no, cada visita sigue el período activo.
         if (s.fechasElegidas) snap.fechas = { ini: s.fechaInicioRRHH, fin: s.fechaFinRRHH, manual: !!s.usuarioModificoFechas };
@@ -82,6 +83,7 @@ window.mxRestaurarFiltros = function () {
     const esFecha = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f || ''));
     if (typeof snap.area === 'string') s.area = snap.area;
     if (typeof snap.turnoId === 'string') s.turnoId = snap.turnoId;
+    if (typeof snap.cargoId === 'string') s.cargoId = snap.cargoId;
     if (typeof snap.empleadoId === 'string') s.empleadoId = snap.empleadoId;
     if (MX_VISTAS.includes(snap.viewMode)) s.viewMode = snap.viewMode;
     const f = snap.fechas;
@@ -99,7 +101,7 @@ window.mxRestablecerFiltros = function () {
 // ── Selectores con buscador ───────────────────────────────────────────────────────────────────────────
 // El <select> nativo sigue siendo la fuente de verdad (el resto del código lo lee y lo escribe igual); se esconde y encima se
 // dibuja un botón con una lista que se puede buscar y recorrer con el teclado. Lo que el código cambie (value, opciones) se refleja solo.
-const MX_COMBO_IDS = { 'rrhh-periodo-select': 'bi-calendar3', 'marcacion-area': 'bi-diagram-3', 'marcacion-turno': 'bi-clock', 'marcacion-empleado': 'bi-person' };
+const MX_COMBO_IDS = { 'rrhh-periodo-select': 'bi-calendar3', 'marcacion-area': 'bi-diagram-3', 'marcacion-turno': 'bi-clock', 'marcacion-cargo': 'bi-briefcase', 'marcacion-empleado': 'bi-person' };
 let _mxComboAbierto = null;
 const mxNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function mxComboCerrar(wrap, devolverFoco) {
@@ -231,12 +233,12 @@ document.addEventListener('click', e => { if (_mxComboAbierto && !_mxComboAbiert
 // Marca los selectores con un valor elegido y muestra «Restablecer» solo cuando hay algo guardado.
 window.mxPintarChips = function () {
     const s = stateMarcacionesApp;
-    ['marcacion-area', 'marcacion-turno', 'marcacion-empleado'].forEach(id => {
+    ['marcacion-area', 'marcacion-turno', 'marcacion-cargo', 'marcacion-empleado'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('mx-activo', !!el.value);
     });
     const b = document.getElementById('mx-reset-btn');
-    if (b) b.classList.toggle('es-visible', !!(s.area || s.turnoId || s.empleadoId || s.fechasElegidas));
+    if (b) b.classList.toggle('es-visible', !!(s.area || s.turnoId || s.cargoId || s.empleadoId || s.fechasElegidas));
 };
 
 // Esqueleto de carga (en vez del círculo que gira; su brillo pasa a la vez por todas las filas) y entrada suave de la grilla. Solo cuando la persona pidió la carga:
@@ -573,7 +575,7 @@ function renderMarcacionesToolbar(container) {
         <div class="marcaciones-filter-bar">
             <div class="row g-2 align-items-end">
                 <!-- Filtro Período (NUEVO) -->
-                <div class="col-12 col-md-6 col-lg-4 col-xxl-2">
+                <div class="col-12 col-md-6 col-lg-4 mx-f-per">
                     <label for="rrhh-periodo-select" class="form-label small fw-semibold text-muted mb-1">Período de Cierre</label>
                     <select class="form-select form-select-sm" id="rrhh-periodo-select" onchange="window.cambiarPeriodoFiltro(this.value)" style="border-color:#c5d3f1">
                         <option value="custom">-- Rango Personalizado --</option>
@@ -581,7 +583,7 @@ function renderMarcacionesToolbar(container) {
                 </div>
 
                 <!-- Filtro Tiempo (Dinámico) -->
-                <div class="col-12 col-md-6 col-lg-5 col-xxl-3">
+                <div class="col-12 col-md-6 col-lg-5 mx-f-fec">
                     <div id="filter-time-rrhh">
                         <div class="d-flex flex-wrap gap-2">
                             <div class="flex-grow-1">
@@ -599,7 +601,7 @@ function renderMarcacionesToolbar(container) {
                 </div>
 
                 <!-- Área -->
-                <div class="col-6 col-md-4 col-lg-4 col-xxl-2 order-lg-2 order-xxl-0">
+                <div class="col-6 col-md-6 col-lg-3 order-lg-2 mx-f-sel">
                     <label for="marcacion-area" class="form-label small fw-semibold text-muted mb-1">Área</label>
                     <select class="form-select form-select-sm" id="marcacion-area" onchange="updateMarcacionesState('area', this.value)">
                         <option value="">Todas las Áreas</option>
@@ -607,15 +609,23 @@ function renderMarcacionesToolbar(container) {
                 </div>
 
                 <!-- Horario -->
-                <div class="col-6 col-md-4 col-lg-4 col-xxl-2 order-lg-2 order-xxl-0">
+                <div class="col-6 col-md-6 col-lg-3 order-lg-2 mx-f-sel">
                     <label for="marcacion-turno" class="form-label small fw-semibold text-muted mb-1">Horario</label>
                     <select class="form-select form-select-sm" id="marcacion-turno" onchange="updateMarcacionesState('turnoId', this.value)">
                         <option value="">Todos los Horarios</option>
                     </select>
                 </div>
 
+                <!-- Cargo (labor), pedido de la persona dueña (01-12-2026): quienes tuvieron ese cargo algún día del período -->
+                <div class="col-6 col-md-6 col-lg-3 order-lg-2 mx-f-sel">
+                    <label for="marcacion-cargo" class="form-label small fw-semibold text-muted mb-1">Cargo</label>
+                    <select class="form-select form-select-sm" id="marcacion-cargo" onchange="updateMarcacionesState('cargoId', this.value)">
+                        <option value="">Todos los Cargos</option>
+                    </select>
+                </div>
+
                 <!-- Empleado -->
-                <div class="col-12 col-md-4 col-lg-4 col-xxl-2 order-lg-2 order-xxl-0">
+                <div class="col-6 col-md-6 col-lg-3 order-lg-2 mx-f-sel">
                     <label for="marcacion-empleado" class="form-label small fw-semibold text-muted mb-1">Empleado</label>
                     <select class="form-select form-select-sm" id="marcacion-empleado" onchange="updateMarcacionesState('empleadoId', this.value)">
                         <option value="">Todo el equipo</option>
@@ -623,7 +633,7 @@ function renderMarcacionesToolbar(container) {
                 </div>
 
                 <!-- Botón Ver -->
-                <div class="col-12 col-lg-3 col-xxl-1 order-lg-1 order-xxl-0 d-flex gap-2 justify-content-lg-end mx-ver-col">
+                <div class="col-12 col-lg-3 order-lg-1 d-flex gap-2 justify-content-lg-end mx-ver-col mx-f-ver">
                     <button type="button" id="mx-reset-btn" class="mx-reset-btn" onclick="mxRestablecerFiltros()" title="Restablecer filtros (borra lo guardado y vuelve al período activo)" aria-label="Restablecer filtros"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
                     <button class="btn btn-sm w-100 fw-bold shadow-sm" onclick="loadMarcacionesData()" style="background:linear-gradient(135deg,#3f6fd6,#1b2f8f);color:white;border:none;border-radius:6px;height: 31px;margin-bottom: 2px;" title="Ver">
                         <i class="bi bi-search"></i><span class="d-md-none ms-2">Ver asistencia</span>
@@ -806,7 +816,7 @@ async function loadMarcacionesFilters() {
 
 async function loadMarcacionesDependentFilters(onlyEmployees = false) {
     console.time("⏱️ CargaFiltrosDependientes");
-    let _mxReacotarEmpleados = false;
+    let _mxReacotarEmpleados = false, _mxRepetirSinCargo = false;
     try {
         // Cancelar peticiones anteriores
         if (stateMarcacionesApp.controllers.filters) {
@@ -828,12 +838,28 @@ async function loadMarcacionesDependentFilters(onlyEmployees = false) {
         if (onlyEmployees && stateMarcacionesApp.turnoId) {
             url += `&turno_id=${encodeURIComponent(stateMarcacionesApp.turnoId)}`;
         }
+        if (stateMarcacionesApp.cargoId) {
+            url += `&cargo_id=${encodeURIComponent(stateMarcacionesApp.cargoId)}`;
+        }
 
         const resp = await fetch(url, { signal: stateMarcacionesApp.controllers.filters.signal });
         const data = await resp.json();
         const empleados = data.empleados || [];
         const turnos = data.turnos || [];
         const areas = data.areas || [];
+        const cargos = data.cargos || [];
+
+        // Cargos de las personas de esta área y horario en el período; si el cargo recordado ya no está, se suelta
+        // y la lista de empleados se vuelve a pedir sin él.
+        const cargoSelect = document.getElementById('marcacion-cargo');
+        if (cargoSelect) {
+            const esc = x => window.Ayuda.esc(x);
+            cargoSelect.innerHTML = '<option value="">Todos los Cargos</option>' + cargos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+            if (stateMarcacionesApp.cargoId) {
+                if (cargos.some(c => String(c.id) === String(stateMarcacionesApp.cargoId))) cargoSelect.value = stateMarcacionesApp.cargoId;
+                else { stateMarcacionesApp.cargoId = ''; _mxRepetirSinCargo = true; }
+            }
+        }
 
         // Renderizar Áreas (solo áreas con horarios asignados)
         if (!onlyEmployees && areas.length > 0) {
@@ -894,7 +920,7 @@ async function loadMarcacionesDependentFilters(onlyEmployees = false) {
     } finally {
         console.timeEnd("⏱️ CargaFiltrosDependientes");
     }
-    if (_mxReacotarEmpleados) await loadMarcacionesDependentFilters(true);
+    if (_mxReacotarEmpleados || _mxRepetirSinCargo) await loadMarcacionesDependentFilters(true);
     window.mxPintarChips();
 }
 
@@ -920,9 +946,10 @@ function updateMarcacionesState(key, value) {
     let onlyEmployees = false;
 
     if (key === 'month' || key === 'year') {
-        // Nivel 1 cambió: resetear niveles 2-4 y recargar turnos+empleados
+        // Nivel 1 cambió: resetear niveles 2-5 y recargar turnos+cargos+empleados
         stateMarcacionesApp.area = "";
         stateMarcacionesApp.turnoId = "";
+        stateMarcacionesApp.cargoId = "";
         stateMarcacionesApp.empleadoId = "";
         const areaSelect = document.getElementById('marcacion-area');
         if (areaSelect) areaSelect.value = "";
@@ -930,12 +957,15 @@ function updateMarcacionesState(key, value) {
     } else if (key === 'fechaInicioRRHH' || key === 'fechaFinRRHH') {
         shouldLoadFilters = true;
     } else if (key === 'area') {
-        // Nivel 2 cambió: resetear niveles 3-4 y recargar turnos+empleados
+        // Nivel 2 cambió: resetear niveles 3-5 y recargar turnos+cargos+empleados
         stateMarcacionesApp.turnoId = "";
+        stateMarcacionesApp.cargoId = "";
         stateMarcacionesApp.empleadoId = "";
         const turnoSelect = document.getElementById('marcacion-turno');
+        const cargoSelect = document.getElementById('marcacion-cargo');
         const empSelect = document.getElementById('marcacion-empleado');
         if (turnoSelect) turnoSelect.value = "";
+        if (cargoSelect) cargoSelect.value = "";
         if (empSelect) empSelect.value = "";
         shouldLoadFilters = true;
 
@@ -968,8 +998,9 @@ function updateMarcacionesState(key, value) {
         .catch(e => {
             console.error("Error actualizando tramo activo por área:", e);
         });
-    } else if (key === 'turnoId') {
-        // Nivel 3 cambió: resetear nivel 4 y recargar solo empleados (cascade)
+    } else if (key === 'turnoId' || key === 'cargoId') {
+        // Nivel 3 (horario) o 4 (cargo) cambió: resetear el empleado y recargar cargos y empleados (cascade). El cargo
+        // elegido sigue al cambiar de horario si alguien de ese horario lo tiene; si no, se suelta solo.
         stateMarcacionesApp.empleadoId = "";
         const empSelect = document.getElementById('marcacion-empleado');
         if (empSelect) empSelect.value = "";
@@ -1210,6 +1241,7 @@ async function _loadMarcacionesDataImpl(opts) {
             url = `/api/asistencia/matriz/?fecha_inicio=${stateMarcacionesApp.fechaInicioRRHH}&fecha_fin=${stateMarcacionesApp.fechaFinRRHH}`;
             if (stateMarcacionesApp.area) url += `&area=${encodeURIComponent(stateMarcacionesApp.area)}`;
             if (stateMarcacionesApp.turnoId) url += `&turno_id=${stateMarcacionesApp.turnoId}`;
+            if (stateMarcacionesApp.cargoId) url += `&cargo_id=${encodeURIComponent(stateMarcacionesApp.cargoId)}`;
         }
 
         console.log('URL generada:', url);
