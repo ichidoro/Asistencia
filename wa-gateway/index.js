@@ -3,7 +3,7 @@
 const http = require('http');
 const QRCode = require('qrcode');
 const pino = require('pino');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion } = require('@whiskeysockets/baileys');
 
 const TOKEN = process.env.WA_GATEWAY_TOKEN || '';
 const AUTH_DIR = process.env.WA_AUTH_DIR || '/data/auth';
@@ -71,7 +71,11 @@ async function conectar() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   // keepAliveIntervalMs: latido frecuente para que la conexión no se corte por inactividad; markOnlineOnConnect:false para no
   // aparecer «en línea» ni quitar las notificaciones del teléfono.
-  sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, keepAliveIntervalMs: 25000, markOnlineOnConnect: false });
+  // 405 en bucle = WhatsApp rechaza la versión de protocolo embebida en Baileys (queda vieja; pasó el 2026-11-30 21:14). Se pide la vigente a web.whatsapp.com;
+  // si esa consulta falla se usa la embebida. (fetchLatestBaileysVersion devuelve la embebida: no sirve.)
+  let version;
+  try { const r = await fetchLatestWaWebVersion(); version = r.version; console.log('[wa] versión de protocolo', version.join('.')); } catch (e) { console.error('[wa] no se obtuvo la versión vigente', e.message || e); }
+  sock = makeWASocket({ ...(version ? { version } : {}), auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, keepAliveIntervalMs: 25000, markOnlineOnConnect: false });
   sock.ev.on('creds.update', saveCreds);
   cargarContactos();
   sock.ev.on('contacts.upsert', anotarContactos);
