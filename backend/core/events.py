@@ -253,6 +253,13 @@ async def lifespan(app: FastAPI):
                 # Cuadre del tramo: política por persona, excepciones por día y tolerancia (25-10-2026)
                 from backend.repositories.cuadre import CuadreRepository
                 await CuadreRepository(db).init_tables()
+
+                # Organigrama (02-12-2026): sus tablas y, solo si están vacías, la carga inicial del ejemplo
+                try:
+                    from backend.services.organigrama_service import OrganigramaService
+                    await OrganigramaService(db).preparar()
+                except Exception as e_org:
+                    logger.error(f"❌ No se pudo preparar el organigrama: {e_org}")
                 
                 # (La «limpieza» de horas extra del arranque se quitó el 27-10-2026: recorría toda la historia, también días
                 # cerrados, con un minuto fijo. Las horas extra las mantiene el cálculo de cada día.)

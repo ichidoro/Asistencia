@@ -1,0 +1,692 @@
+{
+ "_nota": "Carga inicial del organigrama (02-12-2026). Se usa una sola vez, cuando la tabla está vacía; después todo se edita en la pantalla. Viene del ejemplo de la persona dueña (cargos, dependencias, dotación planificada y fichas) más la Gerencia General sobre las dos empresas. Lo que no se sabía queda «por confirmar». Sin nombres de personas: el cargo y el área son los nombres del sistema.",
+ "empresas": [
+  "Llenado",
+  "Plásticos"
+ ],
+ "cuadros": [
+  {
+   "clave": "gerente-general",
+   "padre": null,
+   "titulo": "Gerente General",
+   "cargo": "GERENTE GENERAL",
+   "area": "GERENCIA",
+   "empresa": null,
+   "compartido": true,
+   "dotacion_planificada": null,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "",
+   "funciones": [],
+   "requisitos": "",
+   "seguridad": "",
+   "indicadores": []
+  },
+  {
+   "clave": "subgerente-operaciones",
+   "padre": "gerente-general",
+   "titulo": "Subgerente de Operaciones",
+   "cargo": "SUBGERENTE OPERACIONES",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": true,
+   "empresa_por_confirmar": false,
+   "mision": "Dirigir de forma integrada las áreas de Logística Tradicional y Producción de Aguacol S.A. en San Fernando, alineando la fabricación, el almacenamiento y la distribución para cumplir los compromisos con los clientes con calidad, seguridad y eficiencia de costos.",
+   "funciones": [
+    "Definir y coordinar el plan de producción con la planificación de despachos y el nivel de stock de producto terminado.",
+    "Liderar a las jefaturas de Logística Tradicional y de Producción y fijar sus metas y prioridades.",
+    "Asegurar el abastecimiento de materias primas, envases e insumos para las líneas de elaboración y envasado.",
+    "Controlar los indicadores de productividad, calidad, nivel de servicio y costo de toda la operación.",
+    "Velar por el cumplimiento de la normativa de seguridad, medio ambiente y manejo de sustancias químicas."
+   ],
+   "requisitos": "Ingeniero Civil Industrial, Ingeniero Químico o carrera afín. Experiencia liderando operaciones de manufactura y logística en industria química o de consumo masivo.",
+   "seguridad": "Responsable máximo del programa de prevención de riesgos de Producción y Logística (D.S. 594, D.S. 43 y Ley 20.949).",
+   "indicadores": [
+    "Cumplimiento del plan de producción",
+    "Nivel de servicio y entregas a tiempo (OTIF)",
+    "Costo operacional por unidad producida y despachada",
+    "Cero accidentes graves en planta y flota"
+   ]
+  },
+  {
+   "clave": "subgerente-logistica",
+   "padre": "subgerente-operaciones",
+   "titulo": "Subgerente de Logística Tradicional",
+   "cargo": "SUBGERENTE LOGISTICA TRADICIONAL",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Liderar y coordinar integralmente las operaciones de almacenamiento, preparación de pedidos, facturación tributaria y flota de transporte terrestre de Aguacol S.A. en San Fernando, garantizando el cumplimiento de los acuerdos de entrega, calidad del servicio y seguridad operacional.",
+   "funciones": [
+    "Planificar y optimizar toda la cadena de suministro, almacenamiento y despacho de productos terminados.",
+    "Supervisar la correcta emisión tributaria, facturación y rendición de documentación de despacho.",
+    "Gestionar la flota de camiones de distribución, asignación de rutas y cumplimiento de normativas de transporte.",
+    "Coordinar con la Planta de Producción el abastecimiento oportuno y stock de seguridad de productos terminados.",
+    "Monitorear indicadores de nivel de servicio (OTIF y Fill Rate) y costos operacionales de la cadena."
+   ],
+   "requisitos": "Ingeniero Civil Industrial, Ingeniero en Logística o carrera afín. Mínimo 5 años de experiencia liderando operaciones de envasado químico, manufactura o consumo masivo.",
+   "seguridad": "Responsable máximo del programa de prevención de riesgos logísticos, cumplimiento del D.S. 594, almacenamiento seguro de químicos (D.S. 43) y normativas de carga.",
+   "indicadores": [
+    "Nivel de Servicio y Entregas a Tiempo (OTIF >= 96%)",
+    "Costo Logístico sobre Ventas",
+    "Cero accidentes graves en planta o flota de transporte"
+   ]
+  },
+  {
+   "clave": "jefe-bodega",
+   "padre": "subgerente-logistica",
+   "titulo": "Jefe de Bodega de Producto Terminado",
+   "cargo": "JEFE BODEGA",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Administrar el funcionamiento físico, el orden 5S y el flujo operativo de la bodega de productos terminados en San Fernando, coordinando la recepción desde líneas de envasado y el despacho oportuno a los camiones.",
+   "funciones": [
+    "Supervisar la recepción conforme y almacenamiento clasificado de todas las líneas de productos terminados.",
+    "Organizar y programar la preparación de pedidos y el despacho de los 10 camiones en horarios matutinos.",
+    "Fiscalizar que los pallets cumplan con las alturas reglamentarias, ensunchado y filmado con film stretch resistente.",
+    "Garantizar el correcto mantenimiento preventivo y operativo de grúas horquilla y transpaletas.",
+    "Asegurar el cumplimiento de la metodología 5S y el almacenamiento seguro de sustancias químicas."
+   ],
+   "requisitos": "Técnico de Nivel Superior en Logística o Administración Industrial. 3 a 4 años en jefatura de bodegas con grúas y racks.",
+   "seguridad": "Supervisar uso continuo de calzado de seguridad, guantes y chalecos reflectantes. Protocolos de contención ante derrames químicos.",
+   "indicadores": [
+    "Tiempo de ciclo de carga por camión (<= 45 min)",
+    "Mermas por rotura de envase en bodega <= 0.2%",
+    "Auditoría 5S >= 90%"
+   ]
+  },
+  {
+   "clave": "coord-carga",
+   "padre": "jefe-bodega",
+   "titulo": "Coordinadores de Carga o Picking de Pedidos",
+   "cargo": "SUPERVISOR CARGA",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 2,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Coordinar, cubicación y supervisar en terreno la preparación física de pedidos y la estiba en los camiones de 6.000 kg, asegurando que cada vehículo salga con la carga balanceada y conforme a la orden de despacho.",
+   "funciones": [
+    "Consolidar y revisar la preparación física de pedidos según listas de empaque y órdenes de despacho.",
+    "Organizar la secuencia de carga dentro de la carrocería del camión según la ruta y balance de peso por eje.",
+    "Supervisar directamente las labores de picking y empaque ejecutadas por los ayudantes de bodega.",
+    "Validar que cada pallet cuente con su rotulación visible, pallets en óptimo estado y embalaje firme.",
+    "Informar de inmediato a Facturación cualquier faltante o quiebre de stock detectado durante el picking."
+   ],
+   "requisitos": "Técnico Nivel Medio o Superior en Logística. Experiencia en cubicaje y estiba de líquidos pesados.",
+   "seguridad": "Controlar que el peso de la carga esté uniformemente distribuido entre los ejes del camión y no sobrepase la capacidad nominal de 6.000 kg.",
+   "indicadores": [
+    "Exactitud de picking >= 99.7%",
+    "Puntualidad en salida de camiones",
+    "Cero rechazos por mala estiba"
+   ]
+  },
+  {
+   "clave": "ayudante-bodega",
+   "padre": "coord-carga",
+   "titulo": "Ayudantes de Bodega o Cargadores (Picking)",
+   "cargo": "AYUDANTE DE BODEGA",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 5,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Ejecutar el movimiento manual de cajas y bidones, el armado físico de pedidos, el paletizado en patrón traba, ensunchado y filmado con film stretch, resguardando la integridad física de los productos.",
+   "funciones": [
+    "Seleccionar y armar pedidos de bidones de 1L, 5L y 10L, detergentes y productos de limpieza según orden de trabajo.",
+    "Paletizar en patrón traba los bidones plásticos para dar estabilidad a la carga.",
+    "Aplicar film stretch manual o en máquina con tensión adecuada en base y cúspide del pallet.",
+    "Mantener limpios, despejados y señalizados los pasillos y zonas de tránsito de la bodega.",
+    "Apoyar en los conteos de inventario físico periódico y reportar envases con filtraciones o fallas."
+   ],
+   "requisitos": "Enseñanza Media Completa. Condición física óptima para manejo manual de cargas.",
+   "seguridad": "Cumplimiento irrestricto de la Ley 20.949 (límite 25 kg en levantamiento manual). Uso de faja ergonómica, calzado de seguridad y guantes antideslizantes.",
+   "indicadores": [
+    "Bultos preparados por turno",
+    "Cero accidentes por sobreesfuerzo",
+    "Cero daños a envases durante el filmado"
+   ]
+  },
+  {
+   "clave": "operador-grua",
+   "padre": "jefe-bodega",
+   "titulo": "Operadores de Grúa Horquilla",
+   "cargo": "OPERADOR GRUA",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 2,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Operar grúas horquilla y apiladores para el traslado ágil y seguro de pallets pesados desde líneas de producción a racks y desde racks a los camiones de distribución.",
+   "funciones": [
+    "Movilizar pallets cerrados de productos químicos y terminados hacia racks de almacenamiento y andenes.",
+    "Cargar y descargar camiones de la flota resguardando el correcto centrado y simetría de la carga.",
+    "Abastecer las posiciones bajas de picking para facilitar el trabajo de los ayudantes de bodega.",
+    "Realizar el check-list diario de la maquinaria (frenos, dirección, horquillas, niveles y luces).",
+    "Respetar las velocidades máximas y las zonas demarcadas de tránsito peatonal y de maquinaria."
+   ],
+   "requisitos": "Licencia de Conducir Clase D vigente + Certificación formal de Operador de Grúa Horquilla.",
+   "seguridad": "Uso permanente de cinturón de seguridad, check-list diario de la grúa y velocidad máxima de 10 km/h.",
+   "indicadores": [
+    "Cero accidentes o golpes a estructuras",
+    "Tiempo de carga de camión",
+    "100% check-lists completados"
+   ]
+  },
+  {
+   "clave": "gestion-inventario",
+   "padre": "jefe-bodega",
+   "titulo": "Gestión de Inventario de Producto Terminado",
+   "cargo": "INVENTARIO",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Controlar, conciliar y auditar las existencias físicas de producto terminado contra los saldos en el sistema ERP, garantizando rotación FEFO/FIFO y minimizando mermas o descuadres de stock.",
+   "funciones": [
+    "Planificar y ejecutar inventarios cíclicos diarios por familias de producto (aguas, químicos, detergentes, piscinas).",
+    "Conciliar el stock físico contra el inventario teórico del sistema ERP e investigar causas de descuadres.",
+    "Auditar la rotación FEFO/FIFO asegurando que salgan primero los lotes con fecha de elaboración más antigua.",
+    "Controlar la trazabilidad completa por número de lote de todos los bidones químicos.",
+    "Emitir reportes periódicos de mermas, productos no conformes y roturas para Gerencia."
+   ],
+   "requisitos": "Técnico o Ingeniero en Logística/Control de Gestión. Manejo avanzado de Excel y ERP de almacenes.",
+   "seguridad": "EPP reglamentario al realizar inventarios en altura y pasillos de grúas.",
+   "indicadores": [
+    "Exactitud de Registro de Inventario (ERI >= 98.5%)",
+    "Pérdidas no explicadas <= 0.05%"
+   ]
+  },
+  {
+   "clave": "jefe-facturacion",
+   "padre": "subgerente-logistica",
+   "titulo": "Jefe de Facturación y Despacho Tributario",
+   "cargo": "JEFE FACTURACION",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Liderar y fiscalizar el proceso de emisión, cuadratura y timbraje de Documentos Tributarios Electrónicos (Guías de Despacho y Facturas) ante el SII y los sistemas comerciales de clientes.",
+   "funciones": [
+    "Supervisar y validar la emisión de facturas y guías de despacho electrónicas para todos los camiones de ruta.",
+    "Cuadrar las carpetas documentales de despacho con las órdenes de compra y notas de venta autorizadas.",
+    "Validar condiciones comerciales y cheques o pagos contra entrega con el área de Tesorería.",
+    "Gestionar notas de crédito o débito inmediatas ante discrepancias o rechazos reportados en recepción.",
+    "Entregar oportunamente las carpetas de ruta a los 10 choferes al inicio de cada jornada."
+   ],
+   "requisitos": "Contador General o Técnico en Administración. Experiencia demostrable en facturación electrónica masiva y normativa tributaria SII.",
+   "seguridad": "Ergonomía en puesto administrativo, pausas activas y autocuidado visual.",
+   "indicadores": [
+    "Error en emisión DTE <= 0.1%",
+    "Puntualidad en entrega de carpetas a choferes a primera hora"
+   ]
+  },
+  {
+   "clave": "ayudante-facturacion",
+   "padre": "jefe-facturacion",
+   "titulo": "Ayudante de Facturación y Archivo de Guías",
+   "cargo": "ASISTENTE FACTURA",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Apoyar la digitación de guías de despacho, armado de sobres de viaje de los choferes y custodia, escaneo y archivo de copias cedibles timbradas por los clientes a su retorno de ruta.",
+   "funciones": [
+    "Digitar y emitir guías de despacho y documentos de transporte en el sistema computacional.",
+    "Armar los sobres y carpetas de viaje con la documentación que debe portar cada chofer.",
+    "Recibir a los choferes al regreso de ruta y verificar timbres y firmas en las copias cedibles.",
+    "Escanear, respaldar digitalmente y archivar ordenadamente los comprobantes de recepción.",
+    "Entregar a Tesorería los pagos en efectivo o cheques recaudados por la tripulación."
+   ],
+   "requisitos": "Técnico Nivel Medio en Administración o Secretariado. Digitación ágil y orden documental.",
+   "seguridad": "Ergonomía en oficina y orden del archivo físico.",
+   "indicadores": [
+    "100% de guías cedibles archivadas",
+    "Cero pérdidas de documentos tributarios"
+   ]
+  },
+  {
+   "clave": "chofer-camion",
+   "padre": "subgerente-logistica",
+   "titulo": "Choferes de Camiones 6.000 kg",
+   "cargo": "CHOFER",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 10,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Conducir los camiones de 6 toneladas de Aguacol de manera segura y eficiente, trasladando los productos químicos y de cuidado automotriz a clientes en rutas urbanas e interurbanas, asegurando la carga y la documentación.",
+   "funciones": [
+    "Conducir camiones de 6.000 kg respetando la normativa de tránsito y técnicas de manejo defensivo.",
+    "Verificar la correcta estiba, amarre y seguridad de la carga en la carrocería antes de iniciar la marcha.",
+    "Coordinar con su peoneta la descarga ágil y segura de mercadería en cada punto de destino.",
+    "Efectuar el check-list diario del camión (neumáticos, frenos, luces, niveles de fluidos, extintor y botiquín).",
+    "Gestionar la firma y timbraje de las guías de despacho por parte de los clientes y registrar la libreta Art. 25 bis."
+   ],
+   "requisitos": "Licencia de Conducir Profesional Clase A4 (o A2 antigua Ley 18.290) vigente. Hoja de vida del conductor intachable.",
+   "seguridad": "Conducción defensiva. Uso de cinturón, extintor reglamentario de 10 kg, cuñas de seguridad al estacionar y registro en libreta Art. 25 bis.",
+   "indicadores": [
+    "Entregas On-Time >= 95%",
+    "Rendimiento de combustible (km/litro)",
+    "Cero siniestros de tránsito"
+   ]
+  },
+  {
+   "clave": "peoneta",
+   "padre": "chofer-camion",
+   "titulo": "Peonetas de Reparto (Tripulación en Ruta)",
+   "cargo": "PEONETA",
+   "area": "LOGISTICA TRADICIONAL",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 9,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Acompañar al chofer en la ruta, realizar el amarre y carpeo de los camiones de 6T, y ejecutar la descarga de bidones y cajas en las dependencias de los clientes, cuidando los productos.",
+   "funciones": [
+    "Apoyar en el amarre, zunchado y aseguramiento de la carga en la carrocería del camión.",
+    "Ejecutar la descarga física de bidones de agua de 5L y 10L, productos de limpieza y cajas en destino.",
+    "Guiar y señalizar al chofer en maniobras de estacionamiento y retroceso en zonas complejas.",
+    "Custodiar la carga en el camión durante las paradas intermedias de la ruta.",
+    "Hacer firmar y timbrar la guía de despacho por el encargado de recepción del cliente."
+   ],
+   "requisitos": "Enseñanza Media Completa. Condición física óptima para descarga manual continua.",
+   "seguridad": "Cumplimiento estricto Ley 20.949 (límite 25 kg). Usar calzado de seguridad, guantes antideslizantes y faja lumbar.",
+   "indicadores": [
+    "Tiempo promedio de descarga por parada <= 15 min",
+    "Cero mermas por caídas de bidones en ruta"
+   ]
+  },
+  {
+   "clave": "jefa-gestion-operaciones",
+   "padre": "subgerente-operaciones",
+   "titulo": "Jefa de Gestión de Operaciones",
+   "cargo": "JEFA G. OPERACIONE",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Apoyar a la Subgerencia en el control de gestión de la operación: planificación, seguimiento de indicadores, costos y coordinación entre Producción y Logística.",
+   "funciones": [
+    "Consolidar y reportar los indicadores de producción, calidad y despacho.",
+    "Hacer seguimiento al plan de producción y a sus desviaciones.",
+    "Coordinar las necesidades de materias primas, envases e insumos con abastecimiento.",
+    "Apoyar la mejora de procesos y la estandarización de procedimientos."
+   ],
+   "requisitos": "Ingeniería Industrial, Control de Gestión o carrera afín. Manejo avanzado de Excel y sistemas de gestión.",
+   "seguridad": "Ergonomía en puesto administrativo y uso de EPP al ingresar a planta.",
+   "indicadores": [
+    "Reportes de gestión entregados a tiempo",
+    "Exactitud de la información de producción"
+   ]
+  },
+  {
+   "clave": "jefe-produccion",
+   "padre": "subgerente-operaciones",
+   "titulo": "Jefe de Producción",
+   "cargo": "JEFE DE PRODUCCION",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Planificar, dirigir y controlar la elaboración y el envasado de los productos en planta, cumpliendo el programa de producción con la calidad, seguridad y eficiencia esperadas.",
+   "funciones": [
+    "Programar la producción diaria por línea según el plan y el stock de producto terminado.",
+    "Asignar y supervisar al personal de elaboración, líneas de envasado y apoyo.",
+    "Controlar rendimientos, mermas y tiempos de detención de las líneas.",
+    "Coordinar con Logística la entrega de producto terminado a la bodega.",
+    "Asegurar el cumplimiento de los procedimientos de calidad e higiene."
+   ],
+   "requisitos": "Ingeniero o Técnico de nivel superior en procesos industriales o químicos. Experiencia en jefatura de planta.",
+   "seguridad": "Responsable del cumplimiento de EPP, manejo seguro de químicos y bloqueo de equipos en planta.",
+   "indicadores": [
+    "Cumplimiento del programa de producción",
+    "Mermas de producción",
+    "Eficiencia de líneas (OEE)"
+   ]
+  },
+  {
+   "clave": "ingeniero-quimico",
+   "padre": "subgerente-operaciones",
+   "titulo": "Ingeniero Químico",
+   "cargo": "INGENIERO QUIMICO",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Asegurar la correcta formulación, calidad y control de los productos elaborados y el uso seguro de las materias primas químicas.",
+   "funciones": [
+    "Definir y mantener las fórmulas y especificaciones de los productos.",
+    "Controlar la calidad de materias primas y de los lotes elaborados.",
+    "Apoyar la resolución de desviaciones de calidad en elaboración.",
+    "Mantener las hojas de datos de seguridad y la documentación técnica."
+   ],
+   "requisitos": "Ingeniero Químico titulado. Experiencia en formulación y control de calidad.",
+   "seguridad": "Manejo seguro de sustancias peligrosas (D.S. 43) y uso de EPP de laboratorio.",
+   "indicadores": [
+    "Lotes conformes a la primera",
+    "Reclamos de calidad"
+   ]
+  },
+  {
+   "clave": "asistente-adm-produccion",
+   "padre": "jefe-produccion",
+   "titulo": "Supervisor Cloro",
+   "cargo": "SUPERVISOR CLORO",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Apoyar la gestión administrativa de la Subgerencia y de Producción: registros, documentación y coordinación interna.",
+   "funciones": [
+    "Registrar la producción diaria y mantener al día los registros del área.",
+    "Gestionar documentación, solicitudes y comunicaciones internas.",
+    "Apoyar el control de asistencia y la coordinación del personal de planta."
+   ],
+   "requisitos": "Técnico en Administración o similar. Manejo de planillas y sistemas.",
+   "seguridad": "Ergonomía en puesto administrativo.",
+   "indicadores": [
+    "Registros completos y al día"
+   ]
+  },
+  {
+   "clave": "supervisor-elaboracion",
+   "padre": "jefe-produccion",
+   "titulo": "Supervisor de Elaboración",
+   "cargo": "SUPERVISOR ELABORACI",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Supervisar la elaboración de los productos químicos, asegurando que cada lote se prepare según su fórmula, en los tiempos y con las medidas de seguridad definidas.",
+   "funciones": [
+    "Programar y supervisar la preparación de lotes en elaboración y cloro.",
+    "Controlar el pesaje de materias primas y el registro de cada lote.",
+    "Coordinar con las líneas de envasado la entrega de producto elaborado.",
+    "Velar por el orden, la limpieza y la seguridad del área de elaboración."
+   ],
+   "requisitos": "Técnico en procesos químicos o industriales. Experiencia en elaboración de productos químicos.",
+   "seguridad": "Uso obligatorio de EPP para químicos (guantes, protección ocular y respiratoria) y control de derrames.",
+   "indicadores": [
+    "Lotes elaborados a tiempo",
+    "Lotes rechazados por calidad"
+   ]
+  },
+  {
+   "clave": "operario-elaboracion",
+   "padre": "supervisor-elaboracion",
+   "titulo": "Operario de Elaboración",
+   "cargo": "OPERARIO ELABORACION",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Preparar los lotes de producto según fórmula e instrucciones del supervisor, cuidando la exactitud y la seguridad.",
+   "funciones": [
+    "Pesar y dosificar materias primas según la orden de elaboración.",
+    "Operar los estanques y equipos de mezcla.",
+    "Registrar los datos de cada lote elaborado."
+   ],
+   "requisitos": "Enseñanza Media Completa. Capacitación en manejo de sustancias químicas.",
+   "seguridad": "EPP para químicos de uso permanente y procedimientos ante derrames.",
+   "indicadores": [
+    "Exactitud de dosificación",
+    "Cero incidentes químicos"
+   ]
+  },
+  {
+   "clave": "operario-cloro",
+   "padre": "asistente-adm-produccion",
+   "titulo": "Operarios de Cloro",
+   "cargo": "OPERARIO CLORO",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 4,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Elaborar y envasar los productos clorados de forma segura, controlando concentraciones y manejo de producto corrosivo.",
+   "funciones": [
+    "Preparar y controlar la concentración de los productos clorados.",
+    "Envasar y rotular los productos clorados.",
+    "Mantener limpia y segura el área de cloro."
+   ],
+   "requisitos": "Enseñanza Media Completa. Capacitación en manejo de productos corrosivos.",
+   "seguridad": "Protección respiratoria, ocular y guantes químicos obligatorios. Ventilación y control de derrames.",
+   "indicadores": [
+    "Unidades envasadas por turno",
+    "Cero incidentes con cloro"
+   ]
+  },
+  {
+   "clave": "operador-linea",
+   "padre": "jefe-produccion",
+   "titulo": "Operadores de Línea",
+   "cargo": "OPERADOR DE LINEA",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 9,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Operar las líneas de envasado y llenado, asegurando el ritmo de producción, la calidad del envase y el correcto rotulado.",
+   "funciones": [
+    "Operar y ajustar las máquinas de llenado, tapado y etiquetado.",
+    "Controlar el nivel de llenado, el sellado y el rotulado del producto.",
+    "Coordinar a los operarios ayudantes y de armado de su línea.",
+    "Registrar la producción y las detenciones de la línea."
+   ],
+   "requisitos": "Enseñanza Media Completa. Experiencia en operación de líneas de envasado.",
+   "seguridad": "Uso de EPP y respeto de los resguardos y bloqueos de las máquinas.",
+   "indicadores": [
+    "Unidades producidas por turno",
+    "Tiempo de detención de la línea"
+   ]
+  },
+  {
+   "clave": "operario-ayudante",
+   "padre": "operador-linea",
+   "titulo": "Operarios Ayudantes",
+   "cargo": "OPERARIO AYUDANTE",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 19,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Apoyar la operación de las líneas de envasado en el abastecimiento de envases, el embalaje y el paletizado del producto terminado.",
+   "funciones": [
+    "Abastecer de envases, tapas y etiquetas las líneas.",
+    "Embalar y paletizar el producto terminado.",
+    "Mantener limpio y ordenado el puesto de trabajo."
+   ],
+   "requisitos": "Enseñanza Media Completa.",
+   "seguridad": "Cumplimiento de la Ley 20.949 (manejo manual de cargas) y uso de EPP.",
+   "indicadores": [
+    "Cumplimiento del ritmo de la línea",
+    "Cero accidentes por sobreesfuerzo"
+   ]
+  },
+  {
+   "clave": "operario-armado",
+   "padre": "supervisor-retail",
+   "titulo": "Operarios de Armado",
+   "cargo": "OPERARIO ARMADO",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 4,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Armar cajas, kits y embalajes de los productos según las especificaciones de cada pedido o formato.",
+   "funciones": [
+    "Armar cajas y embalajes para el producto terminado.",
+    "Preparar kits y formatos especiales.",
+    "Rotular y apilar lo armado para su despacho a bodega."
+   ],
+   "requisitos": "Enseñanza Media Completa.",
+   "seguridad": "Uso de EPP y ergonomía en trabajos repetitivos.",
+   "indicadores": [
+    "Unidades armadas por turno"
+   ]
+  },
+  {
+   "clave": "supervisor-retail",
+   "padre": "jefe-produccion",
+   "titulo": "Supervisor Retail",
+   "cargo": "SUPERVISOR RETAIL",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Supervisar la producción destinada al canal retail, asegurando formatos, rotulado y plazos según los requerimientos de los clientes de ese canal.",
+   "funciones": [
+    "Programar la producción de los formatos retail.",
+    "Controlar el rotulado y el embalaje exigidos por los clientes retail.",
+    "Coordinar con Logística los despachos del canal retail."
+   ],
+   "requisitos": "Técnico en procesos industriales o logística. Experiencia en canal retail.",
+   "seguridad": "Uso de EPP en planta.",
+   "indicadores": [
+    "Cumplimiento de pedidos retail a tiempo"
+   ]
+  },
+  {
+   "clave": "operador-grua-produccion",
+   "padre": "jefe-produccion",
+   "titulo": "Operador de Grúa Horquilla (Producción)",
+   "cargo": "OPERADOR GRUA",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Trasladar materias primas, envases y producto terminado dentro de la planta de producción, de forma segura y oportuna.",
+   "funciones": [
+    "Abastecer de materias primas y envases las áreas de elaboración y envasado.",
+    "Retirar el producto terminado de las líneas hacia la bodega.",
+    "Realizar el check-list diario de la grúa."
+   ],
+   "requisitos": "Licencia de Conducir Clase D vigente y certificación de Operador de Grúa Horquilla.",
+   "seguridad": "Cinturón de seguridad, check-list diario y velocidad máxima en zonas de tránsito.",
+   "indicadores": [
+    "Cero accidentes o golpes a estructuras",
+    "100% check-lists completados"
+   ]
+  },
+  {
+   "clave": "ingreso-produccion",
+   "padre": "jefe-produccion",
+   "titulo": "Ingreso a Producción",
+   "cargo": "INGRESO PRODUCCION",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Registrar el ingreso de la producción terminada y su traspaso a la bodega de producto terminado.",
+   "funciones": [
+    "Registrar en el sistema la producción terminada por lote.",
+    "Controlar las cantidades traspasadas a la bodega.",
+    "Informar diferencias entre lo producido y lo recibido."
+   ],
+   "requisitos": "Enseñanza Media Completa o técnico. Manejo de sistemas de registro.",
+   "seguridad": "Uso de EPP en planta.",
+   "indicadores": [
+    "Exactitud del registro de producción"
+   ]
+  },
+  {
+   "clave": "operario-aseo",
+   "padre": "jefe-produccion",
+   "titulo": "Operario de Aseo",
+   "cargo": "OPERARIO ASEO",
+   "area": "PRODUCCION",
+   "empresa": "Llenado",
+   "compartido": false,
+   "dotacion_planificada": 1,
+   "dependencia_por_confirmar": false,
+   "empresa_por_confirmar": false,
+   "mision": "Mantener la limpieza y la higiene de las áreas de producción, según los programas de aseo de la planta.",
+   "funciones": [
+    "Ejecutar el programa de aseo de las áreas de producción.",
+    "Retirar residuos según su clasificación.",
+    "Reportar condiciones inseguras o derrames."
+   ],
+   "requisitos": "Enseñanza Media Completa.",
+   "seguridad": "Uso de EPP y manejo seguro de productos de limpieza.",
+   "indicadores": [
+    "Cumplimiento del programa de aseo"
+   ]
+  },
+  {
+   "clave": "subgerente-planificacion-plasticos",
+   "padre": "gerente-general",
+   "titulo": "Subgerente de Planificación Plásticos",
+   "cargo": "SUBGERENTE PLANIFICACION PLASTICO",
+   "area": "BODEGA PLASTICOS",
+   "empresa": "Plásticos",
+   "compartido": false,
+   "dotacion_planificada": null,
+   "dependencia_por_confirmar": true,
+   "empresa_por_confirmar": true,
+   "mision": "",
+   "funciones": [],
+   "requisitos": "",
+   "seguridad": "",
+   "indicadores": []
+  },
+  {
+   "clave": "subgerente-operaciones-plasticos",
+   "padre": "gerente-general",
+   "titulo": "Subgerente de Operaciones Plásticos",
+   "cargo": "SUBGERENTE OPERACIONES",
+   "area": "PRODUCCION PLASTICOS",
+   "empresa": "Plásticos",
+   "compartido": false,
+   "dotacion_planificada": null,
+   "dependencia_por_confirmar": true,
+   "empresa_por_confirmar": true,
+   "mision": "",
+   "funciones": [],
+   "requisitos": "",
+   "seguridad": "",
+   "indicadores": []
+  }
+ ]
+}

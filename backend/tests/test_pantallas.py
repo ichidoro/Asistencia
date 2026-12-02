@@ -34,7 +34,7 @@ pytestmark = pytest.mark.skipif(
     not URL, reason="Defina PANTALLAS_URL (y PANTALLAS_CLAVE) con la copia de práctica encendida")
 
 TAMANOS = {"telefono": (375, 812), "tablet": (768, 1024), "escritorio": (1920, 1080)}
-PAGINAS = ["dashboard", "empleados", "marcaciones", "reportes", "productos_4", "porteria", "configuracion"]
+PAGINAS = ["dashboard", "empleados", "marcaciones", "reportes", "productos_4", "organigrama", "porteria", "configuracion"]
 
 # Un elemento está CORTADO si sobresale del borde derecho; es INALCANZABLE si
 # además ningún ancestro con deslizador lateral (overflow-x auto/scroll con

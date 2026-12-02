@@ -687,7 +687,8 @@ function _executeSwitchPage(pageName) {
     'reportes': 'Reportes',
     'productos_4': '4 Productos',
     'configuracion': 'Configuración',
-    'porteria': 'Portería'
+    'porteria': 'Portería',
+    'organigrama': 'Organigrama'
   };
   document.getElementById('page-title').textContent = titles[pageName] || pageName;
   _recordarPagina(pageName);
@@ -714,6 +715,8 @@ function _executeSwitchPage(pageName) {
   } else if (pageName === 'productos_4') {
     console.log('🎁 Inicializando 4 Productos...');
     if (typeof Productos4Module !== 'undefined') Productos4Module.init();
+  } else if (pageName === 'organigrama') {
+    if (typeof OrganigramaModule !== 'undefined') OrganigramaModule.init();
   } else if (pageName === 'porteria') {
     console.log('🛡️ Inicializando Portería...');
     if (typeof PorteriaPanel !== 'undefined') PorteriaPanel.init();

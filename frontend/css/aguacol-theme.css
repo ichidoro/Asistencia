@@ -263,6 +263,7 @@ table, .table, .data-table, .stat-value, [class*="kpi"], [class*="stat-"] {
 .sidebar-item[data-page="reportes"]      .icon::before { content: "\f673"; }
 .sidebar-item[data-page="productos_4"]   .icon::before { content: "\f3eb"; }
 .sidebar-item[data-page="porteria"]      .icon::before { content: "\f52f"; }
+.sidebar-item[data-page="organigrama"]   .icon::before { content: "\f2ee"; }
 .sidebar-item[data-page="configuracion"] .icon::before { content: "\f3e5"; }
 .sidebar-item.active .icon::before { color: var(--ag-green-lt); opacity: 1; }
 

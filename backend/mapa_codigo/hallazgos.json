@@ -1,7 +1,7 @@
 {
- "archivos_revisados": 192,
+ "archivos_revisados": 197,
  "repetidas": {
-  "total": 160,
+  "total": 168,
   "top": [
    {
     "nombre": "esc",
@@ -50,6 +50,7 @@
     "archivos": [
      "frontend/js/buscador.js",
      "frontend/js/configuracion_ui.js",
+     "frontend/js/organigrama.js",
      "frontend/js/personas_hd.js",
      "frontend/js/porteria_panel.js",
      "frontend/js/porteria_ui.js",
@@ -65,9 +66,22 @@
      "frontend/js/cuadre_ui.js",
      "frontend/js/ficha_persona.js",
      "frontend/js/marcaciones_manuales.js",
+     "frontend/js/organigrama.js",
      "frontend/js/porteria_panel.js",
      "frontend/js/velocidades_ui.js",
      "scripts/efecto_domino.py"
+    ]
+   },
+   {
+    "nombre": "_norm",
+    "archivos": [
+     "backend/core/sql_groupby.py",
+     "backend/services/comunas_geo.py",
+     "backend/services/gps_nexacol.py",
+     "backend/services/informe_cierre_pdf.py",
+     "backend/services/organigrama_arbol.py",
+     "backend/services/telegram_porteria.py",
+     "backend/services/whatsapp_resumen.py"
     ]
    },
    {
@@ -80,17 +94,6 @@
      "frontend/js/ficha_persona.js",
      "frontend/js/tarjeta_dia.js",
      "frontend/js/velocidades_ui.js"
-    ]
-   },
-   {
-    "nombre": "_norm",
-    "archivos": [
-     "backend/core/sql_groupby.py",
-     "backend/services/comunas_geo.py",
-     "backend/services/gps_nexacol.py",
-     "backend/services/informe_cierre_pdf.py",
-     "backend/services/telegram_porteria.py",
-     "backend/services/whatsapp_resumen.py"
     ]
    },
    {
@@ -127,19 +130,19 @@
     ]
    },
    {
-    "nombre": "_auditar",
+    "nombre": "_ahora",
     "archivos": [
-     "backend/routers/configuracion.py",
-     "backend/routers/flota.py",
-     "backend/routers/porteria.py",
-     "backend/routers/productos_4.py",
-     "backend/services/compensar_inasistencia.py"
+     "backend/core/login_limiter.py",
+     "backend/services/organigrama_service.py",
+     "backend/services/relojes_monitor.py",
+     "backend/services/sync_monitor.py",
+     "frontend/js/flota_ui.js"
     ]
    }
   ]
  },
  "funciones_largas": {
-  "total": 1679,
+  "total": 1724,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -184,7 +187,7 @@
    {
     "funcion": "lifespan",
     "archivo": "backend/core/events.py",
-    "lineas": 286
+    "lineas": 293
    },
    {
     "funcion": "save_libreta_180h",
@@ -216,7 +219,7 @@
   },
   {
    "archivo": "frontend/js/main.js",
-   "lineas": 3031
+   "lineas": 3034
   },
   {
    "archivo": "backend/services/quantum_matrix_engine.py",

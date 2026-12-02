@@ -1,0 +1,95 @@
+"""Organigrama (02-12-2026): ver pide «organigrama.ver»; cualquier cambio pide «organigrama.editar».
+Los nombres de las personas se ven solo de las áreas de cada usuario (de las demás, solo cuántas son)."""
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel
+
+from backend.core.database import Database, get_db
+from backend.core.security import RequirePermission, SecurityContext
+from backend.services.organigrama_service import OrganigramaError, OrganigramaService
+
+router = APIRouter(prefix="/organigrama", tags=["Organigrama"])
+
+
+class Ubicar(BaseModel):
+    cargo_id: int
+    area_id: Optional[int] = None
+    titulo: str
+    padre_id: Optional[int] = None
+    empresa_id: Optional[int] = None
+    compartido: bool = False
+
+
+class Confirmar(BaseModel):
+    que: str
+
+
+class Mover(BaseModel):
+    direccion: int
+
+
+def _quien(u: SecurityContext):
+    return getattr(u, "user_id", None), (getattr(u, "username", None) or "Sistema")
+
+
+@router.get("/")
+async def ver_organigrama(db: Database = Depends(get_db),
+                          current_user: SecurityContext = Depends(RequirePermission("organigrama.ver"))) -> Dict[str, Any]:
+    return await OrganigramaService(db).vista(current_user.get_areas_filter())
+
+
+@router.get("/cuadros/{cuadro_id}/cambios/")
+async def cambios_del_cuadro(cuadro_id: int, db: Database = Depends(get_db),
+                             current_user: SecurityContext = Depends(RequirePermission("organigrama.ver"))):
+    return await OrganigramaService(db).cambios(cuadro_id)
+
+
+@router.post("/cuadros/", status_code=201)
+async def ubicar_cuadro(datos: Ubicar, db: Database = Depends(get_db),
+                        current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+    try:
+        nuevo = await OrganigramaService(db).ubicar(datos.model_dump(), *_quien(current_user))
+    except OrganigramaError as e:
+        raise HTTPException(400, str(e))
+    return {"id": nuevo}
+
+
+@router.put("/cuadros/{cuadro_id}/")
+async def actualizar_cuadro(cuadro_id: int, datos: Dict[str, Any] = Body(...), db: Database = Depends(get_db),
+                            current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+    try:
+        await OrganigramaService(db).actualizar(cuadro_id, datos, *_quien(current_user))
+    except (OrganigramaError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@router.post("/cuadros/{cuadro_id}/confirmar/")
+async def confirmar_cuadro(cuadro_id: int, datos: Confirmar, db: Database = Depends(get_db),
+                           current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+    try:
+        await OrganigramaService(db).confirmar(cuadro_id, datos.que, *_quien(current_user))
+    except OrganigramaError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@router.post("/cuadros/{cuadro_id}/mover/")
+async def mover_cuadro(cuadro_id: int, datos: Mover, db: Database = Depends(get_db),
+                       current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+    try:
+        await OrganigramaService(db).mover(cuadro_id, datos.direccion, *_quien(current_user))
+    except OrganigramaError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@router.delete("/cuadros/{cuadro_id}/")
+async def quitar_cuadro(cuadro_id: int, db: Database = Depends(get_db),
+                        current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+    try:
+        await OrganigramaService(db).quitar(cuadro_id, *_quien(current_user))
+    except OrganigramaError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}

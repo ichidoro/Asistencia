@@ -251,6 +251,8 @@ from backend.routers import mapa_codigo  # noqa: E402  (Configuración → Mapa 
 app.include_router(mapa_codigo.router, prefix="/api", tags=["Mapa del código"])
 from backend.routers import whatsapp  # noqa: E402  (vinculación y prueba del número de avisos)
 app.include_router(whatsapp.router, prefix="/api", tags=["WhatsApp"])
+from backend.routers import organigrama  # noqa: E402  (módulo Organigrama, 02-12-2026)
+app.include_router(organigrama.router, prefix="/api", tags=["Organigrama"])
 
 
 # ============================================

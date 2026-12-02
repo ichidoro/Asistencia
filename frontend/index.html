@@ -200,6 +200,10 @@
                     <span class="icon" aria-hidden="true"></span>
                     <span data-corto="Productos">4 Productos</span>
                 </a>
+                <a href="#" class="sidebar-item" data-page="organigrama" data-permiso="organigrama.ver">
+                    <span class="icon" aria-hidden="true"></span>
+                    <span data-corto="Organigrama">Organigrama</span>
+                </a>
                 <a href="#" class="sidebar-item" data-page="porteria" data-permiso="porteria.ver || porteria.registrar || porteria.rondas || porteria.llaves || porteria.art22 || porteria.proveedores || porteria.visitas">
                     <span class="icon" aria-hidden="true"></span>
                     <span>Portería</span>
@@ -1131,6 +1135,34 @@
 
                 
                 <!-- PÁGINA: PORTERÍA -->
+                <div id="page-organigrama" class="page">
+                    <div class="og" id="og-raiz">
+                        <div class="og-barra">
+                            <nav class="og-ruta" id="og-ruta" aria-label="Parte del organigrama que se ve"></nav>
+                            <p class="og-sub" id="og-sub"></p>
+                            <div class="og-zoom">
+                                <button type="button" id="og-z-menos" aria-label="Alejar">−</button>
+                                <span id="og-z-val">100 %</span>
+                                <button type="button" id="og-z-mas" aria-label="Acercar">+</button>
+                                <button type="button" id="og-z-ajustar" class="og-txt">Ver todo</button>
+                            </div>
+                        </div>
+                        <div class="og-cuerpo">
+                            <section class="og-lienzo" id="og-lienzo" aria-label="Organigrama">
+                                <div class="og-tamano" id="og-tamano">
+                                    <div class="og-escenario" id="og-escenario">
+                                        <div id="og-zonas"></div>
+                                        <svg id="og-lineas" aria-hidden="true"></svg>
+                                        <div id="og-nodos"></div>
+                                    </div>
+                                </div>
+                                <p class="og-cargando" id="og-cargando">Cargando el organigrama…</p>
+                            </section>
+                            <aside class="og-ficha" id="og-ficha" aria-live="polite"></aside>
+                        </div>
+                    </div>
+                </div>
+
                 <div id="page-porteria" class="page">
                     <!-- Fecha y hora de hoy + estado de sincronización (lo actualiza PorteriaModule) -->
                     <div class="ptG-top">
@@ -4265,6 +4297,7 @@
         "/static/js/llaves_ui.js?v={{ startup_id }}_v6",
         "/static/js/flota_ui.js?v={{ startup_id }}_v11",
         "/static/js/productos_4.js?v={{ startup_id }}_v4",
+        "/static/js/organigrama.js?v={{ startup_id }}_v1",
         "/static/js/sync_wizard.js?v={{ startup_id }}_v2"
 ];
       var started = false, appReady = false, idx = 0, urgente = false;

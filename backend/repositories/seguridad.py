@@ -264,6 +264,10 @@ class SeguridadRepository:
                 ('porteria.proveedores',         'Portería',       'Pestaña Proveedores → registrar ingreso/salida de proveedores'),
                 ('porteria.visitas',             'Portería',       'Pestaña Control de Visitas → registrar ingreso/salida de visitantes'),
                 ('porteria.flota',               'Portería',       'Pestaña Flota Aguacol → registrar ingreso/salida de camiones y vehículos'),
+
+                # ── Organigrama (2 permisos, 02-12-2026) ──
+                ('organigrama.ver',              'Organigrama',    'Ver el organigrama, las fichas de cargo y quiénes ocupan cada cargo (nombres solo de sus áreas)'),
+                ('organigrama.editar',           'Organigrama',    'Cambiar de quién depende cada cargo, su empresa, su orden y su ficha; ubicar y quitar cargos'),
             ]
 
             # --- MIGRACIÓN DE PERMISOS: productos_4 antiguos -> nuevos granulares ---

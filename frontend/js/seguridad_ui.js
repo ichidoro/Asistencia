@@ -95,6 +95,10 @@ const MAPA_UI_PERMISOS = {
     'porteria.proveedores':         { module: 'PORTERÍA', action: 'Pestaña Proveedores',description: 'Acceso a pestaña Ingreso de Proveedores', permissions: ['porteria.proveedores'] },
     'porteria.visitas':             { module: 'PORTERÍA', action: 'Pestaña Visitas',    description: 'Acceso a pestaña Control de Visitas (escaneo cédula)', permissions: ['porteria.visitas'] },
     'porteria.flota':               { module: 'PORTERÍA', action: 'Pestaña Flota',      description: 'Acceso a pestaña Flota Aguacol (control de pesaje/viajes)', permissions: ['porteria.flota'] },
+
+    // ── MÓDULO ORGANIGRAMA (2) ──
+    'organigrama.ver':              { module: 'ORGANIGRAMA', action: 'Ver',    description: 'Ver el organigrama, las fichas de cargo y quiénes ocupan cada cargo (nombres solo de sus áreas)', permissions: ['organigrama.ver'] },
+    'organigrama.editar':           { module: 'ORGANIGRAMA', action: 'Editar', description: 'Cambiar de quién depende cada cargo, su empresa, su orden y su ficha; ubicar y quitar cargos', permissions: ['organigrama.editar'] },
 };
 
 // Modales persistentes (instancias Bootstrap)
@@ -631,6 +635,10 @@ function getPermissionDetails(permId) {
         'porteria.registrar':           { alert: 'Ubicación: Menú lateral / Portería', flow: 'Registrar pasos por puntos de control y reportar hallazgos (Guardia).' },
         'porteria.editar':              { alert: 'Ubicación: Configuración / Catálogo de Hallazgos', flow: 'Gestionar el catálogo de anomalías/hallazgos y configurar puntos de control.' },
         'porteria.flota':               { alert: 'Ubicación: Menú lateral / Portería', flow: 'Registrar entradas, salidas, pesajes e historial de viajes de la flota de camiones.' },
+
+        // Organigrama
+        'organigrama.ver':              { alert: 'Ubicación: Menú lateral / Organigrama', flow: 'Ver el árbol de cargos por empresa, la ficha de cada cargo y quiénes lo ocupan.' },
+        'organigrama.editar':           { alert: 'Ubicación: Menú lateral / Organigrama', flow: 'Corregir de quién depende cada cargo, su empresa y su orden, editar su ficha, ubicar y quitar cargos. Queda registro de cada cambio.' },
     };
     return details[permId] || null;
 }
