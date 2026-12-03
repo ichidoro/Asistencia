@@ -1,7 +1,7 @@
 {
  "archivos_revisados": 197,
  "repetidas": {
-  "total": 168,
+  "total": 172,
   "top": [
    {
     "nombre": "esc",
@@ -142,7 +142,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1724,
+  "total": 1737,
   "top": [
    {
     "funcion": "sync_marcaciones",

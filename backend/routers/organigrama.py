@@ -1,6 +1,6 @@
 """Organigrama (02-12-2026): ver pide «organigrama.ver»; cualquier cambio pide «organigrama.editar».
 Los nombres de las personas se ven solo de las áreas de cada usuario (de las demás, solo cuántas son)."""
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel
@@ -19,14 +19,23 @@ class Ubicar(BaseModel):
     padre_id: Optional[int] = None
     empresa_id: Optional[int] = None
     compartido: bool = False
+    dotacion_planificada: Optional[int] = None
+    tono: Optional[str] = None
+    mision: str = ""
+    funciones: Union[str, List[str]] = ""
+    requisitos: str = ""
+    seguridad: str = ""
+    indicadores: Union[str, List[str]] = ""
 
 
 class Confirmar(BaseModel):
     que: str
 
 
-class Mover(BaseModel):
-    direccion: int
+class Lugar(BaseModel):
+    id: int
+    x: float
+    y: float
 
 
 def _quien(u: SecurityContext):
@@ -75,13 +84,21 @@ async def confirmar_cuadro(cuadro_id: int, datos: Confirmar, db: Database = Depe
     return {"ok": True}
 
 
-@router.post("/cuadros/{cuadro_id}/mover/")
-async def mover_cuadro(cuadro_id: int, datos: Mover, db: Database = Depends(get_db),
-                       current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+@router.put("/lugares/")
+async def guardar_lugares(lugares: List[Lugar], db: Database = Depends(get_db),
+                          current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+    """Dónde quedó cada cuadro al soltarlo en el lienzo."""
     try:
-        await OrganigramaService(db).mover(cuadro_id, datos.direccion, *_quien(current_user))
+        await OrganigramaService(db).guardar_lugares([l.model_dump() for l in lugares])
     except OrganigramaError as e:
         raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@router.post("/auto-alinear/")
+async def auto_alinear(db: Database = Depends(get_db),
+                       current_user: SecurityContext = Depends(RequirePermission("organigrama.editar"))):
+    await OrganigramaService(db).auto_alinear(*_quien(current_user))
     return {"ok": True}
 
 

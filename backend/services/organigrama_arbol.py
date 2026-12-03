@@ -6,6 +6,14 @@ los trabajadores (cargo y área de cada uno, y su horario vigente).
 """
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+# Lienzo como el ejemplo de la persona dueña (03-12-2026): todos los cuadros miden lo mismo y cada nivel va en una fila,
+# con la separación del ejemplo (245 px entre columnas, 235 px entre filas). Son medidas de dibujo, no reglas de negocio.
+ANCHO_CUADRO, ALTO_CUADRO = 226, 196
+PASO_X, PASO_Y = 245, 235
+MARGEN_X, MARGEN_Y = 30, 15
+# Colores de la franja superior de cada cuadro (los mismos del ejemplo); la pantalla tiene uno por cada nombre
+TONOS = ("azul", "verde", "indigo", "ambar", "celeste", "naranjo", "violeta", "marino", "turquesa", "rosa", "lima", "gris")
+
 
 def _norm(texto: Optional[str]) -> str:
     return " ".join(str(texto or "").upper().split())
@@ -48,6 +56,110 @@ def forma_circulo(padres: Dict[int, Optional[int]], cuadro_id: int, nuevo_padre_
         vistos.add(actual)
         actual = padres.get(actual)
     return False
+
+
+def _hijos_ordenados(cuadros: List[Dict[str, Any]]) -> Dict[Optional[int], List[Dict[str, Any]]]:
+    """{id del jefe (None = primer nivel): sus subordinados}. Entre hermanos manda dónde los dejó la persona en el lienzo
+    (de izquierda a derecha); los que nunca se movieron van después, por su orden."""
+    ids = {c["id"] for c in cuadros}
+    hijos: Dict[Optional[int], List[Dict[str, Any]]] = {}
+    for c in cuadros:
+        p = c.get("padre_id")
+        hijos.setdefault(p if p in ids and p != c["id"] else None, []).append(c)
+    for lista in hijos.values():
+        lista.sort(key=lambda c: (c.get("pos_x") is None, c.get("pos_x") or 0, c.get("orden") or 0, c["id"]))
+    return hijos
+
+
+Contorno = Dict[int, Tuple[float, float]]  # {fila (relativa): (x del primer cuadro, x del último)}
+
+
+def _juntar(ramas: List[Tuple[Dict[int, float], Dict[int, int], Contorno]]) -> Tuple[Dict[int, float], Dict[int, int], Contorno, List[float]]:
+    """Pone ramas una al lado de la otra, de izquierda a derecha. Cada rama se corre lo justo para que, en cada fila
+    que comparte con las anteriores, quede a PASO_X del último cuadro de esa fila: así una fila de abajo puede usar el
+    espacio que dejan arriba los cargos sin subordinados (como en el ejemplo). Devuelve también la x de cada cabeza."""
+    xs: Dict[int, float] = {}
+    filas: Dict[int, int] = {}
+    contorno: Contorno = {}
+    cabezas: List[float] = []
+    for rx, rf, rc in ramas:
+        comunes = [f for f in rc if f in contorno]
+        corr = max(contorno[f][1] + PASO_X - rc[f][0] for f in comunes) if comunes else 0.0
+        cabeza = next(i for i, f in rf.items() if f == 0)
+        for i, x in rx.items():
+            xs[i] = x + corr
+        filas.update(rf)
+        for f, (a, b) in rc.items():
+            a, b = a + corr, b + corr
+            contorno[f] = (min(contorno[f][0], a), max(contorno[f][1], b)) if f in contorno else (a, b)
+        cabezas.append(xs[cabeza])
+    return xs, filas, contorno, cabezas
+
+
+def disponer(cuadros: List[Dict[str, Any]]) -> Dict[int, Tuple[float, float]]:
+    """«Auto-alinear jerarquía»: cada nivel en una fila y cada jefe centrado sobre los que dependen de él, con la
+    separación del ejemplo. Las ramas se juntan lo más posible sin taparse (ver _juntar). Devuelve {id: (x, y)}
+    (esquina de arriba a la izquierda)."""
+    hijos = _hijos_ordenados(cuadros)
+    vistos: Set[int] = set()
+
+    def armar(c: Dict[str, Any]) -> Tuple[Dict[int, float], Dict[int, int], Contorno]:
+        vistos.add(c["id"])  # un dato con círculo no se queda dando vueltas
+        ramas = [armar(h) for h in hijos.get(c["id"], []) if h["id"] not in vistos]
+        if not ramas:
+            return {c["id"]: 0.0}, {c["id"]: 0}, {0: (0.0, 0.0)}
+        xs, filas, contorno, cabezas = _juntar(ramas)  # los subordinados, en la fila de abajo
+        x = (cabezas[0] + cabezas[-1]) / 2
+        xs[c["id"]] = x
+        filas = {i: f + 1 for i, f in filas.items()}
+        filas[c["id"]] = 0
+        contorno = {f + 1: v for f, v in contorno.items()}
+        contorno[0] = (x, x)
+        return xs, filas, contorno
+
+    ramas = [armar(r) for r in hijos.get(None, []) if r["id"] not in vistos]
+    ramas += [armar(c) for c in cuadros if c["id"] not in vistos]  # lo que quedó fuera de todo árbol (datos rotos)
+    if not ramas:
+        return {}
+    xs, filas, _, _ = _juntar(ramas)
+    corr = MARGEN_X - min(xs.values())
+    return {i: (x + corr, float(MARGEN_Y + filas[i] * PASO_Y)) for i, x in xs.items()}
+
+
+def _choca(x: float, y: float, ocupados: Iterable[Tuple[float, float]]) -> bool:
+    return any(abs(x - ox) < ANCHO_CUADRO and abs(y - oy) < ALTO_CUADRO for ox, oy in ocupados)
+
+
+def posiciones(cuadros: List[Dict[str, Any]]) -> Dict[int, Tuple[float, float]]:
+    """Dónde va cada cuadro en el lienzo. Los que la persona ya ubicó quedan donde los dejó. Si ninguno tiene lugar
+    (la primera vez), se alinea todo. Uno nuevo va una fila más abajo que su jefe, corrido a la derecha hasta un
+    lugar libre."""
+    puestos = {c["id"]: (float(c["pos_x"]), float(c["pos_y"])) for c in cuadros
+               if c.get("pos_x") is not None and c.get("pos_y") is not None}
+    if not puestos:
+        return disponer(cuadros)
+    por_id = {c["id"]: c for c in cuadros}
+    pendientes = [c for c in cuadros if c["id"] not in puestos]
+    while pendientes:
+        avance = False
+        for c in list(pendientes):
+            jefe = c.get("padre_id")
+            if jefe in por_id and jefe not in puestos and any(p["id"] == jefe for p in pendientes):
+                continue  # primero su jefe
+            jx, jy = puestos.get(jefe, (float(MARGEN_X), float(MARGEN_Y - PASO_Y)))
+            x, y = jx, jy + PASO_Y
+            while _choca(x, y, puestos.values()):
+                x += PASO_X
+            puestos[c["id"]] = (x, y)
+            pendientes.remove(c)
+            avance = True
+        if not avance:  # círculo en los datos: se ubica igual, sin esperar al jefe
+            c = pendientes.pop(0)
+            x, y = float(MARGEN_X), float(MARGEN_Y)
+            while _choca(x, y, puestos.values()):
+                x += PASO_X
+            puestos[c["id"]] = (x, y)
+    return puestos
 
 
 def etiqueta_horario(nombre: Optional[str], tipo: Optional[str], horas: Any, art22: bool) -> str:

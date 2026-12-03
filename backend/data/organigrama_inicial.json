@@ -1,5 +1,5 @@
 {
- "_nota": "Carga inicial del organigrama (02-12-2026). Se usa una sola vez, cuando la tabla está vacía; después todo se edita en la pantalla. Viene del ejemplo de la persona dueña (cargos, dependencias, dotación planificada y fichas) más la Gerencia General sobre las dos empresas. Lo que no se sabía queda «por confirmar». Sin nombres de personas: el cargo y el área son los nombres del sistema.",
+ "_nota": "Carga inicial del organigrama (02-12-2026). Se usa una sola vez, cuando la tabla está vacía; después todo se edita en la pantalla. Viene del ejemplo de la persona dueña (cargos, dependencias, dotación planificada y fichas) más la Gerencia General sobre las dos empresas. Lo que no se sabía queda «por confirmar». Sin nombres de personas: el cargo y el área son los nombres del sistema. El color de cada cuadro («tono») es el del ejemplo.",
  "empresas": [
   "Llenado",
   "Plásticos"
@@ -20,7 +20,8 @@
    "funciones": [],
    "requisitos": "",
    "seguridad": "",
-   "indicadores": []
+   "indicadores": [],
+   "tono": "marino"
   },
   {
    "clave": "subgerente-operaciones",
@@ -48,7 +49,8 @@
     "Nivel de servicio y entregas a tiempo (OTIF)",
     "Costo operacional por unidad producida y despachada",
     "Cero accidentes graves en planta y flota"
-   ]
+   ],
+   "tono": "marino"
   },
   {
    "clave": "subgerente-logistica",
@@ -75,7 +77,8 @@
     "Nivel de Servicio y Entregas a Tiempo (OTIF >= 96%)",
     "Costo Logístico sobre Ventas",
     "Cero accidentes graves en planta o flota de transporte"
-   ]
+   ],
+   "tono": "azul"
   },
   {
    "clave": "jefe-bodega",
@@ -102,7 +105,8 @@
     "Tiempo de ciclo de carga por camión (<= 45 min)",
     "Mermas por rotura de envase en bodega <= 0.2%",
     "Auditoría 5S >= 90%"
-   ]
+   ],
+   "tono": "verde"
   },
   {
    "clave": "coord-carga",
@@ -129,7 +133,8 @@
     "Exactitud de picking >= 99.7%",
     "Puntualidad en salida de camiones",
     "Cero rechazos por mala estiba"
-   ]
+   ],
+   "tono": "celeste"
   },
   {
    "clave": "ayudante-bodega",
@@ -156,7 +161,8 @@
     "Bultos preparados por turno",
     "Cero accidentes por sobreesfuerzo",
     "Cero daños a envases durante el filmado"
-   ]
+   ],
+   "tono": "celeste"
   },
   {
    "clave": "operador-grua",
@@ -183,7 +189,8 @@
     "Cero accidentes o golpes a estructuras",
     "Tiempo de carga de camión",
     "100% check-lists completados"
-   ]
+   ],
+   "tono": "naranjo"
   },
   {
    "clave": "gestion-inventario",
@@ -209,7 +216,8 @@
    "indicadores": [
     "Exactitud de Registro de Inventario (ERI >= 98.5%)",
     "Pérdidas no explicadas <= 0.05%"
-   ]
+   ],
+   "tono": "violeta"
   },
   {
    "clave": "jefe-facturacion",
@@ -235,7 +243,8 @@
    "indicadores": [
     "Error en emisión DTE <= 0.1%",
     "Puntualidad en entrega de carpetas a choferes a primera hora"
-   ]
+   ],
+   "tono": "indigo"
   },
   {
    "clave": "ayudante-facturacion",
@@ -261,7 +270,8 @@
    "indicadores": [
     "100% de guías cedibles archivadas",
     "Cero pérdidas de documentos tributarios"
-   ]
+   ],
+   "tono": "indigo"
   },
   {
    "clave": "chofer-camion",
@@ -288,7 +298,8 @@
     "Entregas On-Time >= 95%",
     "Rendimiento de combustible (km/litro)",
     "Cero siniestros de tránsito"
-   ]
+   ],
+   "tono": "ambar"
   },
   {
    "clave": "peoneta",
@@ -314,7 +325,8 @@
    "indicadores": [
     "Tiempo promedio de descarga por parada <= 15 min",
     "Cero mermas por caídas de bidones en ruta"
-   ]
+   ],
+   "tono": "ambar"
   },
   {
    "clave": "jefa-gestion-operaciones",
@@ -339,7 +351,8 @@
    "indicadores": [
     "Reportes de gestión entregados a tiempo",
     "Exactitud de la información de producción"
-   ]
+   ],
+   "tono": "turquesa"
   },
   {
    "clave": "jefe-produccion",
@@ -366,7 +379,8 @@
     "Cumplimiento del programa de producción",
     "Mermas de producción",
     "Eficiencia de líneas (OEE)"
-   ]
+   ],
+   "tono": "turquesa"
   },
   {
    "clave": "ingeniero-quimico",
@@ -391,7 +405,8 @@
    "indicadores": [
     "Lotes conformes a la primera",
     "Reclamos de calidad"
-   ]
+   ],
+   "tono": "turquesa"
   },
   {
    "clave": "asistente-adm-produccion",
@@ -414,7 +429,8 @@
    "seguridad": "Ergonomía en puesto administrativo.",
    "indicadores": [
     "Registros completos y al día"
-   ]
+   ],
+   "tono": "gris"
   },
   {
    "clave": "supervisor-elaboracion",
@@ -439,7 +455,8 @@
    "indicadores": [
     "Lotes elaborados a tiempo",
     "Lotes rechazados por calidad"
-   ]
+   ],
+   "tono": "rosa"
   },
   {
    "clave": "operario-elaboracion",
@@ -463,7 +480,8 @@
    "indicadores": [
     "Exactitud de dosificación",
     "Cero incidentes químicos"
-   ]
+   ],
+   "tono": "rosa"
   },
   {
    "clave": "operario-cloro",
@@ -487,7 +505,8 @@
    "indicadores": [
     "Unidades envasadas por turno",
     "Cero incidentes con cloro"
-   ]
+   ],
+   "tono": "rosa"
   },
   {
    "clave": "operador-linea",
@@ -512,7 +531,8 @@
    "indicadores": [
     "Unidades producidas por turno",
     "Tiempo de detención de la línea"
-   ]
+   ],
+   "tono": "lima"
   },
   {
    "clave": "operario-ayudante",
@@ -536,7 +556,8 @@
    "indicadores": [
     "Cumplimiento del ritmo de la línea",
     "Cero accidentes por sobreesfuerzo"
-   ]
+   ],
+   "tono": "lima"
   },
   {
    "clave": "operario-armado",
@@ -559,7 +580,8 @@
    "seguridad": "Uso de EPP y ergonomía en trabajos repetitivos.",
    "indicadores": [
     "Unidades armadas por turno"
-   ]
+   ],
+   "tono": "lima"
   },
   {
    "clave": "supervisor-retail",
@@ -582,7 +604,8 @@
    "seguridad": "Uso de EPP en planta.",
    "indicadores": [
     "Cumplimiento de pedidos retail a tiempo"
-   ]
+   ],
+   "tono": "turquesa"
   },
   {
    "clave": "operador-grua-produccion",
@@ -606,7 +629,8 @@
    "indicadores": [
     "Cero accidentes o golpes a estructuras",
     "100% check-lists completados"
-   ]
+   ],
+   "tono": "gris"
   },
   {
    "clave": "ingreso-produccion",
@@ -629,7 +653,8 @@
    "seguridad": "Uso de EPP en planta.",
    "indicadores": [
     "Exactitud del registro de producción"
-   ]
+   ],
+   "tono": "gris"
   },
   {
    "clave": "operario-aseo",
@@ -652,7 +677,8 @@
    "seguridad": "Uso de EPP y manejo seguro de productos de limpieza.",
    "indicadores": [
     "Cumplimiento del programa de aseo"
-   ]
+   ],
+   "tono": "gris"
   },
   {
    "clave": "subgerente-planificacion-plasticos",
@@ -669,7 +695,8 @@
    "funciones": [],
    "requisitos": "",
    "seguridad": "",
-   "indicadores": []
+   "indicadores": [],
+   "tono": null
   },
   {
    "clave": "subgerente-operaciones-plasticos",
@@ -686,7 +713,8 @@
    "funciones": [],
    "requisitos": "",
    "seguridad": "",
-   "indicadores": []
+   "indicadores": [],
+   "tono": null
   }
  ]
 }

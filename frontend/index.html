@@ -1136,30 +1136,111 @@
                 
                 <!-- PÁGINA: PORTERÍA -->
                 <div id="page-organigrama" class="page">
+                    <!-- Organigrama (03-12-2026): el diseño del ejemplo de la persona dueña, con los datos de la aplicación (lo arma organigrama.js) -->
                     <div class="og" id="og-raiz">
-                        <div class="og-barra">
-                            <nav class="og-ruta" id="og-ruta" aria-label="Parte del organigrama que se ve"></nav>
-                            <p class="og-sub" id="og-sub"></p>
-                            <div class="og-zoom">
-                                <button type="button" id="og-z-menos" aria-label="Alejar">−</button>
-                                <span id="og-z-val">100 %</span>
-                                <button type="button" id="og-z-mas" aria-label="Acercar">+</button>
-                                <button type="button" id="og-z-ajustar" class="og-txt">Ver todo</button>
+                        <header class="og-cab">
+                            <div class="og-cab-fila">
+                                <div class="og-marca">
+                                    <div class="og-logo">AGUACOL</div>
+                                    <div><h1 id="og-titulo">Organigrama</h1><p id="og-subtitulo">Organigrama jerárquico interactivo</p></div>
+                                </div>
+                                <div class="og-cab-ctrl">
+                                    <div class="og-stats" id="og-stats"></div>
+                                    <button type="button" class="og-btn og-btn-success" id="og-descargar">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                        Descargar el organigrama (.html)
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-                        <div class="og-cuerpo">
-                            <section class="og-lienzo" id="og-lienzo" aria-label="Organigrama">
-                                <div class="og-tamano" id="og-tamano">
-                                    <div class="og-escenario" id="og-escenario">
-                                        <div id="og-zonas"></div>
-                                        <svg id="og-lineas" aria-hidden="true"></svg>
-                                        <div id="og-nodos"></div>
+                        </header>
+                        <nav class="og-nav">
+                            <div class="og-nav-fila">
+                                <div class="og-tabs" role="tablist">
+                                    <button type="button" class="og-tab-btn og-activa" role="tab" data-tab="lienzo">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                                        Organigrama Interactivo
+                                    </button>
+                                    <button type="button" class="og-tab-btn" role="tab" data-tab="simulador">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                        Simulador &amp; Editor de Datos
+                                    </button>
+                                    <button type="button" class="og-tab-btn" role="tab" data-tab="descriptores">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line></svg>
+                                        Descriptores de Cargo Editables
+                                    </button>
+                                </div>
+                                <span class="og-nav-der" id="og-nav-der"></span>
+                            </div>
+                        </nav>
+                        <div class="og-main">
+                            <div class="og-metricas" id="og-metricas"></div>
+                            <section class="og-panel-tab og-activa" data-panel="lienzo">
+                                <div class="og-lienzo-panel">
+                                    <div class="og-toolbar">
+                                        <div class="og-toolbar-tit">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg>
+                                            <span id="og-ayuda-lienzo">Desplázate por el lienzo o usa el zoom para ver toda la estructura.</span>
+                                        </div>
+                                        <div class="og-toolbar-acc">
+                                            <span class="og-leyenda" id="og-leyenda"></span>
+                                            <span class="og-zoom">
+                                                <button type="button" class="og-step" id="og-z-menos" title="Alejar" aria-label="Alejar">−</button>
+                                                <span id="og-z-val">100%</span>
+                                                <button type="button" class="og-step" id="og-z-mas" title="Acercar" aria-label="Acercar">+</button>
+                                                <button type="button" class="og-btn og-btn-outline og-btn-sm" id="og-z-todo" title="Ver toda la estructura">Ver todo</button>
+                                            </span>
+                                            <button type="button" class="og-btn og-btn-outline og-btn-sm" id="og-alinear" hidden>📐 Auto-alinear Jerarquía</button>
+                                            <button type="button" class="og-btn og-btn-primary og-btn-sm og-agregar" hidden>➕ Agregar Nuevo Cargo</button>
+                                        </div>
+                                    </div>
+                                    <div class="og-lienzo" id="og-lienzo" aria-label="Organigrama">
+                                        <div id="og-sizer">
+                                            <div id="og-stage">
+                                                <svg id="og-svg" aria-hidden="true"></svg>
+                                                <div id="og-nodos"></div>
+                                            </div>
+                                        </div>
+                                        <p class="og-cargando" id="og-cargando">Cargando el organigrama…</p>
                                     </div>
                                 </div>
-                                <p class="og-cargando" id="og-cargando">Cargando el organigrama…</p>
                             </section>
-                            <aside class="og-ficha" id="og-ficha" aria-live="polite"></aside>
+                            <section class="og-panel-tab" data-panel="simulador">
+                                <div class="og-tabla-caja">
+                                    <div class="og-tabla-cab">
+                                        <div>
+                                            <h2>Simulador y Editor de Datos por Cargo</h2>
+                                            <p id="og-ayuda-tabla">Dotaciones, dependencias, nombres y áreas de cada cargo.</p>
+                                        </div>
+                                        <button type="button" class="og-btn og-btn-primary og-btn-sm og-agregar" hidden>➕ Agregar Cargo</button>
+                                    </div>
+                                    <table class="og-tabla">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:28%;">Cargo (Editable)</th>
+                                                <th style="width:24%;">Depende Directamente De (Jefe)</th>
+                                                <th style="width:22%;">Área Operativa</th>
+                                                <th style="width:14%; text-align:center;">Dotación</th>
+                                                <th style="width:12%; text-align:right;">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="og-tabla"></tbody>
+                                    </table>
+                                </div>
+                            </section>
+                            <section class="og-panel-tab" data-panel="descriptores">
+                                <div class="og-jd">
+                                    <div class="og-jd-lado">
+                                        <div class="og-jd-filtro"><input type="text" id="og-jd-filtro" class="og-fi" placeholder="Filtrar cargos..." aria-label="Filtrar cargos"></div>
+                                        <div class="og-jd-lista" id="og-jd-lista"></div>
+                                    </div>
+                                    <div class="og-jd-det" id="og-jd-det"></div>
+                                </div>
+                            </section>
                         </div>
+                        <div class="og-modal" id="og-modal" hidden>
+                            <div class="og-modal-card" role="dialog" aria-modal="true" aria-labelledby="og-modal-tit" id="og-modal-card"></div>
+                        </div>
+                        <div class="og-toast" id="og-toast" role="status" hidden></div>
                     </div>
                 </div>
 

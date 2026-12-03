@@ -13,9 +13,11 @@ from typing import Any, Dict, List, Optional
 from backend.core.database import Database
 
 # Columnas que se pueden cambiar desde la pantalla (el resto no se toca por esta vía)
-CAMPOS_EDITABLES = ("titulo", "padre_id", "empresa_id", "compartido", "dotacion_planificada", "orden",
+CAMPOS_EDITABLES = ("titulo", "padre_id", "area_id", "empresa_id", "compartido", "dotacion_planificada", "orden",
                     "dependencia_por_confirmar", "empresa_por_confirmar", "mision", "funciones", "requisitos",
-                    "seguridad", "indicadores")
+                    "seguridad", "indicadores", "tono", "pos_x", "pos_y")
+# Columnas agregadas el 03-12-2026 (lienzo como el ejemplo): dónde dejó la persona el cuadro y el color de su franja
+_COLUMNAS_NUEVAS = (("pos_x", "REAL"), ("pos_y", "REAL"), ("tono", "TEXT"))
 _LISTAS = ("funciones", "indicadores")
 
 
@@ -35,7 +37,8 @@ class OrganigramaRepository:
     def __init__(self, db: Database):
         self.db = db
 
-    async def init_tables(self) -> None:
+    async def init_tables(self) -> List[str]:
+        """Crea lo que falte. Devuelve las columnas que se agregaron recién (para completarlas una sola vez)."""
         await self.db.execute("""
             CREATE TABLE IF NOT EXISTS organigrama_empresas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,6 +84,14 @@ class OrganigramaRepository:
                 fecha TEXT NOT NULL
             )
         """)
+        agregadas = []
+        get_cols = getattr(self.db, "get_column_names", None)
+        cols = await get_cols("organigrama_cuadros") if get_cols else []
+        for nombre, tipo in _COLUMNAS_NUEVAS:
+            if get_cols and nombre not in cols:
+                await self.db.execute(f"ALTER TABLE organigrama_cuadros ADD COLUMN {nombre} {tipo}")
+                agregadas.append(nombre)
+        return agregadas
 
     # ── Empresas ──
     async def ya_tiene_datos(self) -> bool:
@@ -115,14 +126,24 @@ class OrganigramaRepository:
         r = await self.db.execute("""
             INSERT INTO organigrama_cuadros (cargo_id, area_id, titulo, padre_id, empresa_id, compartido,
                 dotacion_planificada, orden, dependencia_por_confirmar, empresa_por_confirmar, mision, funciones,
-                requisitos, seguridad, indicadores)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                requisitos, seguridad, indicadores, tono, pos_x, pos_y)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (c["cargo_id"], c.get("area_id"), c["titulo"], c.get("padre_id"), c.get("empresa_id"),
               1 if c.get("compartido") else 0, c.get("dotacion_planificada"), int(c.get("orden") or 0),
               1 if c.get("dependencia_por_confirmar") else 0, 1 if c.get("empresa_por_confirmar") else 0,
               c.get("mision") or "", json.dumps(c.get("funciones") or [], ensure_ascii=False), c.get("requisitos") or "",
-              c.get("seguridad") or "", json.dumps(c.get("indicadores") or [], ensure_ascii=False)))
+              c.get("seguridad") or "", json.dumps(c.get("indicadores") or [], ensure_ascii=False),
+              c.get("tono"), c.get("pos_x"), c.get("pos_y")))
         return r.lastrowid
+
+    async def poner_tono_si_falta(self, cargo_id: int, area_id: Optional[int], tono: str) -> None:
+        await self.db.execute("UPDATE organigrama_cuadros SET tono = ? WHERE cargo_id = ? AND area_id = ? AND tono IS NULL",
+                              (tono, cargo_id, area_id))
+
+    async def guardar_posiciones(self, posiciones: Dict[int, Any]) -> None:
+        """{id: (x, y)}: dónde quedó cada cuadro en el lienzo (no es un cambio de la ficha: no va al historial)."""
+        for cid, (x, y) in posiciones.items():
+            await self.db.execute("UPDATE organigrama_cuadros SET pos_x = ?, pos_y = ? WHERE id = ?", (x, y, cid))
 
     async def actualizar_cuadro(self, cuadro_id: int, campos: Dict[str, Any], ahora: str) -> None:
         sets, params = [], []
