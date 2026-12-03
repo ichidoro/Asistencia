@@ -81,6 +81,12 @@
 .og-metrica h3 { font-size: 0.65rem; text-transform: uppercase; color: var(--og-s600); font-weight: 700; }
 .og-metrica .og-val { font-size: 1.2rem; font-weight: 800; color: var(--og-navy); line-height: 1.1; margin: 0.1rem 0; }
 .og-metrica .og-sub { font-size: 0.65rem; color: var(--og-s600); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* «Fuera del organigrama» es un botón: abre la lista de los cargos que faltan */
+.og-metrica-btn { width: 100%; min-width: 0; font: inherit; text-align: left; cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; }
+.og-metrica-btn:hover { box-shadow: var(--og-shadow); border-color: var(--og-s300); }
+.og-metrica-btn:focus-visible { outline: 2px solid var(--og-primary); outline-offset: 2px; }
+.og-metrica .og-mt { font-size: 0.65rem; text-transform: uppercase; color: var(--og-s600); font-weight: 700; }
+.og-metrica-btn .og-sub { color: var(--og-primary-dark); font-weight: 600; }
 
 /* PANEL DEL LIENZO */
 .og-lienzo-panel { background: #fff; border-radius: var(--og-radius); border: 1px solid var(--og-s200); box-shadow: var(--og-shadow);
@@ -187,6 +193,18 @@ textarea.og-fi { min-height: 80px; resize: vertical; }
 .og-modal-pie > div { display: flex; gap: 0.5rem; }
 .og-confirmar { width: 100%; background: var(--og-rose-light); border: 1px solid #fecdd3; border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.84rem; color: #9f1239; }
 .og-confirmar div { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+/* Lista de los cargos fuera del organigrama */
+.og-fuera-intro { font-size: 0.85rem; color: var(--og-s600); margin: -0.6rem 0 1rem !important; max-width: 62ch; }
+.og-fuera { list-style: none; margin: 0; padding: 0; border: 1px solid var(--og-s200); border-radius: 8px; }
+.og-fuera li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--og-s100); }
+.og-fuera li:last-child { border-bottom: 0; }
+.og-fuera-txt { min-width: 0; }
+.og-fuera-txt b { display: block; font-size: 0.92rem; color: var(--og-navy); }
+.og-fuera-txt > span { display: block; font-size: 0.78rem; color: var(--og-s600); margin-top: 0.1rem; }
+.og-fuera-txt small { display: block; font-size: 0.74rem; color: var(--og-s500); margin-top: 0.2rem; }
+.og-fuera .og-a22 { font-size: 0.62rem; font-weight: 800; color: var(--og-indigo); background: #eef2ff; border-radius: 3px; padding: 1px 4px; }
+.og-fuera .og-btn { flex-shrink: 0; }
+@media (pointer: coarse) { .og-fuera .og-btn { min-height: 40px; padding: 0 1rem; } }
 .og-error-modal { background: var(--og-rose-light); color: #9f1239; border-radius: 6px; padding: 0.5rem 0.8rem; font-size: 0.82rem; margin-bottom: 1rem; }
 
 /* SIMULADOR */
@@ -257,19 +275,20 @@ textarea.og-fi { min-height: 80px; resize: vertical; }
   .og-marca p { color: #bae6fd !important; }
   .og-stat .og-num { color: #38bdf8 !important; }
   .og-stat .og-lbl { color: #e0f2fe !important; }
-  .og-nav-der, .og-metrica h3, .og-metrica .og-sub, .og-cargando, .og-leyenda, .og-dot-lbl, .og-hoy, .og-fnota,
+  .og-nav-der, .og-metrica h3, .og-metrica .og-mt, .og-metrica .og-sub, .og-fuera-intro, .og-fuera-txt > span, .og-cargando, .og-leyenda, .og-dot-lbl, .og-hoy, .og-fnota,
   .og-tabla-cab p, .og-jd-item small, .og-jd-vacio, .og-jd-cab p, .og-jd-grid small, .og-gente .og-hor { color: var(--og-s600) !important; }
-  .og-metrica .og-val, .og-toolbar-tit, .og-jefe-txt, .og-step-fijo, .og-modal-card h3, .og-tabla-cab h2, .og-jd-cab h2,
+  .og-metrica .og-val, .og-fuera-txt b, .og-toolbar-tit, .og-jefe-txt, .og-step-fijo, .og-modal-card h3, .og-tabla-cab h2, .og-jd-cab h2,
   .og-jd-grid b, .og-jd-det h4 { color: var(--og-navy) !important; }
   .og-zoom span, .og-nivel, .og-fl, .og-cambios { color: var(--og-s700) !important; }
   .og-mover, .og-card-area { color: var(--og-s800) !important; }
-  .og-tabla .og-sistema, .og-caja.og-vacia, .og-cambios small { color: var(--og-s500) !important; }
+  .og-tabla .og-sistema, .og-caja.og-vacia, .og-cambios small, .og-fuera-txt small { color: var(--og-s500) !important; }
   .og-jefe-lbl, .og-jd-item.og-activa, .og-jd-n, .og-hoy.og-sobra { color: var(--og-primary-dark) !important; }
   .og-jd-ceja { color: var(--og-primary) !important; }
   .og-duda, .og-gente .og-vac { color: var(--og-amber) !important; }
   .og-hoy.og-ok { color: #047857 !important; }
   .og-hoy.og-falta { color: #b45309 !important; }
-  .og-gente .og-a22 { color: var(--og-indigo) !important; }
+  .og-gente .og-a22, .og-fuera .og-a22 { color: var(--og-indigo) !important; }
+  .og-metrica-btn .og-sub { color: var(--og-primary-dark) !important; }
   .og-confirmar, .og-error-modal { color: #9f1239 !important; }
   .og-jd-grid b.og-verde { color: var(--og-emerald) !important; }
   /* Campos (con el id delante: la regla de la aplicación para «input» pesa más que una clase sola) */

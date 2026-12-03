@@ -119,6 +119,13 @@ class OrganigramaService:
         v["fecha"] = _ahora().strftime("%d-%m-%Y")
         return v
 
+    async def aviso(self) -> Dict[str, int]:
+        """Para la campana: cuántos cargos (con su área) tienen personas activas sin cuadro, y cuántas personas son.
+        Sale del mismo reparto que la pantalla, así la campana y la tarjeta «Fuera del organigrama» dicen lo mismo.
+        Solo números: los nombres no salen de aquí."""
+        fuera = armar_vista(await self.repo.get_cuadros(), await self.repo.get_personas_activas(), None)["fuera"]
+        return {"cargos": len(fuera), "personas": sum(len(f["personas"]) for f in fuera)}
+
     async def cambios(self, cuadro_id: int) -> List[Dict[str, Any]]:
         return await self.repo.get_cambios(cuadro_id, CAMBIOS_EN_FICHA)
 

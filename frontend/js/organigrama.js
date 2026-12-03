@@ -22,7 +22,7 @@ const OrganigramaModule = (function () {
         + '<circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
 
     let D = null, N = {}, zoom = 1, activo = null, recien = null, iniciado = false, primera = true;
-    let arrastre = null, temporizadorAviso = null;
+    let arrastre = null, temporizadorAviso = null, pendienteFuera = false;
     const esperaDot = {};
     const $ = id => document.getElementById(id);
     const E = s => window.Ayuda.esc(s);
@@ -47,6 +47,8 @@ const OrganigramaModule = (function () {
         N = {};
         D.cuadros.forEach(c => { N[c.id] = c; });
         if (activo == null || !N[activo]) activo = ordenArbol()[0] || null;
+        // La campana se pone al día con cada cambio (al ubicar un cargo baja; al eliminar uno, sube)
+        if (typeof window.ponerAvisoOrganigrama === 'function') window.ponerAvisoOrganigrama({ cargos: D.fuera.length, personas: personasFuera() });
     }
     const hijos = id => D.cuadros.filter(c => c.padre_id === id).sort((a, b) => (a.x - b.x) || (a.orden - b.orden) || (a.id - b.id));
     const raices = () => D.cuadros.filter(c => c.padre_id == null || !N[c.padre_id]).sort((a, b) => (a.x - b.x) || (a.id - b.id));
@@ -80,6 +82,7 @@ const OrganigramaModule = (function () {
         return vistas;
     }
     const totalGente = () => D.cuadros.reduce((a, c) => a + real(c), 0);
+    const personasFuera = () => D.fuera.reduce((a, f) => a + f.personas.length, 0);
     const porCubrir = () => D.cuadros.reduce((a, c) => a + (plan(c) == null ? 0 : Math.max(0, plan(c) - real(c))), 0);
 
     // ---------- Aviso abajo a la derecha (como el ejemplo) ----------
@@ -129,10 +132,14 @@ const OrganigramaModule = (function () {
             const sub = g.cargos + (g.cargos === 1 ? ' cargo' : ' cargos') + (g.falta ? ' · por cubrir ' + g.falta : '');
             partes.push(tarjeta(g.nombre, g.gente + ' Pers.', sub, i + 1));
         });
-        const fuera = D.fuera.reduce((a, f) => a + f.personas.length, 0);
+        const fuera = personasFuera();
         if (fuera) {
-            const sub = 'En ' + D.fuera.length + (D.fuera.length === 1 ? ' cargo' : ' cargos') + (puedeEditar() ? ': súmelos con «Agregar Nuevo Cargo»' : ' sin cuadro');
-            partes.push(tarjeta('Fuera del organigrama', fuera + ' Pers.', sub, 4));
+            // Esta tarjeta es un botón: abre la lista de los cargos que faltan, cada uno con «Ubicar»
+            const sub = 'En ' + D.fuera.length + (D.fuera.length === 1 ? ' cargo' : ' cargos') + (puedeEditar() ? ' · Ver y ubicar' : ' sin cuadro · Ver');
+            partes.push('<button type="button" class="og-metrica og-metrica-btn" data-ver-fuera style="border-left-color:' + BORDES[4 % BORDES.length] + '"'
+                + ' aria-haspopup="dialog" title="Ver los cargos que están fuera del organigrama">'
+                + '<span class="og-mt">Fuera del organigrama</span><span class="og-val">' + fuera + ' Pers.</span>'
+                + '<span class="og-sub">' + E(sub) + ' <span aria-hidden="true">›</span></span></button>');
         }
         $('og-metricas').innerHTML = partes.join('');
     }
@@ -147,14 +154,16 @@ const OrganigramaModule = (function () {
     }
 
     // ---------- Lienzo ----------
-    function opcionesJefe(excluir, actual) {
+    // «elegir»: sin nada elegido de partida (al ubicar un cargo que estaba fuera, de quién depende lo dice la persona)
+    function opcionesJefe(excluir, actual, elegir) {
         const titulos = {};
         D.cuadros.forEach(c => { titulos[c.titulo] = (titulos[c.titulo] || 0) + 1; });
         const ops = D.cuadros.filter(c => excluir == null || (c.id !== excluir && !desciende(c.id, excluir)))
             .slice().sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'))
-            .map(c => '<option value="' + c.id + '"' + (c.id === actual ? ' selected' : '') + '>' + E(c.titulo)
+            .map(c => '<option value="' + c.id + '"' + (!elegir && c.id === actual ? ' selected' : '') + '>' + E(c.titulo)
                 + (titulos[c.titulo] > 1 ? ' · ' + E(area(c)) : '') + '</option>').join('');
-        return '<option value=""' + (actual == null ? ' selected' : '') + '>(Nivel Raíz / Sin Jefe)</option>' + ops;
+        return (elegir ? '<option value="elegir" selected>Elija de quién depende…</option>' : '')
+            + '<option value=""' + (!elegir && actual == null ? ' selected' : '') + '>(Nivel Raíz / Sin Jefe)</option>' + ops;
     }
     function chipHoy(c) {
         const r = real(c), p = plan(c);
@@ -363,14 +372,43 @@ const OrganigramaModule = (function () {
     function campo(etiqueta, control, idFor) {
         return '<div class="og-fg"><label class="og-fl"' + (idFor ? ' for="' + idFor + '"' : '') + '>' + etiqueta + '</label>' + control + '</div>';
     }
-    function abrirVentana(id) {
+    // Lista de los cargos (con su área) que tienen personas activas y todavía no tienen cuadro. Con permiso de editar,
+    // cada uno trae «Ubicar», que abre «Agregar» con el cargo y el área ya puestos.
+    function abrirFuera() {
+        const ed = puedeEditar(), total = personasFuera();
+        const fila = f => {
+            const n = f.personas.length, vistos = f.personas.filter(p => p.nombre), otros = n - vistos.length;
+            const quienes = vistos.map(p => E(p.nombre) + (p.art22 ? ' <span class="og-a22">Art. 22</span>' : '')).join(' · ')
+                + (otros ? (vistos.length ? ' · ' : '') + otros + (otros === 1 ? ' persona de un área que usted no ve' : ' personas de áreas que usted no ve') : '');
+            return '<li><div class="og-fuera-txt"><b>' + E(titular(f.cargo)) + '</b>'
+                + '<span>' + E(f.area ? titular(f.area) : 'Sin área') + ' · ' + n + (n === 1 ? ' persona' : ' personas') + '</span>'
+                + '<small>' + quienes + '</small></div>'
+                + (ed ? '<button type="button" class="og-btn og-btn-primary og-btn-sm" data-ubicar-cargo="' + f.cargo_id + '" data-ubicar-area="' + (f.area_id == null ? '' : f.area_id) + '"'
+                    + ' aria-label="Ubicar ' + E(titular(f.cargo)) + ' en el organigrama">Ubicar</button>' : '')
+                + '</li>';
+        };
+        const intro = D.fuera.length
+            ? total + (total === 1 ? ' persona activa tiene' : ' personas activas tienen') + ' un cargo y un área que todavía no están en el organigrama.'
+                + (ed ? ' Al ubicar un cargo se elige de quién depende, y sus personas aparecen solas en el cuadro.' : ' Ubicarlos pide el permiso de editar el organigrama.')
+            : 'Todos los cargos con personas activas ya están en el organigrama.';
+        $('og-modal-card').innerHTML = '<button type="button" class="og-modal-x" data-cerrar aria-label="Cerrar">×</button>'
+            + '<h3 id="og-modal-tit">Cargos fuera del organigrama</h3>'
+            + '<p class="og-fuera-intro">' + E(intro) + '</p>'
+            + (D.fuera.length ? '<ul class="og-fuera">' + D.fuera.map(fila).join('') + '</ul>' : '')
+            + '<div class="og-modal-pie"><span></span><div><button type="button" class="og-btn og-btn-outline" data-cerrar>Cerrar</button></div></div>';
+        $('og-modal').hidden = false;
+        const primero = $('og-modal-card').querySelector('[data-ubicar-cargo]') || $('og-modal-card').querySelector('[data-cerrar]');
+        if (primero) primero.focus();
+    }
+    // «pre» (al venir de «Ubicar»): { cargo_id, area_id }. De quién depende y la empresa quedan sin elegir.
+    function abrirVentana(id, pre) {
         const c = id != null ? N[id] : null, ed = puedeEditar();
         if (!ed) return;
         const fuera = {};
         D.fuera.forEach(f => { fuera[f.cargo_id] = (fuera[f.cargo_id] || 0) + f.personas.length; });
         const empOps = D.empresas.map(e => ({ v: 'e' + e.id, t: e.nombre })).concat([{ v: 'comp', t: nombreComp() }]);
-        const empAct = c ? claveEmp(c) : (empOps[0] || {}).v;
-        const selEmp = '<select id="og-m-emp" class="og-fi">' + empOps.map(o => '<option value="' + o.v + '"' + (o.v === empAct ? ' selected' : '') + '>' + E(o.t) + '</option>').join('') + '</select>';
+        const empAct = c ? claveEmp(c) : (pre ? '' : (empOps[0] || {}).v);
+        const selEmp = '<select id="og-m-emp" class="og-fi">' + (pre ? '<option value="" selected>Elija la empresa…</option>' : '') + empOps.map(o => '<option value="' + o.v + '"' + (o.v === empAct ? ' selected' : '') + '>' + E(o.t) + '</option>').join('') + '</select>';
         const tonoAct = c ? tono(c) : TONO_BASE;
         const selTono = '<select id="og-m-tono" class="og-fi">' + (D.tonos || []).map(t => '<option value="' + t + '"' + (t === tonoAct ? ' selected' : '') + '>' + E(NOMBRE_TONO[t] || t) + '</option>').join('') + '</select>';
         const cargoSistema = c
@@ -387,12 +425,12 @@ const OrganigramaModule = (function () {
         const lista = v => (v || []).join('\n');
         const subs = c ? hijos(c.id).length : 0;
         $('og-modal-card').innerHTML = '<button type="button" class="og-modal-x" data-cerrar aria-label="Cerrar">×</button>'
-            + '<h3 id="og-modal-tit">' + (c ? 'Editar Cargo: ' + E(c.titulo) : 'Agregar Nuevo Cargo a la Estructura') + '</h3>'
+            + '<h3 id="og-modal-tit">' + (c ? 'Editar Cargo: ' + E(c.titulo) : (pre ? 'Ubicar Cargo en la Estructura' : 'Agregar Nuevo Cargo a la Estructura')) + '</h3>'
             + '<div id="og-m-error"></div>'
             + cargoSistema
             + '<div class="og-f2">' + campo('Nombre del Cargo', '<input type="text" id="og-m-titulo" class="og-fi" value="' + E(c ? c.titulo : '') + '">', 'og-m-titulo')
-            + campo('Depende Directamente De (Superior Jerárquico)', '<select id="og-m-jefe" class="og-fi">' + opcionesJefe(c ? c.id : null, c ? c.padre_id : (raices()[0] || {}).id) + '</select>' + dudaJefe, 'og-m-jefe') + '</div>'
-            + '<div class="og-f2">' + campo('Cantidad de Empleados (planificada)', '<input type="number" id="og-m-dot" class="og-fi" min="0" value="' + (c && plan(c) != null ? plan(c) : (c ? '' : 1)) + '">'
+            + campo('Depende Directamente De (Superior Jerárquico)', '<select id="og-m-jefe" class="og-fi">' + opcionesJefe(c ? c.id : null, c ? c.padre_id : (raices()[0] || {}).id, !!pre) + '</select>' + dudaJefe, 'og-m-jefe') + '</div>'
+            + '<div class="og-f2">' + campo('Cantidad de Empleados (planificada)', '<input type="number" id="og-m-dot" class="og-fi" min="0" value="' + (c && plan(c) != null ? plan(c) : (c || pre ? '' : 1)) + '">'
                 + (c ? '<p class="og-fnota">Hoy hay ' + real(c) + (real(c) === 1 ? ' persona' : ' personas') + ' en el cargo.</p>' : ''), 'og-m-dot')
             + campo('Área / Proceso', '<select id="og-m-area" class="og-fi">' + opcionesArea(c ? c.area_id : null) + '</select>', 'og-m-area') + '</div>'
             + '<div class="og-f2">' + campo('Empresa a la que atiende', selEmp + dudaEmp, 'og-m-emp') + campo('Color del cuadro', selTono, 'og-m-tono') + '</div>'
@@ -403,10 +441,18 @@ const OrganigramaModule = (function () {
             + texto('og-m-seguridad', E('Seguridad, EPP y Prevención de Riesgos (D.S. 594 & Ley 20.949)'), c ? c.seguridad : '')
             + texto('og-m-indicadores', 'Indicadores Clave de Desempeño (KPIs)', c ? lista(c.indicadores) : '', ' placeholder="Un KPI por línea..."')
             + '<div class="og-modal-pie" id="og-m-pie">'
-            + (c ? '<button type="button" class="og-btn og-btn-danger og-btn-sm" data-eliminar="' + c.id + '" data-subs="' + subs + '">🗑️ Eliminar Este Cargo</button>' : '<span></span>')
+            + (c ? '<button type="button" class="og-btn og-btn-danger og-btn-sm" data-eliminar="' + c.id + '" data-subs="' + subs + '">🗑️ Eliminar Este Cargo</button>'
+                : (pre ? '<button type="button" class="og-btn og-btn-outline og-btn-sm" data-ver-fuera>‹ Volver a la lista</button>' : '<span></span>'))
             + '<div><button type="button" class="og-btn og-btn-outline" data-cerrar>Cancelar</button><button type="button" class="og-btn og-btn-primary" id="og-m-guardar" data-guardar="' + (c ? c.id : '') + '">Guardar Cambios</button></div></div>';
         $('og-modal').hidden = false;
-        const primero = $(c ? 'og-m-titulo' : 'og-m-cargo');
+        if (pre) {
+            // El cargo y el área exactos de esa fila (un cargo puede estar fuera en más de un área)
+            const k = D.cargos.find(x => x.id === pre.cargo_id), tit = $('og-m-titulo');
+            $('og-m-cargo').value = String(pre.cargo_id);
+            $('og-m-area').value = pre.area_id == null ? '' : String(pre.area_id);
+            if (k) { tit.value = titular(k.nombre); tit.dataset.auto = '1'; }
+        }
+        const primero = $(c ? 'og-m-titulo' : (pre ? 'og-m-jefe' : 'og-m-cargo'));
         if (primero) primero.focus();
     }
     function cerrarVentana() { $('og-modal').hidden = true; $('og-modal-card').innerHTML = ''; }
@@ -415,7 +461,7 @@ const OrganigramaModule = (function () {
         const v = idc => ($(idc) || {}).value;
         const emp = v('og-m-emp') || '', dot = (v('og-m-dot') || '').trim(), ar = v('og-m-area'), jefe = v('og-m-jefe');
         return {
-            titulo: (v('og-m-titulo') || '').trim(), padre_id: jefe ? +jefe : null, dotacion_planificada: dot === '' ? null : +dot,
+            titulo: (v('og-m-titulo') || '').trim(), padre_id: jefe && jefe !== 'elegir' ? +jefe : null, dotacion_planificada: dot === '' ? null : +dot,
             area_id: ar ? +ar : null, compartido: emp === 'comp', empresa_id: emp && emp !== 'comp' ? +emp.slice(1) : null, tono: v('og-m-tono') || null,
             mision: v('og-m-mision') || '', funciones: v('og-m-funciones') || '', requisitos: v('og-m-requisitos') || '',
             seguridad: v('og-m-seguridad') || '', indicadores: v('og-m-indicadores') || ''
@@ -424,6 +470,8 @@ const OrganigramaModule = (function () {
     async function guardarVentana(id) {
         const datos = datosVentana(), boton = $('og-m-guardar');
         if (!datos.titulo) { errorVentana('El nombre del cargo es obligatorio.'); return; }
+        if (($('og-m-jefe') || {}).value === 'elegir') { errorVentana('Elija de quién depende el cargo (o «Nivel Raíz / Sin Jefe»).'); return; }
+        if (($('og-m-emp') || {}).value === '') { errorVentana('Elija a qué empresa atiende el cargo, o «' + nombreComp() + '».'); return; }
         if (datos.dotacion_planificada != null && (isNaN(datos.dotacion_planificada) || datos.dotacion_planificada < 0)) { errorVentana('La cantidad no puede ser negativa.'); return; }
         boton.disabled = true;
         try {
@@ -592,6 +640,11 @@ const OrganigramaModule = (function () {
                 hacer(api('/auto-alinear/', { method: 'POST' }), 'Jerarquía auto-alineada y centrada').then(() => { t.disabled = false; verTodo(); });
                 return;
             }
+            if (t.dataset.verFuera !== undefined) { abrirFuera(); return; }
+            if (t.dataset.ubicarCargo) {
+                abrirVentana(null, { cargo_id: +t.dataset.ubicarCargo, area_id: t.dataset.ubicarArea === '' ? null : +t.dataset.ubicarArea });
+                return;
+            }
             if (t.classList.contains('og-agregar')) { abrirVentana(null); return; }
             if (t.dataset.paso) { pasoDotacion(+t.dataset.id, +t.dataset.paso); return; }
             if (t.dataset.editar) { abrirVentana(+t.dataset.editar); return; }
@@ -689,10 +742,22 @@ const OrganigramaModule = (function () {
             $('og-cargando').hidden = true;
             todo();
             setTimeout(() => { altoLienzo(); if (primera) { verTodo(); primera = false; } }, 50);
+            if (pendienteFuera) { pendienteFuera = false; abrirFuera(); }
         } catch (e) {
             $('og-cargando').textContent = e.message;
         }
     }
+    // Desde la campana: ir al organigrama y abrir la lista de los cargos que están fuera
+    function verFuera() {
+        // Si ya se está en el organigrama, cambiar de página no hace nada: se pone al día y se abre aquí mismo
+        const pagina = $('page-organigrama');
+        if (iniciado && D && pagina && pagina.classList.contains('active')) {
+            cargar().then(() => { todo(); abrirFuera(); }).catch(e => aviso(e.message, true));
+            return;
+        }
+        pendienteFuera = true;
+        if (typeof switchPage === 'function') switchPage('organigrama'); else init();
+    }
 
-    return { init: init };
+    return { init: init, verFuera: verFuera };
 })();

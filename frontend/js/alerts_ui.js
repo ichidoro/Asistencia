@@ -35,6 +35,9 @@ async function initAlertsUI() {
         });
     }
 
+    enlazarCampana();
+    revisarAvisoOrganigrama();
+
     // Ejecutar inmediatamente
     await checkContractAlerts();
 
@@ -217,26 +220,105 @@ function updateAlertBadges(count) {
         console.warn("⚠️ No se encontró sidebar-item[data-page='empleados']");
     }
 
-    // 2. Icono de Campana en el Header
-    const notificationContainer = document.getElementById('notification-center');
-    if (notificationContainer) {
-        const bellBadge = notificationContainer.querySelector('.bell-badge');
-        if (count > 0) {
-            if (bellBadge) {
-                bellBadge.innerText = count;
-                bellBadge.classList.remove('d-none');
-                console.log("✅ Badge de campana actualizado.");
-            }
-            notificationContainer.title = `Tienes ${count} alertas de contrato críticas`;
-            notificationContainer.classList.add('has-alerts');
-        } else {
-            if (bellBadge) bellBadge.classList.add('d-none');
-            notificationContainer.title = "No hay alertas críticas";
-            notificationContainer.classList.remove('has-alerts');
-        }
-    } else {
-        console.warn("⚠️ No se encontró id='notification-center'");
+    // 2. Icono de Campana en el Header (junto con los demás avisos)
+    avisosCampana.contratos = count;
+    pintarCampana();
+}
+
+/* ---------- Campana (03-12-2026): un solo lugar dibuja el número con todos los avisos juntos ----------
+   - Contratos por decidir (los de siempre): ponen la campana roja y el clic lleva directo a Empleados → Contratos.
+   - Cargos con personas fuera del organigrama: solo para quien puede ubicarlos (permiso organigrama.editar). Si hay,
+     el clic abre una lista con un renglón por aviso. El número sale del mismo reparto que la tarjeta del organigrama.
+   Cada aviso pone su número aquí; nadie borra el del otro. */
+const avisosCampana = { contratos: 0, organigrama: null };
+const puedeUbicarCargos = () => typeof AuthService !== 'undefined' && AuthService.hasPermission('organigrama.editar');
+const hayAvisoOrganigrama = () => !!(avisosCampana.organigrama && avisosCampana.organigrama.cargos > 0);
+
+function pintarCampana() {
+    const caja = document.getElementById('notification-center');
+    if (!caja) return;
+    const nC = avisosCampana.contratos || 0;
+    const nO = hayAvisoOrganigrama() ? avisosCampana.organigrama.cargos : 0;
+    const total = nC + nO;
+    const badge = caja.querySelector('.bell-badge');
+    if (badge) {
+        badge.innerText = total;
+        badge.classList.toggle('d-none', total === 0);
     }
+    const partes = [];
+    if (nC) partes.push(nC + (nC === 1 ? ' alerta de contrato crítica' : ' alertas de contrato críticas'));
+    if (nO) partes.push(nO + (nO === 1 ? ' cargo fuera del organigrama' : ' cargos fuera del organigrama'));
+    // El texto al pasar el mouse va en la campana misma (en la caja aparecería también encima de la lista)
+    (document.getElementById('campana') || caja).title = partes.length ? 'Tienes ' + partes.join(' y ') : 'No hay alertas críticas';
+    caja.classList.toggle('has-alerts', nC > 0);   // rojo y temblor: solo por contratos
+}
+
+function pintarMenuCampana() {
+    const menu = document.getElementById('campana-menu');
+    if (!menu) return;
+    const nC = avisosCampana.contratos || 0, org = avisosCampana.organigrama;
+    const renglon = (clave, icono, titulo, detalle) => '<a class="dropdown-item av-it" href="#" data-aviso="' + clave + '">'
+        + '<i class="bi ' + icono + '" aria-hidden="true"></i><span><b>' + titulo + '</b><small>' + detalle + '</small></span></a>';
+    let html = '<div class="av-cab">Avisos</div><div class="um-acc">';
+    if (nC) html += renglon('contratos', 'bi-file-earmark-text', nC + (nC === 1 ? ' alerta de contrato crítica' : ' alertas de contrato críticas'), 'Contratos por decidir · Empleados');
+    if (hayAvisoOrganigrama()) {
+        html += renglon('organigrama', 'bi-diagram-3', org.cargos + (org.cargos === 1 ? ' cargo fuera del organigrama' : ' cargos fuera del organigrama'),
+            org.personas + (org.personas === 1 ? ' persona sin cuadro' : ' personas sin cuadro') + ' · Ver y ubicar');
+    }
+    menu.innerHTML = html + '</div>';
+}
+
+function irAContratos() {
+    if (typeof switchPage === 'function') switchPage('empleados');
+    const tab = document.getElementById('contratos-tab');
+    if (tab) tab.click();
+}
+
+function irAlOrganigrama(reintento) {
+    if (typeof OrganigramaModule !== 'undefined' && typeof OrganigramaModule.verFuera === 'function') { OrganigramaModule.verFuera(); return; }
+    // La pantalla del organigrama se carga después del inicio: se espera a que llegue (una sola vez)
+    if (!reintento && window.__lazyPromise) {
+        if (typeof window.__lazyStart === 'function') window.__lazyStart();
+        window.__lazyPromise.then(() => irAlOrganigrama(true));
+        return;
+    }
+    if (typeof switchPage === 'function') switchPage('organigrama');
+}
+
+// Lo llama la pantalla del organigrama cada vez que se pone al día, y el inicio (con el número del servidor)
+window.ponerAvisoOrganigrama = function (datos) {
+    avisosCampana.organigrama = puedeUbicarCargos() && datos ? { cargos: +datos.cargos || 0, personas: +datos.personas || 0 } : null;
+    pintarCampana();
+};
+
+async function revisarAvisoOrganigrama() {
+    if (!puedeUbicarCargos()) { window.ponerAvisoOrganigrama(null); return; }
+    try {
+        const r = await fetch('/api/organigrama/aviso/', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('access_token') } });
+        if (!r.ok) return;
+        window.ponerAvisoOrganigrama(await r.json());
+    } catch (e) {
+        console.error('❌ Error al revisar el aviso del organigrama:', e);
+    }
+}
+
+function enlazarCampana() {
+    const campana = document.getElementById('campana'), menu = document.getElementById('campana-menu');
+    if (!campana || !menu || campana.dataset.enlazada) return;
+    campana.dataset.enlazada = '1';
+    // Sin aviso del organigrama, la campana hace lo de siempre: no abre la lista, va directo a Contratos
+    campana.addEventListener('show.bs.dropdown', e => {
+        if (hayAvisoOrganigrama()) { pintarMenuCampana(); return; }
+        e.preventDefault();
+        irAContratos();
+    });
+    menu.addEventListener('click', e => {
+        const it = e.target.closest('[data-aviso]');
+        if (!it) return;
+        e.preventDefault();
+        if (it.dataset.aviso === 'contratos') irAContratos();
+        if (it.dataset.aviso === 'organigrama') irAlOrganigrama(false);
+    });
 }
 /**
  * Renderiza una fila de la tabla de vencimientos

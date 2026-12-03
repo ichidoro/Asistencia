@@ -629,7 +629,8 @@ input[type="search"], .search-input, [class*="search"] input {
     animation-play-state: paused;
 }
 
-.notification-center.has-alerts:hover .nav-link {
+/* Solo al pasar por la campana misma (la lista de avisos va dentro de la caja y no debe hacerla temblar) */
+.notification-center.has-alerts .nav-link:hover {
     animation-play-state: running;
 }
 

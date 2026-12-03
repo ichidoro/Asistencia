@@ -48,6 +48,13 @@ async def ver_organigrama(db: Database = Depends(get_db),
     return await OrganigramaService(db).vista(current_user.get_areas_filter())
 
 
+@router.get("/aviso/")
+async def aviso_de_la_campana(db: Database = Depends(get_db),
+                              current_user: SecurityContext = Depends(RequirePermission("organigrama.ver"))) -> Dict[str, int]:
+    """Cuántos cargos tienen personas fuera del organigrama (solo números). La campana lo muestra a quien puede ubicarlos."""
+    return await OrganigramaService(db).aviso()
+
+
 @router.get("/cuadros/{cuadro_id}/cambios/")
 async def cambios_del_cuadro(cuadro_id: int, db: Database = Depends(get_db),
                              current_user: SecurityContext = Depends(RequirePermission("organigrama.ver"))):

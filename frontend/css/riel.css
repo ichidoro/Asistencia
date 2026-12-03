@@ -183,6 +183,16 @@
 .um-menu .um-salir, .um-menu .um-salir i { color: #a3261c; }
 .um-menu .um-salir:hover, .um-menu .um-salir:focus { background: #fdecea; color: #a3261c; }
 
+/* Avisos de la campana (03-12-2026): el mismo diseño del menú del usuario; un renglón por aviso, con su detalle debajo */
+.dropdown-menu.av-menu { min-width: 300px; max-width: calc(100vw - 24px); }
+.av-cab { padding: 8px 10px 7px; border-bottom: 1px solid #eff1f6; font: 600 12px 'Barlow', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #69738f; }
+.um-menu .dropdown-item.av-it { align-items: flex-start; white-space: normal; }
+.um-menu .av-it i { margin-top: 2px; }
+.av-it b { display: block; font-size: 13.5px; font-weight: 600; color: #101a3d; line-height: 1.3; }
+.av-it small { display: block; margin-top: 1px; font-size: 12px; color: #69738f; line-height: 1.35; }
+/* Hasta 768 px, responsive.css les quita a los menús «-end» el corrimiento de Popper: la lista se cuelga bajo la campana */
+@media (max-width: 768px) { .dropdown-menu.av-menu { top: 100% !important; } }
+
 /* Menú de la flecha de «Sincronizar BioAlba» (Asistencia): frases cortas con su explicación debajo */
 .dropdown-item.mx-op { display: block; padding: 8px 14px; white-space: normal; min-width: 240px; font-family: 'Barlow', sans-serif; }
 .dropdown-item.mx-op b { display: block; font-size: 13.5px; font-weight: 500; color: #101a3d; }

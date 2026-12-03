@@ -103,7 +103,7 @@ def _permisos_de_las_rutas():
 
 def test_ver_pide_ver_y_todo_cambio_pide_editar():
     rutas = _permisos_de_las_rutas()
-    assert len(rutas) == 8
+    assert len(rutas) == 9
     for nombre, (metodo, permiso) in rutas.items():
         assert permiso == ("organigrama.ver" if metodo == "get" else "organigrama.editar"), nombre
 
@@ -139,6 +139,56 @@ def test_la_pantalla_no_tiene_nombres_de_cargos_ni_empresas_escritos():
     for fijo in ("Llenado", "Plásticos", "PRODUCCION", "LOGISTICA", "subgerente-", "jefe-produccion", "GERENTE"):
         assert fijo not in js, fijo
     assert "window.Ayuda.esc" in js
+
+
+# ---------- Aviso de los cargos que quedan fuera (03-12-2026, opción C de la persona dueña) ----------
+def test_la_campana_cuenta_lo_mismo_que_la_tarjeta_fuera_del_organigrama_y_sin_nombres():
+    import asyncio
+    from backend.services.organigrama_service import OrganigramaService
+    cuadros = [{"id": 1, "cargo_id": 10, "area_id": 100}]
+    personas = [
+        {"nombre": "PEREZ SOTO ANA", "cargo_id": 10, "area_id": 100, "area": "PRODUCCION", "cargo": "OPERARIO", "art22": 0},
+        {"nombre": "ROJAS DIAZ LUIS", "cargo_id": 10, "area_id": 200, "area": "PLASTICOS", "cargo": "OPERARIO", "art22": 0},
+        {"nombre": "SOTO PAZ EVA", "cargo_id": 10, "area_id": 200, "area": "PLASTICOS", "cargo": "OPERARIO", "art22": 0},
+        {"nombre": "MUÑOZ VERA EVA", "cargo_id": 12, "area_id": 300, "area": "GERENCIA", "cargo": "GERENTE", "art22": 1},
+        {"nombre": "SIN CARGO", "cargo_id": None, "area_id": 300, "area": "GERENCIA", "cargo": None, "art22": 0}]
+
+    class Repo:
+        async def get_cuadros(self):
+            return cuadros
+
+        async def get_personas_activas(self):
+            return personas
+
+    servicio = OrganigramaService.__new__(OrganigramaService)
+    servicio.repo = Repo()
+    aviso = asyncio.run(servicio.aviso())
+    fuera = armar_vista(cuadros, personas, None)["fuera"]
+    # Un cargo fuera en un área cuenta una vez; quien no tiene cargo no cuenta (no hay cuadro que ponerle)
+    assert aviso == {"cargos": len(fuera), "personas": sum(len(f["personas"]) for f in fuera)} == {"cargos": 2, "personas": 3}
+
+
+def test_la_campana_y_la_lista_estan_enganchadas():
+    html = (RAIZ / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert 'id="campana" role="button" data-bs-toggle="dropdown"' in html and 'id="campana-menu"' in html
+    alertas = (RAIZ / "frontend" / "js" / "alerts_ui.js").read_text(encoding="utf-8")
+    # Solo a quien puede ubicarlos; sin ese aviso, la campana sigue yendo directo a Contratos
+    assert "hasPermission('organigrama.editar')" in alertas and "/api/organigrama/aviso/" in alertas
+    assert "if (hayAvisoOrganigrama()) { pintarMenuCampana(); return; }" in alertas and "irAContratos();" in alertas
+    js = (RAIZ / "frontend" / "js" / "organigrama.js").read_text(encoding="utf-8")
+    assert "window.ponerAvisoOrganigrama({ cargos: D.fuera.length" in js and "verFuera: verFuera" in js
+    # «Ubicar» trae el cargo y el área de esa fila, y no elige por la persona de quién depende ni la empresa
+    assert "data-ubicar-cargo" in js and "data-ubicar-area" in js
+    assert "Elija de quién depende…" in js and "Elija la empresa…" in js
+
+
+def test_el_minificador_no_cambia_los_textos_de_la_campana():
+    import re
+    import pytest
+    rjsmin = pytest.importorskip("rjsmin")
+    js = (RAIZ / "frontend" / "js" / "alerts_ui.js").read_text(encoding="utf-8")
+    plantillas = lambda s: re.findall(r"`[^`]*`", s)
+    assert plantillas(rjsmin.jsmin(js)) == plantillas(js)
 
 
 # ---------- Lienzo como el ejemplo (03-12-2026) ----------
