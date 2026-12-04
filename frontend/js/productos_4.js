@@ -13,8 +13,20 @@ const Productos4Module = {
     async init() {
         logger_ui("Iniciando Módulo de 4 Productos...");
 
-        // Cargar periodo activo de la base de datos si está disponible
+        // Mes con el que abre: el del ciclo de 4 Productos que incluye hoy (04-12-2026). Sin ciclos programados, el
+        // período de cierre activo, como antes.
+        let mesCiclo = null;
         try {
+            const rCiclo = await fetch('/api/productos-4/mes-actual', {
+                headers: { 'Authorization': 'Bearer ' + localStorage.getItem('access_token') }
+            });
+            if (rCiclo.ok) mesCiclo = await rCiclo.json();
+        } catch (errCiclo) {
+            mesCiclo = null;
+        }
+        if (mesCiclo && mesCiclo.mes) {
+            this.periodoActivo = { mes: mesCiclo.mes, anio: mesCiclo.anio };
+        } else try {
             const activeResp = await fetch('/api/configuracion/periodos/activo/', {
                 headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` }
             });
@@ -46,6 +58,7 @@ const Productos4Module = {
         const tabAsig = document.getElementById('tab-p4-asignacion');
         const tabCons = document.getElementById('tab-p4-consolidado');
         const tabEntr = document.getElementById('tab-p4-entrega');
+        const tabCal = document.getElementById('tab-p4-calendario');
 
         if (tabAsig) {
             if (!canAsignar) tabAsig.closest('li')?.classList.add('d-none');
@@ -64,6 +77,7 @@ const Productos4Module = {
         if (canAsignar) defaultTab = 'asignacion';
         else if (canConsolidar) defaultTab = 'consolidado';
         else if (canEntregar) defaultTab = 'entrega';
+        else if (tabCal) defaultTab = 'calendario';
 
         if (defaultTab) {
             this.cambiarTab(defaultTab);
@@ -73,6 +87,7 @@ const Productos4Module = {
             if (defaultTab === 'asignacion') btn = tabAsig;
             else if (defaultTab === 'consolidado') btn = tabCons;
             else if (defaultTab === 'entrega') btn = tabEntr;
+            else if (defaultTab === 'calendario') btn = tabCal;
 
             if (btn) {
                 const triggerEl = document.querySelector(`#${btn.id}`);
@@ -101,6 +116,9 @@ const Productos4Module = {
         const fBuscar = document.getElementById('filtro-p4-container-buscar');
         const fArea = document.getElementById('filtro-p4-container-area');
         const fEstado = document.getElementById('filtro-p4-container-estado');
+        // El calendario tiene su propio año: sin el panel de filtros
+        const fPanel = document.getElementById('p4-filtros');
+        if (fPanel) fPanel.classList.toggle('d-none', tabName === 'calendario');
 
         // Mostrar / Ocultar filtros según pestaña
         if (tabName === 'asignacion') {
@@ -126,6 +144,7 @@ const Productos4Module = {
         let paneId = 'view-p4-asignacion';
         if (tabName === 'consolidado') paneId = 'view-p4-consolidado';
         else if (tabName === 'entrega') paneId = 'view-p4-entrega';
+        else if (tabName === 'calendario') paneId = 'view-p4-calendario';
 
         const pane = document.getElementById(paneId);
         if (pane) {
@@ -160,6 +179,8 @@ const Productos4Module = {
             this.cargarConsolidado();
         } else if (this.activeTab === 'entrega') {
             this.cargarEntrega();
+        } else if (this.activeTab === 'calendario' && window.P4Calendario) {
+            window.P4Calendario.cargar();
         }
     },
 
@@ -362,7 +383,8 @@ const Productos4Module = {
                     `;
                 }
             } else {
-                seleccionBadge = `
+                const pedidos = e.seleccion ? this.obtenerNombresProductosAsignados(e.seleccion) : [];
+                seleccionBadge = this.htmlPedidoBloqueado(pedidos) + `
                     <div class="mt-3 p-2.5 bg-danger-subtle text-danger-emphasis rounded text-start small" style="min-height: 60px;">
                         <i class="bi bi-shield-slash-fill me-1"></i> <strong>Motivo de Bloqueo:</strong>
                         <div class="mt-1 small" style="font-size: 0.75rem; line-height: 1.3;">${window.fechasLegibles(e.motivo)}</div>
@@ -421,8 +443,8 @@ const Productos4Module = {
     abrirModalAsignacion(empleadoId) {
         if (this.periodoEstado && this.periodoEstado.status !== 'open') {
             Swal.fire({
-                title: "Período Cerrado/Bloqueado",
-                text: "No se pueden realizar ni editar asignaciones en este período.",
+                title: "No se puede pedir",
+                text: this.periodoEstado.mensaje || "No se pueden realizar ni editar asignaciones en este período.",
                 icon: "error"
             });
             return;
@@ -874,7 +896,7 @@ const Productos4Module = {
             `;
         }
 
-        const bannerHtml = this.obtenerHtmlBannerEstado();
+        const bannerHtml = this.obtenerHtmlBannerEstado() + this.htmlAvisoBloqueados(data);
         content.innerHTML = `
             ${bannerHtml}
             <div class="col-12">
@@ -1019,7 +1041,7 @@ const Productos4Module = {
         }
 
         tbody.innerHTML = filtrados.map(d => {
-            const statusBadge = d.entregado
+            const statusBadge = d.bloqueado ? this.htmlEstadoBloqueado(d.motivo_bloqueo) : d.entregado
                 ? `<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill"><i class="bi bi-check-circle-fill me-1"></i>ENTREGADO</span>`
                 : `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill"><i class="bi bi-clock-fill me-1"></i>PENDIENTE</span>`;
 
@@ -1135,8 +1157,10 @@ const Productos4Module = {
         // Métricas de progreso
         const totalAsignados = entregas.length;
         const totalEntregados = entregas.filter(e => e.entregado).length;
-        const totalPendientes = totalAsignados - totalEntregados;
-        const porcentajeEntregado = totalAsignados > 0 ? Math.round((totalEntregados / totalAsignados) * 100) : 0;
+        const totalBloqueados = entregas.filter(e => e.bloqueado).length;
+        const totalPendientes = totalAsignados - totalEntregados - totalBloqueados;
+        const porEntregar = totalAsignados - totalBloqueados;
+        const porcentajeEntregado = porEntregar > 0 ? Math.round((totalEntregados / porEntregar) * 100) : 0;
 
         // Armar tarjetas de los empleados
         let cardsHTML = '';
@@ -1150,6 +1174,7 @@ const Productos4Module = {
         } else {
             cardsHTML = filtrados.map(e => {
                 const prodNombres = e.productos.filter(p => p !== null).map(p => `[${p.tipo}] ${p.descripcion} (${p.unidad})`);
+                if (e.bloqueado) return this.htmlTarjetaBloqueada(e, prodNombres);
 
                 const badge = e.entregado 
                     ? `<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill"><i class="bi bi-check-circle-fill me-1"></i>Entregado</span>`
@@ -1223,7 +1248,7 @@ const Productos4Module = {
                         <div class="row align-items-center g-3">
                             <div class="col-md-4">
                                 <h6 class="text-secondary small fw-bold mb-1"><i class="bi bi-pie-chart me-1"></i>Progreso de Entregas</h6>
-                                <div class="fs-4 fw-bold text-dark">${totalEntregados} <span class="fs-6 text-muted font-normal">de ${totalAsignados} beneficios entregados (${porcentajeEntregado}%)</span></div>
+                                <div class="fs-4 fw-bold text-dark">${totalEntregados} <span class="fs-6 text-muted font-normal">de ${porEntregar} beneficios entregados (${porcentajeEntregado}%)</span></div>
                             </div>
                             <div class="col-md-5">
                                 <div class="progress rounded-pill bg-light border" style="height: 14px;">
@@ -1239,6 +1264,7 @@ const Productos4Module = {
                                     <div class="small text-muted">Entregados</div>
                                     <span class="badge bg-success text-success-emphasis rounded-pill fs-6 px-3 py-1 mt-1">${totalEntregados}</span>
                                 </div>
+                                ${this.htmlCuentaBloqueados(totalBloqueados)}
                             </div>
                         </div>
                     </div>
@@ -1511,7 +1537,9 @@ const Productos4Module = {
 
         let html = '';
 
-        if (this.periodoEstado.status === 'closed') {
+        if (this.periodoEstado.cierre_automatico || this.periodoEstado.status === 'sin_ciclo') {
+            html = this.htmlEstadoCiclo();
+        } else if (this.periodoEstado.status === 'closed') {
             html += `
                 <span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center px-3 py-2 rounded-pill fw-bold">
                     <i class="bi bi-lock-fill me-1"></i> Período Cerrado
@@ -1554,7 +1582,7 @@ const Productos4Module = {
             const fFin = window.formatFechaDDMMYYYY(this.periodoEstado.fecha_fin);
             fechaBadge = `
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center px-3 py-2 rounded-pill fw-bold me-1">
-                    <i class="bi bi-calendar-range me-1.5"></i> Tramo: ${fIni} al ${fFin}
+                    <i class="bi bi-calendar-range me-1.5"></i> ${this.periodoEstado.origen === 'ciclo' ? 'Ciclo' : 'Tramo'}: ${fIni} al ${fFin}
                 </span>
             `;
         }
@@ -1568,8 +1596,93 @@ const Productos4Module = {
         }
     },
 
+    // --- Ciclo del mes y bloqueo después de pedir (04-12-2026). Se arman con cadenas, sin plantillas dentro de
+    // plantillas, porque el minificador del servidor las rompe. ---
+
+    _fecha(iso) {
+        return iso && window.formatFechaDDMMYYYY ? window.formatFechaDDMMYYYY(iso) : (iso || '');
+    },
+
+    htmlEstadoCiclo() {
+        const e = this.periodoEstado || {};
+        const esc = window.Ayuda.esc;
+        const pastilla = function (tono, icono, texto) {
+            return '<span class="p4-estado p4-estado-' + tono + '" title="' + esc(e.mensaje || '') + '">'
+                + '<i class="bi ' + icono + '" aria-hidden="true"></i>' + esc(texto) + '</span>';
+        };
+        if (e.status === 'sin_ciclo') return pastilla('aviso', 'bi-calendar-x', 'Falta programar el ciclo');
+        if (e.status === 'not_started') return pastilla('info', 'bi-hourglass-split', 'Empieza el ' + this._fecha(e.fecha_inicio));
+        if (e.status === 'closed') return pastilla('cerrado', 'bi-lock-fill', 'Cerrado solo el ' + this._fecha(e.fecha_fin));
+        return pastilla('abierto', 'bi-unlock', 'Abierto · se cierra solo el ' + this._fecha(e.fecha_fin));
+    },
+
+    htmlAvisoCiclo() {
+        const e = this.periodoEstado || {};
+        const esc = window.Ayuda.esc;
+        const tono = e.status === 'closed' ? 'cerrado' : e.status === 'sin_ciclo' ? 'aviso' : 'info';
+        const icono = e.status === 'closed' ? 'bi-lock-fill' : e.status === 'sin_ciclo' ? 'bi-calendar-x' : 'bi-hourglass-split';
+        const ir = e.status === 'sin_ciclo'
+            ? '<button type="button" class="p4-aviso-btn" onclick="Productos4Module.irAlCalendario()">Ver el calendario</button>' : '';
+        return '<div class="col-12"><div class="p4-aviso p4-aviso-' + tono + '" role="status">'
+            + '<i class="bi ' + icono + '" aria-hidden="true"></i><div>' + esc(e.mensaje || '') + '</div>' + ir + '</div></div>';
+    },
+
+    irAlCalendario() {
+        const btn = document.getElementById('tab-p4-calendario');
+        if (btn && typeof bootstrap !== 'undefined') new bootstrap.Tab(btn).show();
+        this.cambiarTab('calendario');
+    },
+
+    htmlPedidoBloqueado(pedidos) {
+        if (!pedidos || !pedidos.length) return '';
+        const esc = window.Ayuda.esc;
+        return '<div class="p4-pedido-bloq"><div class="p4-pedido-bloq-tit"><i class="bi bi-box-seam" aria-hidden="true"></i>Pidió, pero hoy no califica</div>'
+            + '<ul>' + pedidos.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>'
+            + '<div class="p4-pedido-bloq-nota">Su elección queda guardada: no se prepara ni se entrega mientras no califique.</div></div>';
+    },
+
+    htmlEstadoBloqueado(motivo) {
+        const esc = window.Ayuda.esc;
+        return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 rounded-pill" title="'
+            + esc(window.fechasLegibles ? window.fechasLegibles(motivo || '') : (motivo || '')) + '"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>BLOQUEADO</span>';
+    },
+
+    htmlAvisoBloqueados(data) {
+        const n = (data && data.bloqueados) || 0;
+        if (!n) return '';
+        return '<div class="col-12"><div class="p4-aviso p4-aviso-aviso" role="status"><i class="bi bi-lock-fill" aria-hidden="true"></i><div>'
+            + (n === 1 ? '1 persona pidió y hoy no califica: no se cuenta para preparar.' : n + ' personas pidieron y hoy no califican: no se cuentan para preparar.')
+            + ' Si su falta se justifica con algo que cuenta como asistido, vuelve sola.</div></div></div>';
+    },
+
+    htmlCuentaBloqueados(n) {
+        if (!n) return '';
+        return '<div class="text-center"><div class="small text-muted">Bloqueados</div>'
+            + '<span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill fs-6 px-3 py-1 mt-1">' + n + '</span></div>';
+    },
+
+    htmlTarjetaBloqueada(e, prodNombres) {
+        const esc = window.Ayuda.esc;
+        const motivo = window.fechasLegibles ? window.fechasLegibles(e.motivo_bloqueo || '') : (e.motivo_bloqueo || '');
+        return '<div class="col-xl-3 col-lg-4 col-md-6"><div class="card h-100 shadow-sm border-0 p4-card-bloq" style="border-radius: 12px;">'
+            + '<div class="card-body p-3.5 d-flex flex-column justify-content-between"><div>'
+            + '<div class="d-flex justify-content-between align-items-start mb-2"><div class="small text-muted font-monospace">' + esc(e.empleado_rut) + '</div>'
+            + '<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 rounded-pill"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Bloqueado</span></div>'
+            + '<h6 class="fw-bold mb-1 text-truncate" title="' + esc(e.empleado_nombre) + '">' + esc(e.empleado_nombre) + '</h6>'
+            + '<div class="small text-secondary text-truncate mb-1"><i class="bi bi-briefcase me-1" aria-hidden="true"></i>' + esc(e.empleado_cargo || 'Sin Cargo') + '</div>'
+            + '<div class="small text-secondary text-truncate"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>' + esc(e.area) + '</div>'
+            + this.htmlPedidoBloqueado(prodNombres)
+            + '<div class="p4-motivo-bloq"><strong>Por qué:</strong> ' + esc(motivo) + '</div></div>'
+            + '<div><button class="btn btn-sm btn-secondary w-100 mt-3" disabled><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>No se entrega</button></div>'
+            + '</div></div></div>';
+    },
+
     obtenerHtmlBannerEstado() {
         if (!this.periodoEstado) return '';
+        const est = this.periodoEstado.status;
+        if (est === 'sin_ciclo' || est === 'not_started' || (est === 'closed' && this.periodoEstado.cierre_automatico)) {
+            return this.htmlAvisoCiclo();
+        }
 
         if (this.periodoEstado.status === 'closed') {
             return `

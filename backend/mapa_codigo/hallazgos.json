@@ -1,7 +1,7 @@
 {
- "archivos_revisados": 197,
+ "archivos_revisados": 203,
  "repetidas": {
-  "total": 172,
+  "total": 187,
   "top": [
    {
     "nombre": "esc",
@@ -21,6 +21,7 @@
      "frontend/js/main.js",
      "frontend/js/marcaciones_ui.js",
      "frontend/js/porteria_panel.js",
+     "frontend/js/productos_4_calendario.js",
      "frontend/js/reglas_marcas_ui.js",
      "frontend/js/reincorporacion_ui.js",
      "frontend/js/tarjeta_dia.js",
@@ -40,9 +41,24 @@
      "frontend/js/llaves_ui.js",
      "frontend/js/personas_hd.js",
      "frontend/js/porteria_panel.js",
+     "frontend/js/productos_4_calendario.js",
      "frontend/js/tarjeta_dia.js",
      "frontend/js/ui_dialogs.js",
      "frontend/js/velocidades_ui.js"
+    ]
+   },
+   {
+    "nombre": "cargar",
+    "archivos": [
+     "backend/services/reglas_marcas_runtime.py",
+     "frontend/js/cuadre_ui.js",
+     "frontend/js/ficha_persona.js",
+     "frontend/js/marcaciones_manuales.js",
+     "frontend/js/organigrama.js",
+     "frontend/js/porteria_panel.js",
+     "frontend/js/productos_4_calendario.js",
+     "frontend/js/velocidades_ui.js",
+     "scripts/efecto_domino.py"
     ]
    },
    {
@@ -60,16 +76,16 @@
     ]
    },
    {
-    "nombre": "cargar",
+    "nombre": "ddmm",
     "archivos": [
-     "backend/services/reglas_marcas_runtime.py",
-     "frontend/js/cuadre_ui.js",
+     "dashboard_build/src/DashboardApp.jsx",
+     "frontend/js/ayudantes.js",
+     "frontend/js/bono_semanal_ui.js",
+     "frontend/js/calendario_ui.js",
      "frontend/js/ficha_persona.js",
-     "frontend/js/marcaciones_manuales.js",
-     "frontend/js/organigrama.js",
-     "frontend/js/porteria_panel.js",
-     "frontend/js/velocidades_ui.js",
-     "scripts/efecto_domino.py"
+     "frontend/js/productos_4_calendario.js",
+     "frontend/js/tarjeta_dia.js",
+     "frontend/js/velocidades_ui.js"
     ]
    },
    {
@@ -85,15 +101,25 @@
     ]
    },
    {
-    "nombre": "ddmm",
+    "nombre": "_ahora",
     "archivos": [
-     "dashboard_build/src/DashboardApp.jsx",
-     "frontend/js/ayudantes.js",
-     "frontend/js/bono_semanal_ui.js",
-     "frontend/js/calendario_ui.js",
-     "frontend/js/ficha_persona.js",
-     "frontend/js/tarjeta_dia.js",
-     "frontend/js/velocidades_ui.js"
+     "backend/core/login_limiter.py",
+     "backend/routers/porteria_proveedores.py",
+     "backend/services/organigrama_service.py",
+     "backend/services/relojes_monitor.py",
+     "backend/services/sync_monitor.py",
+     "frontend/js/flota_ui.js"
+    ]
+   },
+   {
+    "nombre": "_repo",
+    "archivos": [
+     "backend/routers/articulo22.py",
+     "backend/routers/llaves.py",
+     "backend/routers/porteria_proveedores.py",
+     "backend/routers/reglas_marcas.py",
+     "backend/routers/visitas.py",
+     "backend/routers/whatsapp.py"
     ]
    },
    {
@@ -117,32 +143,11 @@
      "frontend/js/compensar_inasistencia.js",
      "frontend/js/flota_ui.js"
     ]
-   },
-   {
-    "nombre": "puede",
-    "archivos": [
-     "frontend/js/articulo22_ui.js",
-     "frontend/js/buscador.js",
-     "frontend/js/config_ficha.js",
-     "frontend/js/ficha_persona.js",
-     "frontend/js/porteria_panel.js",
-     "frontend/js/tarjeta_dia.js"
-    ]
-   },
-   {
-    "nombre": "_ahora",
-    "archivos": [
-     "backend/core/login_limiter.py",
-     "backend/services/organigrama_service.py",
-     "backend/services/relojes_monitor.py",
-     "backend/services/sync_monitor.py",
-     "frontend/js/flota_ui.js"
-    ]
    }
   ]
  },
  "funciones_largas": {
-  "total": 1739,
+  "total": 1793,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -227,7 +232,7 @@
   },
   {
    "archivo": "frontend/js/productos_4.js",
-   "lineas": 1918
+   "lineas": 2031
   },
   {
    "archivo": "backend/services/sync_service.py",

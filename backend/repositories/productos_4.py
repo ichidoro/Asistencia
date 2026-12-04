@@ -75,6 +75,22 @@ class Productos4Repository:
             )
         """)
         
+        # --- CICLOS DE EVALUACIÓN POR MES (04-12-2026): los días que se evalúan para el beneficio de cada mes. Los
+        # programa desde la pestaña Calendario quien tenga «productos_4.calendario»; ver productos_4_ciclos.py ---
+        await self.db.execute("""
+            CREATE TABLE IF NOT EXISTS productos_4_ciclos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                periodo_mes INTEGER NOT NULL,
+                periodo_anio INTEGER NOT NULL,
+                fecha_inicio TEXT NOT NULL,
+                fecha_fin TEXT NOT NULL,
+                usuario_id INTEGER,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(periodo_mes, periodo_anio)
+            )
+        """)
+
         # 3. Intentar sembrar desde Productos.xlsx de manera tolerante a fallos
         await self._sembrar_productos_excel()
 
@@ -164,6 +180,33 @@ class Productos4Repository:
         except Exception as e:
             logger.error(f"Error actualizando producto: {e}")
             return False
+
+    # --- Ciclos de evaluación por mes ---
+
+    async def get_ciclos(self) -> List[Dict]:
+        rows = await self.db.fetch_all(
+            "SELECT periodo_mes, periodo_anio, fecha_inicio, fecha_fin FROM productos_4_ciclos ORDER BY periodo_anio, periodo_mes")
+        return [dict(r) for r in rows]
+
+    async def guardar_ciclo(self, mes: int, anio: int, fecha_inicio: str, fecha_fin: str, usuario_id: int) -> None:
+        existe = await self.db.fetch_one(
+            "SELECT id FROM productos_4_ciclos WHERE periodo_mes = ? AND periodo_anio = ?", (mes, anio))
+        if existe:
+            await self.db.execute(
+                "UPDATE productos_4_ciclos SET fecha_inicio = ?, fecha_fin = ?, usuario_id = ?, updated_at = CURRENT_TIMESTAMP "
+                "WHERE id = ?", (fecha_inicio, fecha_fin, usuario_id, existe["id"]))
+        else:
+            await self.db.execute(
+                "INSERT INTO productos_4_ciclos (periodo_mes, periodo_anio, fecha_inicio, fecha_fin, usuario_id) VALUES (?, ?, ?, ?, ?)",
+                (mes, anio, fecha_inicio, fecha_fin, usuario_id))
+
+    async def quitar_ciclo(self, mes: int, anio: int) -> None:
+        await self.db.execute("DELETE FROM productos_4_ciclos WHERE periodo_mes = ? AND periodo_anio = ?", (mes, anio))
+
+    async def get_feriados_entre(self, desde: str, hasta: str) -> List[Dict]:
+        rows = await self.db.fetch_all(
+            "SELECT fecha, descripcion FROM feriados WHERE fecha BETWEEN ? AND ? ORDER BY fecha", (desde, hasta))
+        return [{"fecha": str(r["fecha"])[:10], "nombre": r.get("descripcion") or ""} for r in rows]
 
     # --- Operaciones de Asignación por Periodo ---
 

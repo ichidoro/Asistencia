@@ -248,11 +248,12 @@ class SeguridadRepository:
                 ('configuracion.whatsapp',       'Configuración',  'Pestaña WhatsApp → vincular el número, encender avisos, elegir destinatarios y enviar resúmenes'),
                 ('configuracion.reglas_marcaciones', 'Configuración', 'Pestaña Reglas de marcaciones → editar cómo se lee cada secuencia de marcas por tipo de horario'),
 
-                # ── 4 Productos (4 permisos granulares) ──
+                # ── 4 Productos (5 permisos granulares) ──
                 ('productos_4.asignar',          '4 Productos',    'Ver y asignar 4 Productos a empleados (con RLS de área)'),
                 ('productos_4.consolidar',       '4 Productos',    'Ver consolidado global de productos propios (sin RLS)'),
                 ('productos_4.entregar',         '4 Productos',    'Ver y registrar entregas de productos propios (sin RLS)'),
                 ('productos_4.catalogo',         '4 Productos',    'Ver y gestionar el catálogo de productos propios en Configuración'),
+                ('productos_4.calendario',       '4 Productos',    'Programar el calendario de 4 Productos: el ciclo que se evalúa cada mes'),
 
                 # ── Portería (8 permisos: 3 base + 5 pestañas) ──
                 ('porteria.ver',                 'Portería',       'Ver el historial de rondas nocturnas y fotos de hallazgos'),

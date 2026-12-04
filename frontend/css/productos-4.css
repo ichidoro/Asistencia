@@ -1,0 +1,250 @@
+/* ═════════════════════════════════════════════════
+   4 PRODUCTOS (04-12-2026) — pestaña Calendario (qué días se evalúan para el beneficio de cada mes) y avisos del
+   ciclo y del bloqueo después de pedir. Lo arman js/productos_4_calendario.js (prefijos p4c-, p4d-, p4e-) y
+   js/productos_4.js (prefijo p4-). Colores y letra de la aplicación (navy de marca, Barlow).
+   ═════════════════════════════════════════════════ */
+#page-productos_4 {
+  --p4-ink: #101a3d; --p4-ink-2: #3c4767; --p4-ink-3: #5d6886;
+  --p4-line: #e6e9f1; --p4-line-2: #eff1f6; --p4-sunk: #f6f7fb;
+  --p4-navy: #1b2f8f; --p4-navy-bg: #eef1fb; --p4-navy-tint: rgba(27, 47, 143, .12);
+  --p4-orange: #e8890c; --p4-red: #a3261c; --p4-red-bg: #fdecea;
+  --p4-ok: #1d7a45; --p4-ok-bg: #e7f5ec; --p4-warn: #8a4b00; --p4-warn-bg: #fff4e0;
+  --p4-cierre: #e9eef0; --p4-cierre-ink: #3a4a4a;
+  --p4-shadow: 0 1px 2px rgba(16, 26, 61, .05), 0 6px 18px -10px rgba(16, 26, 61, .10);
+}
+
+/* ---------- Avisos de 4 Productos (pestañas de siempre) ---------- */
+.p4-estado { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px;
+  font: 600 13px/1 var(--font-sans); white-space: nowrap; border: 1px solid transparent; font-variant-numeric: tabular-nums; }
+.p4-estado-abierto { background: var(--p4-ok-bg); color: var(--p4-ok); border-color: #c4e6d1; }
+.p4-estado-info { background: var(--p4-navy-bg); color: var(--p4-navy); border-color: #d6dcf3; }
+.p4-estado-cerrado { background: var(--p4-sunk); color: var(--p4-ink-2); border-color: var(--p4-line); }
+.p4-estado-aviso { background: var(--p4-warn-bg); color: var(--p4-warn); border-color: #f5d9a8; }
+
+.p4-aviso { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; margin-bottom: 16px;
+  font: 500 14px/1.45 var(--font-sans); border: 1px solid transparent; }
+.p4-aviso > i { font-size: 18px; flex: none; }
+.p4-aviso > div { flex: 1; min-width: 0; text-wrap: pretty; }
+.p4-aviso-info { background: var(--p4-navy-bg); color: var(--p4-navy); border-color: #d6dcf3; }
+.p4-aviso-cerrado { background: var(--p4-sunk); color: var(--p4-ink-2); border-color: var(--p4-line); }
+.p4-aviso-aviso { background: var(--p4-warn-bg); color: var(--p4-warn); border-color: #f5d9a8; }
+.p4-aviso-btn { flex: none; height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid currentColor; background: #fff;
+  color: inherit; font: 600 13px var(--font-sans); cursor: pointer; transition: background .15s var(--ag-ease-out, ease); }
+.p4-aviso-btn:hover { background: rgba(255, 255, 255, .6); }
+.p4-aviso-btn:focus-visible { outline: 2px solid var(--p4-navy); outline-offset: 2px; }
+
+.p4-pedido-bloq { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--p4-warn-bg);
+  border: 1px solid #f5d9a8; color: var(--p4-warn); font: 500 13px/1.4 var(--font-sans); }
+.p4-pedido-bloq-tit { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.p4-pedido-bloq ul { margin: 6px 0 4px; padding-left: 18px; }
+.p4-pedido-bloq-nota { font-size: 12px; opacity: .9; }
+.p4-card-bloq { background: #fbfbfd; box-shadow: inset 0 0 0 1px var(--p4-line) !important; }
+.p4-motivo-bloq { margin-top: 8px; font: 500 12px/1.4 var(--font-sans); color: var(--p4-red); text-wrap: pretty; }
+
+/* ---------- Pestaña Calendario ---------- */
+.p4c { font-family: var(--font-sans); color: var(--p4-ink); }
+.p4c *, .p4c *::before, .p4c *::after { box-sizing: border-box; }
+.p4c h3, .p4c h4, .p4c p, .p4c ul { margin: 0; }
+.p4c-cargando { padding: 48px 16px; text-align: center; color: var(--p4-ink-3); font: 500 14px var(--font-sans); }
+.p4c-err { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--p4-red-bg); color: var(--p4-red);
+  border: 1px solid #f4c7c1; font: 500 13px/1.45 var(--font-sans); text-wrap: pretty; }
+
+.p4c-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.p4c-cab-txt { min-width: 0; max-width: 68ch; }
+.p4c-tit { font: 600 22px/1.2 var(--font-head); color: var(--p4-ink); letter-spacing: -.005em; }
+.p4c-sub { margin-top: 4px !important; font-size: 14px; color: var(--p4-ink-3); text-wrap: pretty; }
+.p4c-acc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.p4c-nota { margin: -4px 0 14px; font: 500 13px/1.4 var(--font-sans); color: var(--p4-ink-3); }
+
+.p4c-seg { display: inline-flex; align-items: center; padding: 3px; background: var(--p4-sunk); border-radius: 10px; border: 1px solid var(--p4-line); }
+.p4c-seg button { width: 34px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--p4-ink-2);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background .15s ease; }
+.p4c-seg button:hover { background: #fff; color: var(--p4-ink); }
+.p4c-seg button:focus-visible { outline: 2px solid var(--p4-navy); outline-offset: 1px; }
+.p4c-seg-anio { min-width: 56px; text-align: center; font: 700 15px var(--font-head); color: var(--p4-ink); font-variant-numeric: tabular-nums; }
+
+.p4c-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 15px;
+  border-radius: 9px; border: 1px solid var(--p4-line); background: #fff; color: var(--p4-ink-2);
+  font: 600 14px var(--font-sans); white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.p4c-btn:hover:not(:disabled) { border-color: #c9d1e6; color: var(--p4-ink); }
+.p4c-btn:focus-visible { outline: 2px solid var(--p4-navy); outline-offset: 2px; }
+.p4c-btn:disabled { opacity: .5; cursor: not-allowed; }
+.p4c-btn-pri { background: var(--p4-navy); border-color: var(--p4-navy); color: #fff; }
+.p4c-btn-pri:hover:not(:disabled) { background: #22389e; border-color: #22389e; color: #fff; }
+.p4c-btn-mini { height: 32px; padding: 0 12px; font-size: 13px; }
+.p4c-btn-ent { border-color: #c9d1e6; color: var(--p4-navy); }
+.p4c-btn-borra { color: var(--p4-red); border-color: #f0c9c4; }
+.p4c-btn-borra:hover:not(:disabled) { background: var(--p4-red-bg); border-color: #e9b1aa; color: var(--p4-red); }
+
+/* Leyenda */
+.p4c-leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; list-style: none; margin-bottom: 16px !important;
+  font: 500 13px var(--font-sans); color: var(--p4-ink-2); }
+.p4c-leyenda li { display: inline-flex; align-items: center; gap: 7px; }
+.p4c-muestra { display: inline-block; width: 18px; height: 18px; border-radius: 5px; position: relative; flex: none; }
+.p4c-muestra.p4d-ciclo { background: var(--p4-navy-tint); box-shadow: inset 0 0 0 1px rgba(27, 47, 143, .25); }
+.p4c-muestra.p4d-cierre { background: var(--p4-cierre); box-shadow: inset 0 0 0 1px #cfd8db; }
+.p4c-muestra.p4d-otro { background: #fff; box-shadow: inset 0 0 0 1px var(--p4-line); }
+.p4c-muestra.p4d-nada { background: repeating-linear-gradient(135deg, #fff 0 3px, #e3e6ee 3px 5px); box-shadow: inset 0 0 0 1px var(--p4-line); }
+.p4c-muestra.p4d-hoy { background: #fff; box-shadow: inset 0 0 0 2px var(--p4-orange); }
+.p4c-muestra.p4d-fer { background: #fff; box-shadow: inset 0 0 0 1px var(--p4-line); }
+.p4c-muestra.p4d-fer::after { content: ""; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--ag-red, #d9463a); }
+
+/* Los 12 meses */
+.p4c-anio { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
+.p4c-mes { background: #fff; border: 1px solid var(--p4-line); border-radius: 14px; padding: 14px 14px 12px; box-shadow: var(--p4-shadow);
+  display: flex; flex-direction: column; gap: 8px; transition: border-color .2s ease, box-shadow .2s ease; }
+.p4c-mes-hoy { border-color: #c9d1e6; }
+.p4c-mes-activo { border-color: var(--p4-navy); box-shadow: 0 0 0 3px rgba(27, 47, 143, .12), var(--p4-shadow); }
+.p4c-mes-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.p4c-mes-nom { font: 700 17px/1.1 var(--font-head); color: var(--p4-ink); }
+.p4c-est { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font: 600 12px/1 var(--font-sans); white-space: nowrap; }
+.p4c-est-abierto { background: var(--p4-ok-bg); color: var(--p4-ok); }
+.p4c-est-por_empezar { background: var(--p4-navy-bg); color: var(--p4-navy); }
+.p4c-est-cerrado { background: var(--p4-sunk); color: var(--p4-ink-2); }
+.p4c-est-cierre { background: var(--p4-cierre); color: var(--p4-cierre-ink); }
+.p4c-est-sin_ciclo { background: var(--p4-warn-bg); color: var(--p4-warn); }
+.p4c-mes-rango { font: 600 13px var(--font-sans); color: var(--p4-ink-2); font-variant-numeric: tabular-nums; }
+.p4c-mes-pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: auto; padding-top: 4px; }
+.p4c-mes-nota { font: 500 12px/1.35 var(--font-sans); color: var(--p4-ink-3); text-wrap: pretty; }
+
+/* Mini calendario de cada mes (solo para mirar) */
+.p4c-grilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px 0; font-variant-numeric: tabular-nums; }
+.p4c-dsem { text-align: center; font: 600 11px/20px var(--font-sans); color: var(--p4-ink-3); }
+.p4c-dsem-dom { color: #a1453b; }
+.p4d { position: relative; height: 26px; display: flex; align-items: center; justify-content: center; font: 500 12px var(--font-sans); color: var(--p4-ink-2); }
+.p4d.p4d-ciclo { background: var(--p4-navy-tint); color: var(--p4-navy); font-weight: 600; }
+.p4d.p4d-cierre { background: var(--p4-cierre); color: var(--p4-cierre-ink); }
+.p4d.p4d-ini { border-radius: 8px 0 0 8px; }
+.p4d.p4d-fin { border-radius: 0 8px 8px 0; }
+.p4d.p4d-ini.p4d-fin { border-radius: 8px; }
+.p4d.p4d-ciclo.p4d-ini, .p4d.p4d-ciclo.p4d-fin { background: var(--p4-navy); color: #fff; }
+.p4d.p4d-otro { color: #9aa2b8; }
+.p4d.p4d-nada { color: #8b93a8; background: repeating-linear-gradient(135deg, transparent 0 3px, #e9ebf2 3px 5px); }
+.p4d.p4d-dom:not(.p4d-ciclo):not(.p4d-cierre) { color: #a1453b; }
+.p4d.p4d-hoy::before { content: ""; position: absolute; inset: 1px 3px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--p4-orange); pointer-events: none; }
+.p4d.p4d-fer::after { content: ""; position: absolute; top: 3px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--ag-red, #d9463a); }
+
+/* ---------- Panel (un mes o varios), dentro de la página, sin ventana encima ---------- */
+#p4c-panel:empty { display: none; }
+#p4c-panel { scroll-margin-top: 90px; margin-bottom: 16px; }
+.p4c-panel { background: #fff; border: 1px solid var(--p4-line); border-radius: 16px; box-shadow: 0 10px 30px -18px rgba(16, 26, 61, .35), var(--p4-shadow);
+  padding: 18px 20px 20px; animation: p4c-entra .22s var(--ag-ease-out, ease) both; }
+@keyframes p4c-entra { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.p4c-panel-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.p4c-panel-tit { font: 600 19px/1.2 var(--font-head); color: var(--p4-ink); }
+.p4c-panel-tit:focus { outline: 0; }
+.p4c-panel-tit:focus-visible { outline: 2px solid var(--p4-navy); outline-offset: 3px; border-radius: 4px; }
+.p4c-x { width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--p4-line); background: #fff; color: var(--p4-ink-2);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.p4c-x:hover { color: var(--p4-ink); border-color: #c9d1e6; }
+.p4c-x:focus-visible { outline: 2px solid var(--p4-navy); outline-offset: 2px; }
+
+.p4c-ed { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+.p4c-ed-meses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.p4c-ed-mes { min-width: 0; padding: 10px; border-radius: 12px; border: 1px solid var(--p4-line-2); }
+.p4c-ed-mes-propio { border-color: #c9d1e6; background: #fbfcff; }
+.p4c-ed-mes-nom { font: 700 15px var(--font-head); color: var(--p4-ink); margin-bottom: 6px; }
+.p4c-grilla-ed { gap: 3px 0; }
+.p4c-grilla-ed .p4c-dsem { line-height: 24px; }
+
+.p4e { position: relative; height: 40px; width: 100%; border: 0; margin: 0; padding: 0; background: transparent; color: var(--p4-ink);
+  font: 500 14px var(--font-sans); font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 0; transition: background .12s ease, color .12s ease; }
+.p4e:hover:not(:disabled) { background: var(--p4-navy-bg); border-radius: 9px; }
+.p4e:focus-visible { outline: 2px solid var(--p4-navy); outline-offset: -2px; border-radius: 9px; z-index: 1; }
+.p4e.p4e-dom { color: #a1453b; }
+.p4e.p4e-sel { background: var(--p4-navy-tint); color: var(--p4-navy); font-weight: 600; }
+.p4e.p4e-sel:hover:not(:disabled) { background: rgba(27, 47, 143, .2); border-radius: 0; }
+.p4e.p4e-ini { border-radius: 10px 0 0 10px; }
+.p4e.p4e-fin { border-radius: 0 10px 10px 0; }
+.p4e.p4e-ini.p4e-fin { border-radius: 10px; }
+.p4e.p4e-ini, .p4e.p4e-fin, .p4e.p4e-ini:hover:not(:disabled), .p4e.p4e-fin:hover:not(:disabled) { background: var(--p4-navy); color: #fff; font-weight: 700; }
+.p4e.p4e-ini:hover:not(:disabled) { border-radius: 10px 0 0 10px; }
+.p4e.p4e-fin:hover:not(:disabled) { border-radius: 0 10px 10px 0; }
+.p4e.p4e-ini.p4e-fin:hover:not(:disabled) { border-radius: 10px; }
+.p4e.p4e-hoy::before { content: ""; position: absolute; inset: 2px 4px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--p4-orange); pointer-events: none; }
+.p4e.p4e-fer::after { content: ""; position: absolute; top: 5px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--ag-red, #d9463a); }
+.p4e:disabled { cursor: not-allowed; color: #9aa2b8; background: repeating-linear-gradient(135deg, transparent 0 3px, #eef0f5 3px 5px); }
+/* Días del ciclo que ya pasaron (el ciclo empezó): siguen viéndose dentro del ciclo, sin poder tocarse */
+.p4e.p4e-sel:disabled { background: var(--p4-navy-tint); color: #6b78b5; }
+.p4e.p4e-ini:disabled, .p4e.p4e-fin:disabled { background: var(--p4-navy); color: #fff; opacity: .8; }
+
+.p4c-ed-lado { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.p4c-res { padding: 12px 14px; border-radius: 12px; background: var(--p4-navy-bg); color: var(--p4-navy); display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.p4c-res-rango { display: flex; flex-direction: column; font: 600 14px/1.35 var(--font-sans); min-width: 0; }
+.p4c-res-rango small { font: 500 12px/1.3 var(--font-sans); opacity: .8; }
+.p4c-res-rango small:not(:first-child) { margin-top: 4px; }
+.p4c-res-dias { flex: none; font: 700 22px/1 var(--font-head); font-variant-numeric: tabular-nums; }
+.p4c-res-vacio { background: var(--p4-sunk); color: var(--p4-ink-2); font: 500 14px/1.4 var(--font-sans); }
+.p4c-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.p4c-campo { display: flex; flex-direction: column; gap: 4px; font: 600 12px var(--font-sans); color: var(--p4-ink-2); margin: 0; }
+.p4c-inp { height: 38px; border: 1px solid var(--p4-line); border-radius: 9px; padding: 0 10px; font: 500 14px var(--font-sans);
+  color: var(--p4-ink); background: #fff; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.p4c-inp:focus { outline: 0; border-color: var(--p4-navy); box-shadow: 0 0 0 3px rgba(27, 47, 143, .12); }
+.p4c-inp:disabled { background: var(--p4-sunk); color: var(--p4-ink-3); }
+.p4c-reglas { padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; font: 500 13px/1.4 var(--font-sans); color: var(--p4-ink-3); }
+.p4c-botones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--p4-line-2); }
+.p4c-esp { flex: 1; }
+
+/* Varios meses */
+.p4c-lote { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.p4c-lote-fila { display: flex; flex-wrap: wrap; gap: 14px; }
+.p4c-par { display: flex; gap: 8px; }
+.p4c-inp-mes { width: 150px; }
+.p4c-inp-anio { width: 92px; }
+.p4c-modo { border: 1px solid var(--p4-line); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.p4c-modo legend { float: none; width: auto; padding: 0 6px; margin: 0 0 0 -6px; font: 600 13px var(--font-sans); color: var(--p4-ink-2); }
+.p4c-radio { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 40px; font: 500 14px var(--font-sans); color: var(--p4-ink); cursor: pointer; margin: 0; }
+.p4c-radio input[type="radio"] { width: 18px; height: 18px; accent-color: var(--p4-navy); margin: 0; }
+.p4c-inp-dia { width: 70px; text-align: center; }
+.p4c-ayuda { font: 500 12px/1.4 var(--font-sans); color: var(--p4-ink-3); text-wrap: pretty; }
+.p4c-lote-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.p4c-lote-col { border: 1px solid var(--p4-line); border-radius: 12px; padding: 12px 14px; }
+.p4c-lote-col-tit { font: 700 14px var(--font-head); color: var(--p4-ink); margin-bottom: 6px; }
+.p4c-lote-col ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
+.p4c-lote-col li { display: flex; flex-direction: column; font: 500 13px/1.35 var(--font-sans); color: var(--p4-ink-2); }
+.p4c-lote-col li b { color: var(--p4-ink); font-weight: 600; }
+.p4c-lote-col li small { font-variant-numeric: tabular-nums; color: var(--p4-ink-3); font-size: 12px; }
+
+/* Pantallas más chicas */
+@media (max-width: 1100px) {
+  .p4c-ed { grid-template-columns: minmax(0, 1fr); }
+  .p4c-ed-lado { max-width: 520px; }
+}
+@media (max-width: 760px) {
+  .p4c-ed-meses { grid-template-columns: minmax(0, 1fr); }
+  .p4c-ed-mes:not(.p4c-ed-mes-propio) { display: none; }
+  .p4c-ed-mes { padding: 6px; border: 0; background: transparent; }
+  .p4c-panel { padding: 14px 12px 16px; border-radius: 14px; }
+  .p4c-anio { grid-template-columns: minmax(0, 1fr); }
+  .p4c-acc { width: 100%; }
+  .p4c-acc .p4c-btn-pri { flex: 1; }
+  .p4c-campos { grid-template-columns: minmax(0, 1fr); }
+  .p4c-inp-mes { width: 100%; min-width: 0; flex: 1; }
+  .p4c-par { width: 100%; }
+  .p4c-lote-fila > .p4c-campo { flex: 1 1 100%; }
+  .p4-aviso { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p4c-panel { animation: none; }
+  .p4c-mes, .p4e, .p4c-btn, .p4c-seg button { transition: none; }
+}
+
+/* La aplicación se ve clara aunque el equipo esté en modo oscuro, pero styles.css hace heredar el color a
+   label, p, span, h1-h6, li y a: se repiten aquí los colores propios */
+@media (prefers-color-scheme: dark) {
+  .p4-estado-abierto { color: var(--p4-ok) !important; }
+  .p4-estado-info { color: var(--p4-navy) !important; }
+  .p4-estado-cerrado { color: var(--p4-ink-2) !important; }
+  .p4-estado-aviso { color: var(--p4-warn) !important; }
+  .p4-estado i { color: inherit !important; }
+  .p4c-tit, .p4c-panel-tit { color: var(--p4-ink) !important; }
+  .p4c-sub, .p4c-reglas li, .p4c-mes-nota { color: var(--p4-ink-3) !important; }
+  .p4c-leyenda li, .p4c-campo, .p4c-modo legend { color: var(--p4-ink-2) !important; }
+  .p4c-radio { color: var(--p4-ink) !important; }
+  .p4c-lote-col li { color: var(--p4-ink-2) !important; }
+  #p4-calendario .p4c-inp { color: var(--p4-ink) !important; background-color: #fff !important; border-color: var(--p4-line) !important; }
+  #p4-calendario .p4c-inp:disabled { background-color: var(--p4-sunk) !important; color: var(--p4-ink-3) !important; }
+  .p4-pedido-bloq li { color: var(--p4-warn) !important; }
+  .p4c-res-rango small { color: inherit !important; }
+}

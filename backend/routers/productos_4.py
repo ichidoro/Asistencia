@@ -38,6 +38,23 @@ class EntregaGuardarRequest(BaseModel):
     anio: int
     entregado: bool
 
+class CicloRequest(BaseModel):
+    fecha_inicio: str
+    fecha_fin: str
+
+class CiclosLoteRequest(BaseModel):
+    desde_mes: int
+    desde_anio: int
+    hasta_mes: int
+    hasta_anio: int
+    modo: str  # «mes»: del 1 al último día; «tramo»: del día dia_desde (del mes anterior si es mayor) al día dia_hasta
+    dia_desde: Optional[int] = None
+    dia_hasta: Optional[int] = None
+    ensayo: bool = True
+
+# Quien entra a la pantalla de 4 Productos (cualquiera de sus pestañas)
+PERMISOS_DE_LA_PANTALLA = ["productos_4.asignar", "productos_4.consolidar", "productos_4.entregar", "productos_4.calendario"]
+
 # --- Endpoints de Catálogo de Productos ---
 
 async def _auditar(db: Database, current_user: SecurityContext, accion: str, detalle: str) -> None:
@@ -53,9 +70,7 @@ async def _auditar(db: Database, current_user: SecurityContext, accion: str, det
 async def listar_productos(
     incluir_inactivos: bool = Query(False, description="Incluir productos descontinuados"),
     db: Database = Depends(get_db),
-    current_user: SecurityContext = Depends(RequireAnyPermission([
-        "productos_4.asignar", "productos_4.consolidar", "productos_4.entregar", "productos_4.catalogo"
-    ]))
+    current_user: SecurityContext = Depends(RequireAnyPermission(PERMISOS_DE_LA_PANTALLA + ["productos_4.catalogo"]))
 ):
     try:
         repo = Productos4Repository()
@@ -301,19 +316,91 @@ async def get_periodo_status(
     mes: int = Query(..., description="Mes (1-12)"),
     anio: int = Query(..., description="Año"),
     db: Database = Depends(get_db),
-    current_user: SecurityContext = Depends(RequireAnyPermission([
-        "productos_4.asignar", "productos_4.consolidar", "productos_4.entregar"
-    ]))
+    current_user: SecurityContext = Depends(RequireAnyPermission(PERMISOS_DE_LA_PANTALLA))
 ):
     try:
         if not (1 <= mes <= 12):
             raise HTTPException(status_code=400, detail="El mes debe estar entre 1 y 12.")
-            
+
         service = Productos4Service()
         status_info = await service.get_period_status(mes, anio)
         return status_info
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+# --- Calendario: el ciclo que se evalúa cada mes (04-12-2026) ---
+
+@router.get("/mes-actual", summary="Mes con el que abre la pantalla: el del ciclo que incluye hoy")
+async def get_mes_actual(
+    current_user: SecurityContext = Depends(RequireAnyPermission(PERMISOS_DE_LA_PANTALLA))
+):
+    return await Productos4Service().mes_actual()
+
+@router.get("/calendario", summary="Ciclo de evaluación de cada mes del año, su estado y los feriados")
+async def get_calendario(
+    anio: int = Query(..., description="Año"),
+    current_user: SecurityContext = Depends(RequireAnyPermission(PERMISOS_DE_LA_PANTALLA))
+):
+    if not (2000 <= anio <= 2100):
+        raise HTTPException(status_code=400, detail="Año fuera de rango.")
+    datos = await Productos4Service().calendario(anio)
+    datos["puede_programar"] = current_user.check_permission("productos_4.calendario")
+    return datos
+
+@router.put("/ciclos/{anio}/{mes}", summary="Programar o cambiar el ciclo de evaluación de un mes")
+async def put_ciclo(
+    anio: int,
+    mes: int,
+    req: CicloRequest = Body(...),
+    db: Database = Depends(get_db),
+    current_user: SecurityContext = Depends(RequirePermission("productos_4.calendario"))
+):
+    if not (1 <= mes <= 12):
+        raise HTTPException(status_code=400, detail="El mes debe estar entre 1 y 12.")
+    ok, msg = await Productos4Service().guardar_ciclo(mes, anio, req.fecha_inicio, req.fecha_fin, current_user.user_id)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    await _auditar(db, current_user, "CICLO_PRODUCTOS_4", msg)
+    return {"success": True, "message": msg}
+
+@router.delete("/ciclos/{anio}/{mes}", summary="Quitar el ciclo de un mes que todavía no empieza")
+async def delete_ciclo(
+    anio: int,
+    mes: int,
+    db: Database = Depends(get_db),
+    current_user: SecurityContext = Depends(RequirePermission("productos_4.calendario"))
+):
+    if not (1 <= mes <= 12):
+        raise HTTPException(status_code=400, detail="El mes debe estar entre 1 y 12.")
+    ok, msg = await Productos4Service().quitar_ciclo(mes, anio)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    await _auditar(db, current_user, "QUITAR_CICLO_PRODUCTOS_4", msg)
+    return {"success": True, "message": msg}
+
+@router.post("/ciclos/lote", summary="Programar varios meses con el mismo tramo (con ensayo, solo dice qué haría)")
+async def post_ciclos_lote(
+    req: CiclosLoteRequest = Body(...),
+    db: Database = Depends(get_db),
+    current_user: SecurityContext = Depends(RequirePermission("productos_4.calendario"))
+):
+    if not (1 <= req.desde_mes <= 12 and 1 <= req.hasta_mes <= 12):
+        raise HTTPException(status_code=400, detail="El mes debe estar entre 1 y 12.")
+    if req.modo not in ("mes", "tramo"):
+        raise HTTPException(status_code=400, detail="Elija cómo se programa cada mes.")
+    if req.modo == "tramo" and not all(d and 1 <= d <= 31 for d in (req.dia_desde, req.dia_hasta)):
+        raise HTTPException(status_code=400, detail="Elija el día de inicio y el día de término (del 1 al 31).")
+    try:
+        res = await Productos4Service().ciclos_en_lote((req.desde_mes, req.desde_anio), (req.hasta_mes, req.hasta_anio),
+                                                       req.modo, req.dia_desde, req.dia_hasta, current_user.user_id, req.ensayo)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if res["guardado"] and res["nuevos"]:
+        detalle = "; ".join(f"{n['nombre']}: {n['inicio']} a {n['fin']}" for n in res["nuevos"])
+        await _auditar(db, current_user, "CICLOS_PRODUCTOS_4", f"Programados {len(res['nuevos'])} ciclos de 4 Productos: {detalle}.")
+    return res
 
 @router.post(
     "/periodo/cerrar",

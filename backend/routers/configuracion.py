@@ -50,6 +50,12 @@ async def vista_previa_bono(
     con las que calza más de una regla (etapa B3c del plan de bonos)."""
     from backend.services.bono_service import BonoService
     periodo = await ConfiguracionRepository(db).get_fechas_periodo_vigente()
+    if (bono.tipo or "pesos") == "beneficio":
+        # El beneficio en especie (4 Productos) se mide con su ciclo del mes, si está programado (04-12-2026)
+        from backend.services.productos_4_service import Productos4Service
+        ciclo = await Productos4Service().ventana_de_hoy()
+        if ciclo:
+            periodo = {"fecha_inicio": ciclo["inicio"], "fecha_fin": ciclo["fin"]}
     if not periodo:
         raise HTTPException(status_code=400, detail="No hay un período vigente para la vista previa.")
     datos = {"nombre": bono.nombre, "activo": True, "tipo": bono.tipo or "pesos", "reglas": [r.model_dump() for r in bono.reglas],

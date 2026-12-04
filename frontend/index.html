@@ -196,7 +196,7 @@
                     <span class="icon" aria-hidden="true"></span>
                     <span>Reportes</span>
                 </a>
-                <a href="#" class="sidebar-item" data-page="productos_4" data-permiso="productos_4.asignar || productos_4.consolidar || productos_4.entregar">
+                <a href="#" class="sidebar-item" data-page="productos_4" data-permiso="productos_4.asignar || productos_4.consolidar || productos_4.entregar || productos_4.calendario">
                     <span class="icon" aria-hidden="true"></span>
                     <span data-corto="Productos">4 Productos</span>
                 </a>
@@ -1033,11 +1033,16 @@
                                     <i class="bi bi-truck me-1"></i> Entrega del beneficio
                                 </button>
                             </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold px-4 py-2 rounded-pill" id="tab-p4-calendario" data-bs-toggle="tab" data-bs-target="#view-p4-calendario" type="button" role="tab" onclick="Productos4Module.cambiarTab('calendario')">
+                                    <i class="bi bi-calendar3 me-1"></i> Calendario
+                                </button>
+                            </li>
                         </ul>
                     </div>
 
                     <!-- Panel de Filtros Compartido -->
-                    <div class="card shadow-sm border-0 mb-4 bg-white" style="border-radius: 12px;">
+                    <div class="card shadow-sm border-0 mb-4 bg-white" id="p4-filtros" style="border-radius: 12px;">
                         <div class="card-body p-3">
                             <div class="row g-3 align-items-end">
                                 <div class="col-lg-3 col-md-6" id="filtro-p4-container-buscar">
@@ -1122,6 +1127,11 @@
                                     <div class="mt-2">Cargando reporte consolidado global...</div>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- PESTAÑA: CALENDARIO (04-12-2026): el ciclo que se evalúa cada mes; lo arma productos_4_calendario.js -->
+                        <div class="tab-pane fade" id="view-p4-calendario" role="tabpanel" aria-labelledby="tab-p4-calendario">
+                            <div id="p4-calendario"></div>
                         </div>
 
                         <!-- PESTAÑA: ENTREGA BENEFICIO -->
@@ -4374,7 +4384,8 @@
         "/static/js/proveedores_ui.js?v={{ startup_id }}_v1",
         "/static/js/llaves_ui.js?v={{ startup_id }}_v6",
         "/static/js/flota_ui.js?v={{ startup_id }}_v11",
-        "/static/js/productos_4.js?v={{ startup_id }}_v4",
+        "/static/js/productos_4.js?v={{ startup_id }}_v5",
+        "/static/js/productos_4_calendario.js?v={{ startup_id }}_v3",
         "/static/js/organigrama.js?v={{ startup_id }}_v4",
         "/static/js/sync_wizard.js?v={{ startup_id }}_v2"
 ];

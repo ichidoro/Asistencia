@@ -47,18 +47,142 @@ class Productos4Service:
 
         return fecha_inicio, fecha_fin
 
-    async def evaluar_beneficio_empleados(self, mes: int, anio: int, areas: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+    # --- Ciclos de evaluación por mes (04-12-2026; reglas en productos_4_ciclos.py) ---
+
+    @staticmethod
+    def _hoy() -> str:
+        return datetime.now().strftime("%Y-%m-%d")
+
+    async def _ciclos(self) -> Dict:
+        from backend.services import productos_4_ciclos as C
+        return C.indexar(await self.repo.get_ciclos())
+
+    async def ventana_del_mes(self, mes: int, anio: int, ciclos: Optional[Dict] = None) -> Dict[str, Any]:
+        """Los días que se evalúan para el beneficio del mes: su ciclo programado; el período de cierre si el mes es
+        anterior al primer ciclo (como antes); o «sin_ciclo» si después del primer ciclo todavía no tiene el suyo."""
+        from backend.services import productos_4_ciclos as C
+        ciclos = await self._ciclos() if ciclos is None else ciclos
+        cierre = None
+        if not ciclos or (anio, mes) < min(ciclos):
+            cierre = await self.get_fechas_periodo_rrhh(mes, anio)
+        return C.ventana(mes, anio, ciclos, cierre)
+
+    async def ventana_de_hoy(self) -> Optional[Dict[str, Any]]:
+        """El ciclo programado que incluye hoy (para la vista previa del bono «4 Productos»), o None."""
+        from backend.services import productos_4_ciclos as C
+        ciclos = await self._ciclos()
+        actual = C.ciclo_de_hoy(ciclos, self._hoy())
+        if not actual:
+            return None
+        mes, anio = actual
+        return dict(ciclos[(anio, mes)], mes=mes, anio=anio)
+
+    async def mes_actual(self) -> Optional[Dict[str, int]]:
+        """El mes con el que abre la pantalla: el del ciclo que incluye hoy; si hoy no está en ninguno, el próximo ciclo
+        por empezar; sin ciclos, None (la pantalla usa el período de cierre, como antes)."""
+        from backend.services import productos_4_ciclos as C
+        ciclos = await self._ciclos()
+        hoy = self._hoy()
+        actual = C.ciclo_de_hoy(ciclos, hoy)
+        if actual:
+            return {"mes": actual[0], "anio": actual[1]}
+        proximos = [(a, m) for (a, m), c in sorted(ciclos.items()) if c["inicio"] > hoy]
+        return {"mes": proximos[0][1], "anio": proximos[0][0]} if proximos else None
+
+    async def calendario(self, anio: int) -> Dict[str, Any]:
+        """Lo que muestra la pestaña Calendario: cada mes del año (y el anterior y el siguiente, para pintar los bordes)
+        con sus días evaluados, su estado y los feriados."""
+        from backend.services import productos_4_ciclos as C
+        ciclos = await self._ciclos()
+        hoy = self._hoy()
+        meses = C.meses_entre((12, anio - 1), (1, anio + 1))
+        out = []
+        for mes, a in meses:
+            v = await self.ventana_del_mes(mes, a, ciclos)
+            fila = {"mes": mes, "anio": a, "nombre": C.nombre_mes(mes, a), **v}
+            if v["origen"] == "ciclo":
+                fila["estado"] = C.estado(v, hoy)
+                fila["cambia_inicio"] = hoy < v["inicio"]
+                fila["cambia_fin"] = hoy <= v["fin"]
+                fila["se_quita"] = hoy < v["inicio"]
+            elif v["origen"] == "cierre":
+                fila["estado"] = "cierre"
+            else:
+                fila["estado"] = "sin_ciclo"
+            out.append(fila)
+        return {"anio": anio, "hoy": hoy, "meses": out, "hay_ciclos": bool(ciclos),
+                "feriados": await self.repo.get_feriados_entre(f"{anio - 1}-12-01", f"{anio + 1}-01-31")}
+
+    async def guardar_ciclo(self, mes: int, anio: int, fecha_inicio: str, fecha_fin: str, usuario_id: int) -> Tuple[bool, str]:
+        from backend.services import productos_4_ciclos as C
+        ciclos = await self._ciclos()
+        m_ant, a_ant = C.mes_anterior(mes, anio)
+        cierre_ant = await self.get_fechas_periodo_rrhh(m_ant, a_ant)
+        error = C.validar(mes, anio, fecha_inicio, fecha_fin, ciclos, self._hoy(), cierre_ant)
+        if error:
+            return False, error
+        await self.repo.guardar_ciclo(mes, anio, str(fecha_inicio)[:10], str(fecha_fin)[:10], usuario_id)
+        return True, (f"Ciclo de {C.nombre_mes(mes, anio)} guardado: del {C.ddmmaaaa(str(fecha_inicio)[:10])} "
+                      f"al {C.ddmmaaaa(str(fecha_fin)[:10])}.")
+
+    async def quitar_ciclo(self, mes: int, anio: int) -> Tuple[bool, str]:
+        from backend.services import productos_4_ciclos as C
+        error = C.validar_quitar(mes, anio, await self._ciclos(), self._hoy())
+        if error:
+            return False, error
+        await self.repo.quitar_ciclo(mes, anio)
+        return True, f"Se quitó el ciclo de {C.nombre_mes(mes, anio)}."
+
+    async def ciclos_en_lote(self, desde: Tuple[int, int], hasta: Tuple[int, int], modo: str, dia_desde: Optional[int],
+                             dia_hasta: Optional[int], usuario_id: int, ensayo: bool) -> Dict[str, Any]:
+        """Programa varios meses de una vez con el mismo tramo. Los meses que ya tienen ciclo quedan como están. Con
+        ensayo, solo dice qué haría."""
+        from backend.services import productos_4_ciclos as C
+        if C._clave(*desde) > C._clave(*hasta):
+            raise ValueError("El primer mes tiene que ir antes del último.")
+        ciclos = await self._ciclos()
+        hoy = self._hoy()
+        nuevos, omitidos = [], []
+        for mes, anio in C.meses_entre(desde, hasta):
+            nombre = C.nombre_mes(mes, anio)
+            if (anio, mes) in ciclos:
+                omitidos.append({"mes": mes, "anio": anio, "nombre": nombre, "motivo": "Ya tiene su ciclo: queda como está."})
+                continue
+            ini, fin = C.tramo_del_lote(mes, anio, modo, dia_desde, dia_hasta)
+            m_ant, a_ant = C.mes_anterior(mes, anio)
+            error = C.validar(mes, anio, ini, fin, ciclos, hoy, await self.get_fechas_periodo_rrhh(m_ant, a_ant))
+            if error:
+                omitidos.append({"mes": mes, "anio": anio, "nombre": nombre, "motivo": error})
+                continue
+            ciclos[(anio, mes)] = {"inicio": ini, "fin": fin}
+            nuevos.append({"mes": mes, "anio": anio, "nombre": nombre, "inicio": ini, "fin": fin})
+        if not ensayo:
+            for n in nuevos:
+                await self.repo.guardar_ciclo(n["mes"], n["anio"], n["inicio"], n["fin"], usuario_id)
+        return {"nuevos": nuevos, "omitidos": omitidos, "guardado": not ensayo}
+
+    async def evaluar_beneficio_empleados(self, mes: int, anio: int, areas: Optional[List[str]] = None,
+                                          empleado_id: Optional[int] = None) -> List[Dict[str, Any]]:
         """
         Evalua a todos los empleados activos del periodo actual, opcionalmente filtrados por areas (RLS).
         Retorna la lista de empleados indicando si califican o estan bloqueados con su motivo.
+        Con empleado_id, solo a esa persona (para revisar al guardar su elección o al marcar su entrega).
         """
-        fecha_inicio, fecha_fin = await self.get_fechas_periodo_rrhh(mes, anio)
-        logger.info(f"📋 [Productos4Service] Evaluando calificación de 4 Productos para {anio}-{mes:02d} (Periodo RRHH: {fecha_inicio} a {fecha_fin}). Áreas: {areas}")
-        
+        v = await self.ventana_del_mes(mes, anio)
+        if v["origen"] == "sin_ciclo" or not v["inicio"]:
+            # Desde el primer ciclo programado, un mes sin ciclo no tiene días que evaluar (falta programarlo)
+            return []
+        fecha_inicio, fecha_fin = v["inicio"], v["fin"]
+        logger.info(f"📋 [Productos4Service] Evaluando calificación de 4 Productos para {anio}-{mes:02d} ({v['origen']}: {fecha_inicio} a {fecha_fin}). Áreas: {areas}")
+
         # 1. Cargar todos los empleados activos filtrados por area si se especifica
         # Nota: Usamos skip=0, limit=1000 para cargar planilla activa de forma eficiente
         empleados = await self.emp_repo.get_all(activo=True, limit=1000, areas=areas)
-        
+        if empleado_id is not None:
+            empleados = [e for e in empleados if e.id == empleado_id]
+            if not empleados:
+                return []
+
         # 2. Cargar contexto de asistencia masivo (optimizado) para evitar N+1
         asistencias_raw = await self.db.fetch_all(
             "SELECT * FROM asistencias WHERE fecha BETWEEN ? AND ?",
@@ -79,7 +203,7 @@ class Productos4Service:
         
         asist_service = AsistenciaService(AsistenciaRepository(self.db))
         matrix_res = await asist_service.get_matrix_data_with_projections(
-            mes, anio, fecha_inicio_override=fecha_inicio, fecha_fin_override=fecha_fin
+            mes, anio, empleado_id=empleado_id, fecha_inicio_override=fecha_inicio, fecha_fin_override=fecha_fin
         )
         matrix_data = matrix_res.get("matrix", {})
         
@@ -264,6 +388,14 @@ class Productos4Service:
         if status_info["status"] != "open":
             return False, status_info["mensaje"]
 
+        # 0b. La persona tiene que calificar hoy (antes solo lo revisaba la pantalla). Quien falta después de pedir
+        # queda bloqueado (dueño, 04-12-2026): su elección se guarda, pero no se puede cambiar mientras no califique.
+        evaluada = await self.evaluar_beneficio_empleados(mes, anio, empleado_id=empleado_id)
+        if not evaluada:
+            return False, "La persona no está en la planilla de este mes."
+        if not evaluada[0]["califica"]:
+            return False, f"No califica para 4 Productos este mes. {evaluada[0]['motivo']}"
+
         # 1. Validar que la lista tenga un maximo de 4 elementos
         if len(codigos) > 4:
             return False, "La seleccion no puede exceder los 4 productos propios."
@@ -331,13 +463,24 @@ class Productos4Service:
         productos = await self.repo.get_all_productos(incluir_inactivos=True)
         prod_map = {p["codigo"]: p for p in productos}
 
+        # 2b. Quién califica hoy: quien pidió y después faltó queda bloqueado (dueño, 04-12-2026) y no se cuenta para
+        # preparar ni se puede entregar. Lo ya entregado queda como está. Quien se dio de baja no está en la planilla
+        # de activos y sigue como antes (su elección se mantiene).
+        calif = {}
+        if any(not a.get("entregado") for a in asignaciones):
+            calif = {e["empleado_id"]: e for e in await self.evaluar_beneficio_empleados(mes, anio, areas=areas)}
+
         # 3. Procesar consolidación
         resumen_counts = {}
         # Estructura del desglose de áreas por producto: {codigo: {area_nombre: cantidad}}
         desglose_areas = {}
         detalles = []
+        bloqueados = 0
 
         for asig in asignaciones:
+            ev = calif.get(asig.get("empleado_id"))
+            bloqueado = bool(not asig.get("entregado") and ev is not None and not ev["califica"])
+            bloqueados += bloqueado
             codigos_seleccionados = [
                 asig.get("producto1_codigo"),
                 asig.get("producto2_codigo"),
@@ -367,6 +510,8 @@ class Productos4Service:
                             "marca": ""
                         })
 
+                    if bloqueado:
+                        continue  # no se prepara: hoy no califica
                     # Sumar a totales del producto
                     resumen_counts[code] = resumen_counts.get(code, 0) + 1
 
@@ -387,7 +532,9 @@ class Productos4Service:
                 "entregado": bool(asig.get("entregado", 0)),
                 "fecha_entrega": asig.get("fecha_entrega"),
                 "usuario_entrega_nombre": asig.get("usuario_entrega_nombre"),
-                "updated_at": asig.get("updated_at")
+                "updated_at": asig.get("updated_at"),
+                "bloqueado": bloqueado,
+                "motivo_bloqueo": ev["motivo"] if bloqueado else None
             })
 
         # Armar lista ordenada de resumen
@@ -423,7 +570,8 @@ class Productos4Service:
 
         return {
             "resumen": resumen,
-            "detalles": detalles
+            "detalles": detalles,
+            "bloqueados": bloqueados
         }
 
     async def marcar_entrega_producto(
@@ -436,6 +584,12 @@ class Productos4Service:
         asig = await self.repo.get_asignacion_empleado(empleado_id, mes, anio)
         if not asig:
             return False, "No se puede marcar la entrega porque el empleado no tiene productos asignados para este periodo."
+        if entregado and not asig.get("entregado"):
+            # Quien pidió y después faltó queda bloqueado: no se entrega (dueño, 04-12-2026). Quien se dio de baja no
+            # está en la planilla de activos y se entrega como antes.
+            evaluada = await self.evaluar_beneficio_empleados(mes, anio, empleado_id=empleado_id)
+            if evaluada and not evaluada[0]["califica"]:
+                return False, f"No se puede entregar: no califica para 4 Productos este mes. {evaluada[0]['motivo']}"
 
         success = await self.repo.update_delivery_status(
             empleado_id=empleado_id,
@@ -457,20 +611,29 @@ class Productos4Service:
         - 'closed': Si el periodo actual ya fue cerrado.
         - 'blocked_previous': Si el periodo anterior tiene asignaciones y no esta cerrado.
         - 'open': Si esta abierto y se puede operar.
+        Con ciclo programado (04-12-2026) el estado sale solo de sus fechas: 'not_started' antes del primer día, 'open'
+        hasta el último y 'closed' después (se cierra solo; no se cierra ni reabre a mano). Desde el primer ciclo, un mes
+        sin el suyo queda 'sin_ciclo'.
         """
-        fecha_inicio, fecha_fin = await self.get_fechas_periodo_rrhh(mes, anio)
+        from backend.services import productos_4_ciclos as C
+        v = await self.ventana_del_mes(mes, anio)
+        base = {"mes": mes, "anio": anio, "origen": v["origen"], "fecha_inicio": v["inicio"], "fecha_fin": v["fin"],
+                "cierre_automatico": v["origen"] == "ciclo"}
+        if v["origen"] == "sin_ciclo":
+            return dict(base, status="sin_ciclo", mensaje=f"{C.nombre_mes(mes, anio)} todavía no tiene su ciclo: se programa en la pestaña Calendario.")
+        if v["origen"] == "ciclo":
+            e = C.estado(v, self._hoy())
+            if e == "por_empezar":
+                return dict(base, status="not_started", mensaje=f"El ciclo de {C.nombre_mes(mes, anio)} empieza el {C.ddmmaaaa(v['inicio'])}: desde ese día se puede pedir.")
+            if e == "cerrado":
+                return dict(base, status="closed", mensaje=f"El ciclo de {C.nombre_mes(mes, anio)} terminó el {C.ddmmaaaa(v['fin'])}: la elección se cerró sola.")
+            return dict(base, status="open", mensaje=f"Se puede pedir hasta el {C.ddmmaaaa(v['fin'])}; ese día, al terminar, la elección se cierra sola.")
 
+        # Sin ciclos (meses antes del primero): como antes, con el período de cierre y el cierre a mano
         # 1. ¿Está el periodo actual cerrado?
         is_closed = await self.repo.is_period_closed(mes, anio)
         if is_closed:
-            return {
-                "status": "closed",
-                "mes": mes,
-                "anio": anio,
-                "fecha_inicio": fecha_inicio,
-                "fecha_fin": fecha_fin,
-                "mensaje": f"El período {anio}-{mes:02d} se encuentra cerrado para asignación."
-            }
+            return dict(base, status="closed", mensaje=f"El período {anio}-{mes:02d} se encuentra cerrado para asignación.")
 
         # 2. Calcular periodo anterior
         prev_mes = mes - 1
@@ -485,28 +648,25 @@ class Productos4Service:
             # Si tiene asignaciones, ¿está cerrado?
             prev_closed = await self.repo.is_period_closed(prev_mes, prev_anio)
             if not prev_closed:
-                return {
-                    "status": "blocked_previous",
-                    "mes": mes,
-                    "anio": anio,
-                    "fecha_inicio": fecha_inicio,
-                    "fecha_fin": fecha_fin,
-                    "prev_mes": prev_mes,
-                    "prev_anio": prev_anio,
-                    "mensaje": f"No se pueden realizar asignaciones en {anio}-{mes:02d} hasta que el período anterior ({prev_anio}-{prev_mes:02d}) esté CERRADO."
-                }
+                return dict(base, status="blocked_previous", prev_mes=prev_mes, prev_anio=prev_anio,
+                            mensaje=f"No se pueden realizar asignaciones en {anio}-{mes:02d} hasta que el período anterior ({prev_anio}-{prev_mes:02d}) esté CERRADO.")
 
         # 4. De lo contrario, está abierto
-        return {
-            "status": "open",
-            "mes": mes,
-            "anio": anio,
-            "fecha_inicio": fecha_inicio,
-            "fecha_fin": fecha_fin,
-            "mensaje": "El período está abierto."
-        }
+        return dict(base, status="open", mensaje="El período está abierto.")
+
+    async def _se_cierra_solo(self, mes: int, anio: int) -> Optional[str]:
+        from backend.services import productos_4_ciclos as C
+        v = await self.ventana_del_mes(mes, anio)
+        if v["origen"] == "cierre":
+            return None
+        if v["origen"] == "ciclo":
+            return f"{C.nombre_mes(mes, anio)} tiene su ciclo programado: la elección se cierra sola al terminar el {C.ddmmaaaa(v['fin'])}."
+        return f"{C.nombre_mes(mes, anio)} se mide con los ciclos programados en la pestaña Calendario: no se cierra a mano."
 
     async def cerrar_periodo(self, mes: int, anio: int, usuario_id: int) -> Tuple[bool, str]:
+        solo = await self._se_cierra_solo(mes, anio)
+        if solo:
+            return False, solo
         is_closed = await self.repo.is_period_closed(mes, anio)
         if is_closed:
             return False, f"El período {anio}-{mes:02d} ya está cerrado."
@@ -518,6 +678,9 @@ class Productos4Service:
             return False, "Error al guardar el cierre del período en la base de datos."
 
     async def reabrir_periodo(self, mes: int, anio: int) -> Tuple[bool, str]:
+        solo = await self._se_cierra_solo(mes, anio)
+        if solo:
+            return False, solo
         is_closed = await self.repo.is_period_closed(mes, anio)
         if not is_closed:
             return False, f"El período {anio}-{mes:02d} ya está abierto."

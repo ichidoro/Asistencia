@@ -220,6 +220,19 @@ Pruebas: `test_dashboard_pendientes.py`, `test_dashboard_indicadores.py` y `test
 - **Siempre las fechas del período configurado**: la revisión del cierre, el cierre y sus informes (PDF y resumen) usan la fecha de fin del período de Configuración que empieza ese día, aunque la pantalla envíe otra. La grilla también la toma si las fechas recordadas en el navegador no calzan (salvo un rango puesto a mano). Sin período configurado con ese inicio, se usan las fechas recibidas. Código: `routers/cierre.fechas_del_periodo` (dueño, 26-11-2026: un preinforme salió «al 26-12» con el período hasta el 27-12 y le faltó la quinta semana del Fill Rate).
 - **Hoja Fill Rate del cierre y del preinforme**: en una página aparte del PDF, por área y tipo de horario. Por persona: lo ganado en cada semana (o $0 con la causa y el día), el bono y el valor a descontar. Abajo, las notas de crédito del tramo: fecha, número, razón, efecto, quiénes iban y descuento. Código: `informe_cierre_pdf.hoja_fill_rate`.
 
+## 11. 4 Productos: el ciclo de cada mes y el bloqueo después de pedir (decisiones del dueño, 04-12-2026)
+
+- **Qué días se evalúan**: desde **Diciembre 2026** el beneficio se mide **del 1 al último día del mes**. Cada mes tiene su **ciclo** (primer y último día), que se programa con anticipación en **4 Productos → Calendario** (permiso «Calendario» de 4 Productos; se puede programar un mes o varios de una vez, por ejemplo el resto de 2026 y todo 2027). Las fechas las elige la persona: el código no trae días fijos.
+- **Los meses anteriores al primer ciclo siguen como antes**: se miden con el período de cierre y se cierran a mano (Noviembre 2026: 26-10 al 25-11, cierre a mano). Del 26 al 30 de noviembre no cuentan en ningún mes.
+- **Desde el primer ciclo, un mes sin el suyo no se puede pedir** hasta que se programe (si no, contaría con el período de cierre, que se cruza con los ciclos de al lado).
+- **Un día no puede contar en dos meses**: los ciclos no se cruzan, van en el orden de sus meses y cada uno incluye algún día de su mes. El primer ciclo tampoco puede pisar el período de cierre del mes anterior.
+- **La elección se cierra sola** al terminar el último día del ciclo (se evalúa todos los días; al día siguiente ya se sabe quién recibe). Antes del primer día no se puede pedir. Un mes con ciclo **no se cierra ni se reabre a mano** y no espera a que se cierre el mes anterior.
+- **Cambiar un ciclo**: uno que ya terminó no se cambia; uno que ya empezó solo puede mover su último día, de hoy en adelante; uno nuevo tiene que terminar hoy o después. Un ciclo solo se quita antes de que empiece.
+- **Bloqueo después de pedir**: se puede pedir durante el ciclo, pero quien después tiene una falta que le quita el beneficio **queda bloqueado**: su elección se guarda y se sigue viendo, **no se cuenta para preparar** (Consolidado) **ni se puede entregar**, y no se puede cambiar mientras no califique. **Vuelve sola** si la falta se justifica con algo que cuenta como asistido para el bono «4 Productos». Lo ya entregado queda como está. Quien se dio de baja después de pedir no está en la planilla de activos: mantiene su elección y se entrega como antes.
+- **Vista previa del bono** «4 Productos» en Configuración → Bonos: usa el ciclo que incluye hoy, si lo hay.
+- Código: `services/productos_4_ciclos.py` (reglas), `Productos4Service.ventana_del_mes` y `get_period_status`; pantalla `js/productos_4_calendario.js`. Pruebas: `test_productos_4_ciclos.py`.
+- **Pendiente (parte 2)**: el calendario de días de entrega por área y el cierre de las entregas 48 horas después del último día programado (con las 48 horas como ajuste, no en el código).
+
 ## Cómo se prueba
 
 Cada error que se encuentra queda como regla en este documento **y** como prueba en `backend/tests/`:
