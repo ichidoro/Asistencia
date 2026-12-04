@@ -43,6 +43,21 @@ def _texto(valor: Any, largo: int) -> str:
     return re.sub(r"\s+", " ", str(valor or "")).strip()[:largo]
 
 
+MAX_DOCUMENTOS = 20
+
+
+def _documentos(valor: Any) -> str:
+    """Guías o facturas de una llegada: una sola o varias (lista, o texto separado por coma, punto y coma o salto de línea). Sin repetidas, en el orden en que se anotaron."""
+    crudo = valor if isinstance(valor, list) else re.split(r"[,;\n]+", str(valor or ""))
+    vistos, salida = set(), []
+    for d in crudo:
+        t = _texto(d, 40)
+        if t and t.upper() not in vistos:
+            vistos.add(t.upper())
+            salida.append(t)
+    return ", ".join(salida[:MAX_DOCUMENTOS])
+
+
 def _fecha_valida(x: Optional[str], nombre: str) -> Optional[str]:
     if x is None or x == "":
         return None
@@ -122,7 +137,7 @@ async def registrar_llegada(
     repo = await _repo(db)
     nuevo_id = await repo.registrar((
         grupo, "E", _texto(data.get("proveedor_id"), 40), nombre, _texto(data.get("rut"), 20), chofer, chofer_rut, patente,
-        _texto(data.get("documento"), 40), motivo, _texto(data.get("observaciones"), 300),
+        _documentos(data.get("documento")), motivo, _texto(data.get("observaciones"), 300),
         ahora.strftime("%Y-%m-%d"), ahora.strftime("%H:%M:%S"),
         getattr(current_user, "user_id", None), getattr(current_user, "nombre_completo", None) or getattr(current_user, "username", "Sistema"),
     ))

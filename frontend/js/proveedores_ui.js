@@ -13,7 +13,7 @@ const ProveedoresModule = (() => {
 
     let _dia = null, _hist = null, _vista = 'hoy', _fecha = null;
     let _lista = [], _origen = 'nexacol', _pendiente = false;
-    let _sel = null, _motivo = 'Descarga', _opciones = [], _activa = -1, _enviando = false, _error = null, _refresco = null;
+    let _docs = [], _repintando = false, _sel = null, _motivo = 'Descarga', _opciones = [], _activa = -1, _enviando = false, _error = null, _refresco = null;
     let _desde = '', _hasta = '', _errorHist = null;
 
     // ── utilidades ─────────────────────────────────────────────
@@ -153,7 +153,7 @@ const ProveedoresModule = (() => {
             + '<div class="pv-campo pv-c3"><label for="pv-chofer">Conductor *</label><input class="fcB-inp" id="pv-chofer" autocomplete="off" placeholder="Nombre y apellido" maxlength="80"></div>'
             + '<div class="pv-campo"><label for="pv-chofer-rut">RUT del conductor</label><input class="fcB-inp" id="pv-chofer-rut" autocomplete="off" inputmode="text" placeholder="12.345.678-9" maxlength="14"></div>'
             + '<div class="pv-campo"><label for="pv-patente">Patente</label><input class="fcB-inp pv-pat" id="pv-patente" autocomplete="off" autocapitalize="characters" placeholder="ABCD12" maxlength="8"></div>'
-            + '<div class="pv-campo"><label for="pv-doc">Guía o factura</label><input class="fcB-inp" id="pv-doc" autocomplete="off" placeholder="N.º de documento" maxlength="40"></div>'
+            + '<div class="pv-campo"><label for="pv-doc">Guía o factura</label><div class="pv-docs" id="pv-docs-w">' + _htmlDocs('') + '</div><span class="pv-ayuda">Si son varias, escriba cada número y presione Enter.</span></div>'
             + '<div class="pv-campo pv-c6"><span class="pv-lb" id="pv-motivo-lb">Motivo</span><div class="fcB-seg" role="group" aria-labelledby="pv-motivo-lb">'
             + MOTIVOS.map(function (m) { return '<button type="button" data-pv-motivo="' + m + '" class="' + (m === _motivo ? 'on' : '') + '" aria-pressed="' + (m === _motivo) + '">' + m + '</button>'; }).join('')
             + '</div></div>'
@@ -161,6 +161,25 @@ const ProveedoresModule = (() => {
             + '</div>'
             + '<div class="pv-reg-pie"><p class="pv-error" id="pv-err" role="alert" hidden></p><button type="button" class="fcB-btn pri pv-ok" data-pv-registrar><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Registrar llegada</button></div>';
         return h;
+    }
+
+    function _htmlDocs(pendiente) {
+        return _docs.map(function (d, i) { return '<span class="pv-doc">' + _esc(d) + '<button type="button" data-pv-quitardoc="' + i + '" aria-label="Quitar ' + _esc(d) + '"><i class="bi bi-x" aria-hidden="true"></i></button></span>'; }).join('')
+            + '<input id="pv-doc" class="pv-doc-inp" autocomplete="off" placeholder="' + (_docs.length ? 'Otra guía o factura' : 'N.º de documento') + '" maxlength="40" value="' + _esc(pendiente) + '">';
+    }
+    // Pasa lo escrito (uno o varios separados por coma o punto y coma) a la lista, sin repetir ni pasar de 20
+    function _agregarDocs(texto) {
+        String(texto || '').split(/[,;\n]+/).forEach(function (x) {
+            const t = x.trim().slice(0, 40);
+            if (t && _docs.length < 20 && !_docs.some(function (d) { return d.toUpperCase() === t.toUpperCase(); })) _docs.push(t);
+        });
+    }
+    function _pintarDocs(pendiente, enfocar) {
+        const w = document.getElementById('pv-docs-w');
+        if (!w || _repintando) return;
+        _repintando = true;   // quitar el campo enfocado dispara «blur»: sin esta guarda el repintado se llamaría a sí mismo
+        try { w.innerHTML = _htmlDocs(pendiente || ''); } finally { _repintando = false; }
+        if (enfocar) { const i = document.getElementById('pv-doc'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     }
 
     function _htmlProveedor() {
@@ -243,7 +262,7 @@ const ProveedoresModule = (() => {
 
     function _tarjeta(g, puedeSalir) {
         const dentro = g.estado === 'en_planta';
-        const datos = [g.chofer_nombre ? _titulo(g.chofer_nombre) : '', g.patente ? _patente(g.patente) : '', g.documento ? 'Doc. ' + g.documento : '', g.motivo].filter(Boolean).map(_esc).join(' · ');
+        const datos = [g.chofer_nombre ? _titulo(g.chofer_nombre) : '', g.patente ? _patente(g.patente) : '', g.documento ? (g.documento.indexOf(',') >= 0 ? 'Docs. ' : 'Doc. ') + g.documento : '', g.motivo].filter(Boolean).map(_esc).join(' · ');
         const hora = dentro ? 'Llegó ' + _hm(g.hora_llegada) + (g.de_otro_dia ? ' · ' + _fechaDe(g.fecha).getDate() + '/' + (_fechaDe(g.fecha).getMonth() + 1) : '')
             : _hm(g.hora_llegada) + ' → ' + _hm(g.hora_salida) + (g.minutos != null ? ' · ' + _dur(g.minutos) : '');
         return '<article class="pv-card ' + (dentro ? 'dentro' : '') + '"><div class="pv-card-i"><div class="pv-card-n"><b>' + _esc(_titulo(g.nombre)) + '</b>'
@@ -278,6 +297,7 @@ const ProveedoresModule = (() => {
         const falla = function (t, foco) { if (err) { err.textContent = t; err.hidden = false; } if (foco) document.getElementById(foco)?.focus(); };
         if (!_sel) return falla('Indique el proveedor.', 'pv-prov');
         if (!v('pv-chofer')) return falla('Indique el nombre del conductor.', 'pv-chofer');
+        _agregarDocs(v('pv-doc'));
         if (err) err.hidden = true;
         _enviando = true;
         const b = document.querySelector('[data-pv-registrar]');
@@ -285,10 +305,10 @@ const ProveedoresModule = (() => {
         try {
             const d = await _enviar(API + '/llegada/', {
                 proveedor_id: _sel.id, nombre: _sel.nombre, rut: _sel.rut, chofer_nombre: v('pv-chofer'), chofer_rut: v('pv-chofer-rut'),
-                patente: v('pv-patente'), documento: v('pv-doc'), motivo: _motivo, observaciones: v('pv-obs')
+                patente: v('pv-patente'), documento: _docs, motivo: _motivo, observaciones: v('pv-obs')
             });
             const nombre = _sel.nombre;
-            _sel = null; _motivo = 'Descarga';
+            _sel = null; _motivo = 'Descarga'; _docs = [];
             const reg = document.getElementById('pv-reg'); if (reg) reg.innerHTML = _htmlRegistro();
             _pintarAviso();
             _conDeshacer('Llegada de ' + nombre + ' registrada a las ' + _hm(d.hora) + '.', d.deshacer);
@@ -327,7 +347,7 @@ const ProveedoresModule = (() => {
 
     // ── eventos ────────────────────────────────────────────────
     function _clic(ev) {
-        const t = ev.target.closest ? ev.target.closest('[data-pv-op],[data-pv-motivo],[data-pv-registrar],[data-pv-salida],[data-pv-historial],[data-pv-volver],[data-pv-dia],[data-pv-hoy],[data-pv-cambiar],[data-pv-rango],[data-pv-recargar]') : null;
+        const t = ev.target.closest ? ev.target.closest('[data-pv-op],[data-pv-motivo],[data-pv-registrar],[data-pv-salida],[data-pv-historial],[data-pv-volver],[data-pv-dia],[data-pv-hoy],[data-pv-cambiar],[data-pv-rango],[data-pv-recargar],[data-pv-quitardoc]') : null;
         if (!t) return;
         const d = t.dataset;
         if (d.pvOp !== undefined) _elegir(parseInt(d.pvOp, 10));
@@ -339,11 +359,13 @@ const ProveedoresModule = (() => {
         else if (d.pvDia) { const n = _sumar(_fecha, parseInt(d.pvDia, 10)); if (n <= _hoy()) { _fecha = n; _dia = null; _pintarCab(); _pintarCuerpo(); _cargarDia(); } }
         else if (d.pvCambiar !== undefined) { _sel = null; const w = document.querySelector('#pv-reg .pv-prov-campo'); if (w) w.innerHTML = '<label for="pv-prov">Proveedor *</label>' + _htmlProveedor(); document.getElementById('pv-prov')?.focus(); }
         else if (d.pvRango) _rango(d.pvRango);
+        else if (d.pvQuitardoc !== undefined) { _docs.splice(parseInt(d.pvQuitardoc, 10), 1); const i = document.getElementById('pv-doc'); _pintarDocs(i ? i.value : '', true); }
         else if (d.pvRecargar !== undefined) _cargarDia();
     }
     function _entrada(ev) {
         const t = ev.target;
         if (t.id === 'pv-prov') _abrirLista();
+        else if (t.id === 'pv-doc' && /[,;]/.test(t.value)) { const resto = /[,;]\s*$/.test(t.value) ? '' : t.value.split(/[,;]/).pop(); const lista = /[,;]\s*$/.test(t.value) ? t.value : t.value.slice(0, t.value.length - resto.length); _agregarDocs(lista); _pintarDocs(resto, true); }
         else if (t.id === 'pv-patente') t.value = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
         else if (t.id === 'pv-chofer-rut') { const s = t.value.replace(/[^0-9kK]/g, ''); t.value = s.length > 1 ? _rut(s) : s; }
         else if (t.id === 'pv-fecha' && t.value && t.value <= _hoy()) { _fecha = t.value; _dia = null; _pintarCab(); _pintarCuerpo(); _cargarDia(); }
@@ -353,6 +375,11 @@ const ProveedoresModule = (() => {
         }
     }
     function _teclas(ev) {
+        if (ev.target && ev.target.id === 'pv-doc') {
+            if (ev.key === 'Enter') { ev.preventDefault(); if (ev.target.value.trim()) { _agregarDocs(ev.target.value); _pintarDocs('', true); } }
+            else if (ev.key === 'Backspace' && !ev.target.value && _docs.length) { _docs.pop(); _pintarDocs('', true); }
+            return;
+        }
         if (!ev.target || ev.target.id !== 'pv-prov') return;
         const ul = document.getElementById('pv-opciones');
         if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {

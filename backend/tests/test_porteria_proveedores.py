@@ -142,3 +142,11 @@ def test_lista_de_nexacol_usa_copia_si_cae_y_sin_conexion_si_nunca_hubo(monkeypa
     monkeypatch.setattr(nx, "_get", cae)
     res = corre(nx.listar())
     assert res["origen"] == "copia" and len(res["proveedores"]) == 1
+
+
+def test_varias_guias_o_facturas_en_una_llegada(repo):
+    llegada(documento=["G-1", " g-1 ", "F-2", ""])
+    llegada(documento="G-5; G-6,\nF-7")
+    llegada(documento="")
+    assert [f["documento"] for f in repo.filas] == ["G-1, F-2", "G-5, G-6, F-7", ""]
+    assert len(r._documentos(["X%d" % i for i in range(50)]).split(", ")) == r.MAX_DOCUMENTOS
