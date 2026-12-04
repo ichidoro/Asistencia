@@ -25,7 +25,7 @@ CHILE_TZ = ZoneInfo(settings.TIMEZONE)
 DIAS_PLANTA_ABIERTA = 14     # una llegada sin salida se sigue mostrando como «en planta» hasta 14 días
 MAX_DIAS_HISTORIAL = 93
 FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-MOTIVOS = ("Descarga", "Retiro", "Servicio", "Reunión", "Otro")
+MOTIVOS = ("Descarga", "Retiro", "Servicio o contratistas", "Servicio", "Reunión", "Otro")   # «Servicio» queda por las pantallas con la versión anterior
 
 
 def _ahora() -> datetime:
@@ -128,6 +128,8 @@ async def registrar_llegada(
         chofer_rut = _limpiar_rut(_texto(data.get("chofer_rut"), 20))
         if not _validar_rut(chofer_rut):
             raise HTTPException(status_code=400, detail="El RUT del conductor no es válido.")
+    elif not data.get("chofer_sin_rut"):
+        raise HTTPException(status_code=400, detail="Indique el RUT del conductor, o marque «Conductor extranjero o sin RUT».")
     patente = re.sub(r"[^A-Z0-9]", "", _texto(data.get("patente"), 12).upper())
     motivo = _texto(data.get("motivo"), 30)
     if motivo and motivo not in MOTIVOS:

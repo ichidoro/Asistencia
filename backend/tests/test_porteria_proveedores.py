@@ -66,7 +66,7 @@ def corre(c):
 
 
 def llegada(**k):
-    d = {"nombre": "Envases del Sur SpA", "rut": "76.123.456-7", "chofer_nombre": "Juan Pérez", "chofer_rut": "", "patente": "ab-cd 12", "documento": "G-123", "motivo": "Descarga"}
+    d = {"nombre": "Envases del Sur SpA", "rut": "76.123.456-7", "chofer_nombre": "Juan Pérez", "chofer_rut": "11.111.111-1", "patente": "ab-cd 12", "documento": "G-123", "motivo": "Descarga"}
     d.update(k)
     return corre(r.registrar_llegada(d, Db(), Usuario(), None))
 
@@ -84,7 +84,7 @@ def test_llegada_valida_rut_y_motivo_y_limpia_patente(repo):
         llegada(chofer_rut="12345678-0")
     with pytest.raises(HTTPException):
         llegada(motivo="Paseo")
-    ok = llegada(chofer_rut="11.111.111-1")
+    ok = llegada()
     assert ok["ok"] and repo.filas[0]["patente"] == "ABCD12" and repo.filas[0]["chofer_rut"] == "11111111-1"
 
 
@@ -150,3 +150,16 @@ def test_varias_guias_o_facturas_en_una_llegada(repo):
     llegada(documento="")
     assert [f["documento"] for f in repo.filas] == ["G-1, F-2", "G-5, G-6, F-7", ""]
     assert len(r._documentos(["X%d" % i for i in range(50)]).split(", ")) == r.MAX_DOCUMENTOS
+
+
+def test_el_rut_del_conductor_es_obligatorio_salvo_extranjero_o_sin_rut(repo):
+    with pytest.raises(HTTPException) as e:
+        llegada(chofer_rut="")
+    assert "RUT" in e.value.detail
+    assert llegada(chofer_rut="", chofer_sin_rut=True)["ok"] and repo.filas[-1]["chofer_rut"] == ""
+
+
+def test_motivo_servicio_o_contratistas_y_el_antiguo_servicio(repo):
+    llegada(motivo="Servicio o contratistas")
+    llegada(motivo="Servicio")
+    assert [f["motivo"] for f in repo.filas] == ["Servicio o contratistas", "Servicio"]
