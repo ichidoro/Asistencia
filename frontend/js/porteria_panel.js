@@ -14,12 +14,12 @@ const PorteriaPanel = (function () {
         visitas: { pane: 'tab-control-visitas', permiso: 'porteria.visitas', init: function () { if (typeof VisitasModule !== 'undefined') VisitasModule.initTab(); } },
         flota: { pane: 'tab-flota-aguacol', permiso: 'porteria.flota', init: function () { if (typeof FlotaModule !== 'undefined') FlotaModule.initTab(); } },
         rondas: { pane: 'tab-rondas-nocturnas', permiso: 'porteria.rondas', init: function () { if (typeof PorteriaModule !== 'undefined') PorteriaModule.cargarHistorialRondas(); } },
-        proveedores: { pane: 'tab-ingreso-proveedores', permiso: 'porteria.proveedores', init: function () {} }
+        proveedores: { pane: 'tab-ingreso-proveedores', permiso: 'porteria.proveedores', init: function () { if (typeof ProveedoresModule !== 'undefined') ProveedoresModule.initTab(); } }
     };
     const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
     const REFRESCO_MS = 60000;
 
-    let datos = { a22: null, llaves: null, visitas: null, flota: null, rondas: null, ubicaciones: null };
+    let datos = { a22: null, llaves: null, visitas: null, proveedores: null, flota: null, rondas: null, ubicaciones: null };
     let errores = {};
     let filtro = 'todos', busqueda = '', vista = 'panel', listo = false, temporizador = null;
 
@@ -63,6 +63,7 @@ const PorteriaPanel = (function () {
             ['a22', puede('porteria.art22'), '/api/articulo22/estado-dia/?fecha=' + f],
             ['llaves', puede('porteria.llaves'), '/api/llaves/estado/'],
             ['visitas', puede('porteria.visitas'), '/api/visitas/estado-dia/?fecha=' + f],
+            ['proveedores', puede('porteria.proveedores'), '/api/porteria-proveedores/dia/?fecha=' + f],
             ['flota', puede('porteria.flota || configuracion.flota'), '/api/flota/estado-dia/?fecha=' + f],
             ['rondas', puede('porteria.ver || configuracion.ver'), '/api/porteria/rondas/recientes/?limit=200'],
             ['ubicaciones', puede('porteria.ver || porteria.rondas || configuracion.ver'), '/api/porteria/ubicaciones/']
@@ -130,6 +131,8 @@ const PorteriaPanel = (function () {
         else cifra('llaves', '—', 'entregadas', errores.llaves ? 'No se pudo leer' : '');
         if (datos.visitas) { const st = datos.visitas.stats || {}; cifra('visitas', st.en_planta || 0, 'en planta', (st.total_visitas || 0) + (st.total_visitas === 1 ? ' registrada hoy' : ' registradas hoy')); }
         else cifra('visitas', '—', 'en planta', errores.visitas ? 'No se pudo leer' : '');
+        if (datos.proveedores) { const st = datos.proveedores.stats || {}; cifra('proveedores', st.en_planta || 0, 'dentro', (st.total || 0) + (st.total === 1 ? ' llegada hoy' : ' llegadas hoy')); }
+        else cifra('proveedores', '—', 'dentro', errores.proveedores ? 'No se pudo leer' : '');
         if (datos.flota) { const st = datos.flota.stats || {}; cifra('flota', st.en_viaje || 0, 'en viaje', (st.en_planta || 0) + ' en planta'); }
         else cifra('flota', '—', 'en viaje', errores.flota ? 'No se pudo leer' : '');
         if (datos.ubicaciones) {

@@ -93,7 +93,7 @@ async def _login(ses: aiohttp.ClientSession) -> str:
         return morsel.value
 
 
-async def _get(ruta: str, params: Dict[str, str]) -> Dict[str, Any]:
+async def _get(ruta: str, params: Dict[str, str], permiso: str = "Logística → Ruta GPS") -> Dict[str, Any]:
     if not settings.NEXACOL_URL or not settings.NEXACOL_USUARIO or not settings.NEXACOL_CLAVE:
         raise GpsNexacolError(503, "La integración con Nexacol no está configurada en este servidor.")
     url = settings.NEXACOL_URL.rstrip("/") + ruta
@@ -112,7 +112,7 @@ async def _get(ruta: str, params: Dict[str, str]) -> Dict[str, Any]:
                     except Exception:
                         data = {}
                     if r.status == 403:
-                        raise GpsNexacolError(502, "La cuenta de la integración no tiene permiso a Logística → Ruta GPS en Nexacol.")
+                        raise GpsNexacolError(502, f"La cuenta de la integración no tiene permiso a {permiso} en Nexacol.")
                     if r.status != 200 or not data.get("success"):
                         msg = (data or {}).get("error") or f"Nexacol respondió {r.status}"
                         raise GpsNexacolError(r.status if r.status in (400, 404) else 502, msg)

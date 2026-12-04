@@ -1287,9 +1287,10 @@
                             <span class="v"><b class="pt-num" id="ptg-n-rondas">—</b><span id="ptg-u-rondas"></span></span>
                             <span class="s" id="ptg-s-rondas">&nbsp;</span>
                         </button>
-                        <button class="ptG-cel off" type="button" data-pt-vista="proveedores" data-permiso="porteria.proveedores" aria-pressed="false">
+                        <button class="ptG-cel" type="button" data-pt-vista="proveedores" data-permiso="porteria.proveedores" aria-pressed="false">
                             <span class="lb"><i class="bi bi-box-seam" aria-hidden="true"></i>Proveedores</span>
-                            <span class="s">Próximamente</span>
+                            <span class="v"><b class="pt-num" id="ptg-n-proveedores">—</b><span id="ptg-u-proveedores">dentro</span></span>
+                            <span class="s" id="ptg-s-proveedores">&nbsp;</span>
                         </button>
                     </nav>
 
@@ -1372,16 +1373,8 @@
 
                                 <!-- TAB 4: INGRESO PROVEEDORES -->
                                 <div class="tab-pane fade" id="tab-ingreso-proveedores" role="tabpanel">
-                                    <div class="text-center py-5">
-                                        <div class="mb-4">
-                                            <span style="font-size: 4rem;"><i class="bi bi-truck" aria-hidden="true"></i></span>
-                                        </div>
-                                        <h3 class="fw-bold text-dark mb-2">Ingreso de proveedores</h3>
-                                        <p class="text-muted mb-4" style="max-width: 480px; margin: 0 auto;">Control de ingreso y salida de proveedores con registro de vehículos, carga y documentación.</p>
-                                        <span class="badge bg-warning text-dark px-3 py-2 fs-6">
-                                            <i class="bi bi-cone-striped me-1"></i>En Desarrollo
-                                        </span>
-                                        <p class="text-muted small mt-3">Este módulo estará disponible próximamente.</p>
+                                    <div id="proveedores-container">
+                                        <!-- Cargado dinámicamente por ProveedoresModule -->
                                     </div>
                                 </div>
 
@@ -4374,10 +4367,11 @@
         "/static/js/tarjeta_dia.js?v={{ startup_id }}_v4",
         "/static/js/seguridad_ui.js?v={{ startup_id }}_v5",
         "/static/js/libs/qrcode.min.js",
-        "/static/js/porteria_panel.js?v={{ startup_id }}_v5",
+        "/static/js/porteria_panel.js?v={{ startup_id }}_v6",
         "/static/js/porteria_ui.js?v={{ startup_id }}_v9",
         "/static/js/articulo22_ui.js?v={{ startup_id }}_v16",
         "/static/js/visitas_ui.js?v={{ startup_id }}_v10",
+        "/static/js/proveedores_ui.js?v={{ startup_id }}_v1",
         "/static/js/llaves_ui.js?v={{ startup_id }}_v6",
         "/static/js/flota_ui.js?v={{ startup_id }}_v11",
         "/static/js/productos_4.js?v={{ startup_id }}_v4",

@@ -18,6 +18,7 @@ Actualizado el 15-11-2026 con datos leídos de producción ese mismo día (solo 
 - **Umbrales de colación (15-11):** Tradicional Gruero Interno 6,75 h, Tradicional Bodega 2,75 h y Tradicional Administrativo 5,5 h, como recomendó el estudio del 24-10.
 - **Cierre:** ahora frena si hay jornadas especiales por validar (15-11). El paso 3 cuadra las horas extra por persona (13-11).
 - **Ciclo del día:** en horarios con rotación se elige con las marcas como las lee la regla (15-11).
+- **Portería, Proveedores (4-12):** la pestaña dejó de ser «Próximamente». Se elige el proveedor de la lista del ERP (vía Nexacol; si el ERP no responde se escribe a mano), se registra la llegada con conductor, patente y guía, y la salida con un toque. Hoy se ve el día; el botón «Historial» abre el rango por día. Pendiente: que Nexacol cargue el maestro de proveedores en producción y avisos por Telegram (no pedidos).
 
 ---
 

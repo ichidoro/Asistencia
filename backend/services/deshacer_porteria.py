@@ -18,6 +18,8 @@ REGISTROS: Dict[str, Dict[str, Any]] = {
               "nombre": ("SELECT nombre FROM llaves_maestro WHERE id = ?", "llave_id")},
     "visita": {"tabla": "visitas_registros", "permiso": "porteria.visitas", "sujeto": ("rut", "fecha"), "tipo": "tipo_marca",
                "nombre": None},
+    "proveedor": {"tabla": "porteria_proveedores", "permiso": "porteria.proveedores", "sujeto": ("grupo",), "tipo": "tipo_marca",
+                  "nombre": None},
     "flota": {"tabla": "flota_registros", "permiso": "porteria.flota", "sujeto": ("flota_id",), "tipo": "tipo",
               "nombre": ("SELECT patente AS nombre FROM flota_aguacol WHERE id = ?", "flota_id")},
 }
