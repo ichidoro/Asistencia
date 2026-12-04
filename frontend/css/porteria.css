@@ -568,3 +568,35 @@
 .ptG-cel[data-pt-vista="rondas"] .lb i { background: #efe9fb; color: #5a35a6; }
 .ptG-cel[data-pt-vista="proveedores"] .lb i { background: #fde9e4; color: #a33b1b; }
 .ptG-cel.on .lb i { background: #fff; }
+
+/* ═══ Mismo diseño en todas las secciones de Portería (04-12-2026) ═══ */
+#page-porteria { --sec: #1b2f8f; --sec-bg: #e9edfb; --sec-sombra: rgba(27,47,143,.6); }
+#page-porteria #llaves-container { --sec: #a9610a; --sec-bg: #fdf1e2; --sec-sombra: rgba(169,97,10,.55); }
+#page-porteria #visitas-container { --sec: #16673b; --sec-bg: #e4f5ea; --sec-sombra: rgba(22,103,59,.55); }
+#page-porteria #flota-container { --sec: #0b5f93; --sec-bg: #e6f2fb; --sec-sombra: rgba(11,95,147,.55); }
+#page-porteria #proveedores-container { --sec: #a33b1b; --sec-bg: #fde9e4; --sec-sombra: rgba(163,59,27,.5); }
+/* encabezado de cada sección: banda de color */
+#page-porteria .fcB > .fcB-h { align-items: center; margin: 0 0 16px; padding: 18px 22px; border-radius: 16px; background: linear-gradient(135deg, var(--sec), color-mix(in srgb, var(--sec) 72%, #000)); color: #fff; box-shadow: 0 10px 26px -14px var(--sec-sombra); }
+#page-porteria .fcB > .fcB-h h2 { color: #fff; font-size: 22px; }
+#page-porteria .fcB > .fcB-h p { color: rgba(255,255,255,.82); }
+/* tarjetas del panel y registros: cabecera teñida y filete de color */
+#page-porteria .ptG-card { border-top: 4px solid var(--sec); }
+#page-porteria .ptG-h { margin: -18px -20px 8px; padding: 14px 20px; background: var(--sec-bg); border-radius: 12px 12px 0 0; }
+#page-porteria .ptG-h.sm { padding-bottom: 14px; }
+#page-porteria .ptG-ic { background: var(--sec); color: #fff; }
+#page-porteria .ptG-ic.warn { background: var(--ptg-wait-bg); color: var(--ptg-wait); }
+#page-porteria .ptB-reg { background: #fff; border: 1px solid var(--fc-line); border-top: 4px solid var(--sec); border-radius: 16px; box-shadow: var(--fc-shadow); }
+/* cifras del día: fichas de color */
+#page-porteria .ptB-cifras { gap: 10px; border: 0; }
+#page-porteria .ptB-cifras > div, #page-porteria .ptB-cifras > div + div { border: 1px solid var(--fc-line); border-radius: 12px; background: var(--sec-bg); }
+#page-porteria .ptB-cifras > div:first-child { background: var(--sec); border-color: var(--sec); }
+#page-porteria .ptB-cifras > div:first-child small { color: rgba(255,255,255,.82); }
+#page-porteria .ptB-cifras > div:first-child b { color: #fff; }
+#page-porteria .ptB-cifras b { font-size: 24px; }
+/* marcas y listas */
+#page-porteria .ptB-marca { background: var(--sec-bg); border-color: transparent; border-left: 4px solid var(--sec); }
+#page-porteria .fcB-lista { border-top: 4px solid var(--sec); }
+#page-porteria .fcB-it.sel { background: var(--sec-bg); color: var(--sec); box-shadow: inset 4px 0 0 var(--sec); }
+#page-porteria .fcB-ficha { border-top: 4px solid var(--sec); }
+#page-porteria .fcB-btn.pri { background: var(--sec); border-color: var(--sec); }
+@media (max-width: 600px) { #page-porteria .fcB > .fcB-h { padding: 14px 16px; } #page-porteria .fcB > .fcB-h h2 { font-size: 19px; } }
