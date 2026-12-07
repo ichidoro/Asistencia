@@ -105,11 +105,39 @@ def test_programar_varios_meses_del_1_al_ultimo_o_de_un_dia_a_otro():
 
 # ---------- Servicio (sin base de datos) ----------
 class _Repo:
-    def __init__(self, ciclos=(), asignaciones=(), asignacion=None, cerrado=False, previo_con_asignaciones=False):
+    def __init__(self, ciclos=(), asignaciones=(), asignacion=None, cerrado=False, previo_con_asignaciones=False,
+                 dias_entrega=(), reglas=None, areas=((1, "Producción"), (2, "Plásticos"))):
         self.filas = [{"periodo_mes": m, "periodo_anio": a, "fecha_inicio": i, "fecha_fin": f} for (a, m), (i, f) in dict(ciclos).items()]
         self.asignaciones, self.asignacion = list(asignaciones), asignacion
         self.cerrado, self.previo = cerrado, previo_con_asignaciones
         self.guardados, self.quitados, self.entregas = [], [], []
+        # Entregas por área (parte 2): días [(mes, anio, area_id, fecha)] y reglas guardadas
+        self.areas = [{"id": i, "nombre": n} for i, n in areas]
+        self.dias = [{"periodo_mes": m, "periodo_anio": a, "area_id": ar, "fecha": f} for m, a, ar, f in dias_entrega]
+        self.reglas = dict(reglas or {"horas": None, "sin_retirar": None, "desde": None})
+        self.reemplazos = []
+
+    async def get_dias_entrega(self, mes=None, anio=None):
+        nombres = {a["id"]: a["nombre"] for a in self.areas}
+        return [dict(d, area=nombres.get(d["area_id"], "")) for d in self.dias
+                if mes is None or (d["periodo_mes"], d["periodo_anio"]) == (mes, anio)]
+
+    async def reemplazar_dias_entrega(self, mes, anio, dias, usuario_id):
+        self.reemplazos.append((mes, anio, list(dias)))
+        self.dias = [d for d in self.dias if (d["periodo_mes"], d["periodo_anio"]) != (mes, anio)]
+        self.dias += [{"periodo_mes": mes, "periodo_anio": anio, "area_id": a, "fecha": f} for a, f in dias]
+
+    async def get_reglas_entrega(self):
+        return dict(self.reglas)
+
+    async def guardar_reglas_entrega(self, horas, sin_retirar, desde):
+        self.reglas = {"horas": str(horas), "sin_retirar": sin_retirar, "desde": desde}
+
+    async def get_areas(self):
+        return list(self.areas)
+
+    async def get_areas_entrega(self):
+        return [dict(a, personas=1) for a in self.areas]
 
     async def get_ciclos(self):
         return self.filas
@@ -146,7 +174,8 @@ class _Repo:
 def _servicio(repo, evaluacion=(), hoy=HOY):
     s = Productos4Service.__new__(Productos4Service)
     s.repo = repo
-    s._hoy = lambda: hoy
+    s._hoy = lambda: hoy[:10]
+    s._ahora = lambda: hoy if len(hoy) > 10 else hoy + " 12:00:00"
     s.evaluadas = []
 
     async def fechas(mes, anio):

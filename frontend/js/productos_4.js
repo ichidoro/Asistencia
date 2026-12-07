@@ -1172,13 +1172,14 @@ const Productos4Module = {
                 </div>
             `;
         } else {
+            const regla = this.reglaEntrega();
             cardsHTML = filtrados.map(e => {
                 const prodNombres = e.productos.filter(p => p !== null).map(p => `[${p.tipo}] ${p.descripcion} (${p.unidad})`);
                 if (e.bloqueado) return this.htmlTarjetaBloqueada(e, prodNombres);
 
-                const badge = e.entregado 
+                const badge = (e.entregado 
                     ? `<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill"><i class="bi bi-check-circle-fill me-1"></i>Entregado</span>`
-                    : `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill"><i class="bi bi-clock-fill me-1"></i>Pendiente</span>`;
+                    : `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill"><i class="bi bi-clock-fill me-1"></i>Pendiente</span>`);
 
                 let deliveryAction = '';
                 if (e.entregado) {
@@ -1191,19 +1192,21 @@ const Productos4Module = {
                             dateFormatted = `${formattedDatePart} ${timePart}`;
                         }
                     }
-                    deliveryAction = `
+                    deliveryAction = (regla.deshace ? `
                         <button class="btn btn-sm btn-outline-danger w-100 mt-3" onclick="Productos4Module.marcarEntrega(${e.empleado_id}, false)">
                             <i class="bi bi-arrow-counterclockwise me-1"></i> Revertir Entrega
-                        </button>
+                        </button>` : this.htmlBotonNoSe(regla.motivo)) + `
                         <div class="text-secondary text-center small font-monospace mt-2" style="font-size: 0.75rem; line-height: 1.25;">
                             Por: <strong>${e.usuario_entrega_nombre || 'Sistema'}</strong><br>
                             El: ${dateFormatted}
                         </div>
                     `;
+                } else if (!regla.registra) {
+                    deliveryAction = this.htmlBotonNoSe(regla.motivo);
                 } else {
                     deliveryAction = `
                         <button class="btn btn-sm btn-success w-100 mt-3 fw-bold shadow-sm" onclick="Productos4Module.marcarEntrega(${e.empleado_id}, true)">
-                            <i class="bi bi-check-circle me-1"></i> Registrar Entrega
+                            <i class="bi bi-check-circle me-1"></i> Registrar Entrega${regla.fuera ? ' (fuera de plazo)' : ''}
                         </button>
                     `;
                 }
@@ -1220,7 +1223,7 @@ const Productos4Module = {
                                     <h6 class="fw-bold mb-1 text-truncate" title="${e.empleado_nombre}">${e.empleado_nombre}</h6>
                                     <div class="small text-secondary text-truncate mb-1"><i class="bi bi-briefcase me-1"></i>${e.empleado_cargo || 'Sin Cargo'}</div>
                                     <div class="small text-secondary text-truncate"><i class="bi bi-geo-alt me-1"></i>${e.area}</div>
-                                    
+                                    ${this.htmlDiaDeArea(e)}${this.htmlFueraDePlazo(e)}
                                     <div class="mt-3 p-2 bg-light rounded text-start border border-dashed">
                                         <small class="text-muted fw-bold d-block mb-1"><i class="bi bi-box-seam me-1"></i>Productos Asignados:</small>
                                         <ul class="mb-0 ps-3 small text-secondary">
@@ -1239,7 +1242,7 @@ const Productos4Module = {
             }).join('');
         }
 
-        const bannerHtml = this.obtenerHtmlBannerEstado();
+        const bannerHtml = this.htmlAvisoEntrega() + this.obtenerHtmlBannerEstado();
         content.innerHTML = `
             ${bannerHtml}
             <div class="col-12">
@@ -1625,6 +1628,103 @@ const Productos4Module = {
             ? '<button type="button" class="p4-aviso-btn" onclick="Productos4Module.irAlCalendario()">Ver el calendario</button>' : '';
         return '<div class="col-12"><div class="p4-aviso p4-aviso-' + tono + '" role="status">'
             + '<i class="bi ' + icono + '" aria-hidden="true"></i><div>' + esc(e.mensaje || '') + '</div>' + ir + '</div></div>';
+    },
+
+    // --- Entregas por área (parte 2): cuándo se entrega lo del mes elegido. Las reglas viven en el servidor
+    // (productos_4_entregas.py); aquí solo se muestran y se apagan los botones que el servidor rechazaría. ---
+
+    reglaEntrega() {
+        const ent = (this.periodoEstado || {}).entrega;
+        const r = { registra: true, deshace: true, motivo: '', fuera: false };
+        if (!ent || !ent.programada) return r;
+        if (ent.estado === 'por_empezar') {
+            r.registra = false;
+            r.motivo = 'Se entrega desde el ' + this._fecha(ent.desde.slice(0, 10));
+        } else if (ent.estado === 'cerrada') {
+            if (ent.sin_retirar === 'pierde') {
+                r.registra = false;
+                r.deshace = false;
+                r.motivo = 'Entrega cerrada';
+            } else {
+                r.fuera = true;
+            }
+        }
+        return r;
+    },
+
+    htmlBotonNoSe(motivo) {
+        const esc = window.Ayuda.esc;
+        return '<button class="btn btn-sm btn-secondary w-100 mt-3" disabled title="' + esc((this.periodoEstado && this.periodoEstado.entrega && this.periodoEstado.entrega.mensaje) || motivo) + '">'
+            + '<i class="bi bi-slash-circle me-1" aria-hidden="true"></i>' + esc(motivo) + '</button>';
+    },
+
+    htmlFueraDePlazo(e) {
+        if (!e.fuera_de_plazo) return '';
+        return '<div class="mt-2"><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill" title="Se entregó después de que se cerró la entrega">'
+            + '<i class="bi bi-alarm me-1" aria-hidden="true"></i>Fuera de plazo</span></div>';
+    },
+
+    // El día de entrega del área de la persona (es para organizarse: puede recibir otro día de la entrega)
+    htmlDiaDeArea(e) {
+        const ent = (this.periodoEstado || {}).entrega;
+        if (!ent || !ent.dias || !ent.dias.length || e.area_id == null) return '';
+        const esc = window.Ayuda.esc;
+        const fs = ent.dias.filter(function (d) { return d.area_id === e.area_id; }).map(function (d) { return d.fecha; }).sort();
+        if (!fs.length) return '';
+        const yo = this;
+        return '<div class="small text-secondary mt-1 p4-dia-area"><i class="bi bi-truck me-1" aria-hidden="true"></i>Día de su área: '
+            + esc(fs.map(function (f) { return yo._fecha(f); }).join(', ')) + '</div>';
+    },
+
+    htmlAvisoEntrega() {
+        const e = this.periodoEstado || {};
+        const esc = window.Ayuda.esc;
+        const ent = e.entrega, hoy = e.entrega_de_hoy;
+        let html = '';
+        if (ent) {
+            const tono = { abierta: 'ok', por_empezar: 'info', cerrada: 'cerrado', sin_reglas: 'aviso', sin_dias: 'aviso' }[ent.estado] || 'info';
+            const icono = { abierta: 'bi-truck', por_empezar: 'bi-hourglass-split', cerrada: 'bi-lock-fill', sin_reglas: 'bi-exclamation-circle', sin_dias: 'bi-calendar-x' }[ent.estado] || 'bi-truck';
+            let detalle = '';
+            const hoyIso = ent.hoy || '';
+            const tocaHoy = (ent.dias || []).filter(function (d) { return d.fecha === hoyIso; }).map(function (d) { return d.area; });
+            if (tocaHoy.length && ent.estado !== 'cerrada') detalle += '<div class="p4-aviso-sub"><strong>Hoy le toca a:</strong> ' + esc(tocaHoy.join(', ')) + '</div>';
+            if ((ent.dias || []).length) {
+                const porArea = {}, orden = [];
+                const yo = this;
+                ent.dias.forEach(function (d) { if (!porArea[d.area]) { porArea[d.area] = []; orden.push(d.area); } porArea[d.area].push(d.fecha); });
+                detalle += '<div class="p4-aviso-sub">' + orden.sort().map(function (a) {
+                    return '<span class="p4-aviso-area">' + esc(a) + ': ' + esc(porArea[a].sort().map(function (f) { return yo._fecha(f); }).join(', ')) + '</span>';
+                }).join('') + '</div>';
+            }
+            const ir = (ent.estado === 'sin_reglas' || ent.estado === 'sin_dias')
+                ? '<button type="button" class="p4-aviso-btn" onclick="Productos4Module.irAlCalendario()">Ver el calendario</button>' : '';
+            html += '<div class="col-12"><div class="p4-aviso p4-aviso-' + tono + '" role="status"><i class="bi ' + icono + '" aria-hidden="true"></i>'
+                + '<div>' + esc(ent.mensaje || '') + detalle + '</div>' + ir + '</div></div>';
+        }
+        if (hoy && !(hoy.mes === e.mes && hoy.anio === e.anio)) {
+            html += '<div class="col-12"><div class="p4-aviso p4-aviso-info" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i>'
+                + '<div>' + (hoy.estado === 'cerrada' ? 'Lo de ' + esc(hoy.nombre) + ' todavía se puede entregar, fuera de plazo.'
+                    : hoy.estado === 'por_empezar' ? 'Lo próximo que se entrega es lo de ' + esc(hoy.nombre) + '.'
+                    : 'Hoy se entrega lo de ' + esc(hoy.nombre) + '.') + ' Lo de cada mes se entrega después de su evaluación.</div>'
+                + '<button type="button" class="p4-aviso-btn" onclick="Productos4Module.irAMes(' + (+hoy.mes) + ', ' + (+hoy.anio) + ')">Ver ' + esc(hoy.nombre) + '</button></div></div>';
+        }
+        return html;
+    },
+
+    irAMes(mes, anio) {
+        const selectMes = document.getElementById('productos-4-filtro-mes');
+        const selectAnio = document.getElementById('productos-4-filtro-anio');
+        if (selectAnio && !Array.prototype.some.call(selectAnio.options, function (o) { return +o.value === anio; })) {
+            const o = document.createElement('option');
+            o.value = String(anio);
+            o.textContent = String(anio);
+            selectAnio.appendChild(o);
+        }
+        if (selectMes) selectMes.value = String(mes);
+        if (selectAnio) selectAnio.value = String(anio);
+        this.periodoActivo.mes = mes;
+        this.periodoActivo.anio = anio;
+        this.refrescarVistaActiva();
     },
 
     irAlCalendario() {

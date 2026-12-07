@@ -91,6 +91,22 @@ class Productos4Repository:
             )
         """)
 
+        # --- DÍAS DE ENTREGA POR ÁREA (04-12-2026, parte 2): qué días se entrega lo de cada mes (el del beneficio, no el
+        # de la fecha: lo de Diciembre se entrega en Enero). Los programa quien tenga «productos_4.entregas»; las reglas
+        # de entrega van en la tabla de ajustes. Ver productos_4_entregas.py ---
+        await self.db.execute("""
+            CREATE TABLE IF NOT EXISTS productos_4_entregas_dias (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                periodo_mes INTEGER NOT NULL,
+                periodo_anio INTEGER NOT NULL,
+                area_id INTEGER NOT NULL,
+                fecha TEXT NOT NULL,
+                usuario_id INTEGER,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(periodo_mes, periodo_anio, area_id, fecha)
+            )
+        """)
+
         # 3. Intentar sembrar desde Productos.xlsx de manera tolerante a fallos
         await self._sembrar_productos_excel()
 
@@ -208,6 +224,86 @@ class Productos4Repository:
             "SELECT fecha, descripcion FROM feriados WHERE fecha BETWEEN ? AND ? ORDER BY fecha", (desde, hasta))
         return [{"fecha": str(r["fecha"])[:10], "nombre": r.get("descripcion") or ""} for r in rows]
 
+    # --- Entregas por área (parte 2) ---
+
+    async def get_dias_entrega(self, mes: Optional[int] = None, anio: Optional[int] = None) -> List[Dict]:
+        """Los días de entrega de un mes (o de todos), con el nombre de su área."""
+        query = ("SELECT d.periodo_mes, d.periodo_anio, d.area_id, a.nombre AS area, d.fecha "
+                 "FROM productos_4_entregas_dias d LEFT JOIN areas a ON a.id = d.area_id")
+        params: tuple = ()
+        if mes is not None and anio is not None:
+            query += " WHERE d.periodo_mes = ? AND d.periodo_anio = ?"
+            params = (mes, anio)
+        rows = await self.db.fetch_all(query + " ORDER BY d.periodo_anio, d.periodo_mes, d.fecha, a.nombre", params)
+        return [dict(r, fecha=str(r["fecha"])[:10], area=r.get("area") or "Área sin nombre") for r in rows]
+
+    async def reemplazar_dias_entrega(self, mes: int, anio: int, dias: List, usuario_id: int) -> None:
+        """Deja como días de entrega del mes exactamente esos pares (área, fecha)."""
+        async with self.db.transaction():
+            await self.db.execute("DELETE FROM productos_4_entregas_dias WHERE periodo_mes = ? AND periodo_anio = ?", (mes, anio))
+            for area_id, fecha in sorted(set(dias)):
+                await self.db.execute(
+                    "INSERT INTO productos_4_entregas_dias (periodo_mes, periodo_anio, area_id, fecha, usuario_id) VALUES (?, ?, ?, ?, ?)",
+                    (mes, anio, area_id, fecha, usuario_id))
+
+    async def get_reglas_entrega(self) -> Dict[str, Optional[str]]:
+        """Las reglas de entrega tal como están guardadas (None la que falta)."""
+        from backend.services import productos_4_entregas as E
+        claves = {E.CLAVE_HORAS: "horas", E.CLAVE_SIN_RETIRAR: "sin_retirar", E.CLAVE_DESDE: "desde"}
+        rows = await self.db.fetch_all("SELECT clave, valor FROM ajustes WHERE clave IN (?, ?, ?)", tuple(claves))
+        out = {v: None for v in claves.values()}
+        for r in rows:
+            out[claves[r["clave"]]] = r["valor"]
+        return out
+
+    async def guardar_reglas_entrega(self, horas: int, sin_retirar: str, desde: str) -> None:
+        from backend.services import productos_4_entregas as E
+        filas = [(E.CLAVE_HORAS, str(horas), "4 Productos: horas que dura la entrega después del último día programado"),
+                 (E.CLAVE_SIN_RETIRAR, sin_retirar, "4 Productos: qué pasa con quien no retiró cuando se cierra la entrega (pierde / despues)"),
+                 (E.CLAVE_DESDE, desde, "4 Productos: desde cuándo se entrega (fin_evaluacion / primer_dia)")]
+        async with self.db.transaction():
+            for clave, valor, descripcion in filas:
+                await self.db.execute("INSERT OR REPLACE INTO ajustes (clave, valor, descripcion) VALUES (?, ?, ?)",
+                                      (clave, valor, descripcion))
+
+    async def get_areas(self) -> List[Dict]:
+        return [{"id": r["id"], "nombre": r.get("nombre") or ""} for r in await self.db.fetch_all("SELECT id, nombre FROM areas")]
+
+    async def get_areas_entrega(self) -> List[Dict]:
+        """Las áreas que pueden tener día de entrega: las que tienen personas activas y a las que se aplica el bono
+        «4 Productos» (si ese bono filtra áreas en Configuración → Bonos). El área de cada persona es la misma que usa
+        4 Productos en la entrega (get_raw_asignaciones_periodo): la vigente y validada de su historial de áreas."""
+        rows = await self.db.fetch_all("""
+            SELECT e.id AS empleado_id, a.id AS area_id, a.nombre AS area_nombre
+            FROM empleados e
+            JOIN historial_areas ha ON e.id = ha.empleado_id AND ha.es_actual = 1 AND ha.validado = 1
+            JOIN areas a ON ha.area_id = a.id
+            WHERE e.activo = 1
+        """)
+        areas: Dict[int, Dict] = {}
+        for r in rows:
+            fila = areas.setdefault(r["area_id"], {"id": r["area_id"], "nombre": r.get("area_nombre") or "",
+                                                   "personas": set()})
+            fila["personas"].add(r["empleado_id"])
+        solo = await self._areas_del_bono_productos_4()
+        out = [{"id": a["id"], "nombre": a["nombre"], "personas": len(a["personas"])}
+               for a in areas.values() if solo is None or a["id"] in solo]
+        return sorted(out, key=lambda a: a["nombre"])
+
+    async def _areas_del_bono_productos_4(self) -> Optional[set]:
+        """Las áreas del bono «4 Productos» si filtra áreas; None si se aplica a todas."""
+        r = await self.db.fetch_one("SELECT valor FROM ajustes WHERE clave = 'bono_productos_4'")
+        try:
+            bono_id = int(r["valor"]) if r else None
+        except (TypeError, ValueError):
+            bono_id = None
+        if bono_id is None:
+            return None
+        b = await self.db.fetch_one("SELECT filtra_areas FROM bonos WHERE id = ?", (bono_id,))
+        if not b or not b.get("filtra_areas"):
+            return None
+        return {x["area_id"] for x in await self.db.fetch_all("SELECT area_id FROM area_bonos WHERE bono_id = ?", (bono_id,))}
+
     # --- Operaciones de Asignación por Periodo ---
 
     async def get_asignaciones_periodo(self, mes: int, anio: int) -> List[Dict]:
@@ -268,6 +364,7 @@ class Productos4Repository:
                    e.rut AS empleado_rut,
                    e.cargo AS empleado_cargo,
                    a.nombre AS area_nombre,
+                   a.id AS area_id_actual,
                    u.username AS usuario_entrega_nombre
             FROM empleado_productos_periodo p
             JOIN empleados e ON p.empleado_id = e.id

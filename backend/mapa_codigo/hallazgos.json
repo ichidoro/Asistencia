@@ -1,7 +1,7 @@
 {
- "archivos_revisados": 203,
+ "archivos_revisados": 204,
  "repetidas": {
-  "total": 187,
+  "total": 188,
   "top": [
    {
     "nombre": "esc",
@@ -147,7 +147,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1793,
+  "total": 1824,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -232,7 +232,7 @@
   },
   {
    "archivo": "frontend/js/productos_4.js",
-   "lineas": 2031
+   "lineas": 2131
   },
   {
    "archivo": "backend/services/sync_service.py",

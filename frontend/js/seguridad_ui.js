@@ -85,6 +85,7 @@ const MAPA_UI_PERMISOS = {
     'productos_4.entregar':         { module: '4 PRODUCTOS', action: 'Entregar',         description: 'Ver y registrar entregas de productos propios (sin RLS)', permissions: ['productos_4.entregar'] },
     'productos_4.catalogo':         { module: '4 PRODUCTOS', action: 'Catálogo',         description: 'Ver y gestionar el catálogo de productos propios en Configuración', permissions: ['productos_4.catalogo'] },
     'productos_4.calendario':       { module: '4 PRODUCTOS', action: 'Calendario',       description: 'Programar el calendario de 4 Productos: el ciclo que se evalúa cada mes', permissions: ['productos_4.calendario'] },
+    'productos_4.entregas':         { module: '4 PRODUCTOS', action: 'Entregas por área', description: 'Programar los días de entrega de cada área y las reglas de entrega de 4 Productos', permissions: ['productos_4.entregas'] },
 
     // ── MÓDULO PORTERÍA (9) ──
     'porteria.ver':                 { module: 'PORTERÍA', action: 'Ver Historial',  description: 'Ver el historial de rondas nocturnas y fotos de hallazgos (Lectura)', permissions: ['porteria.ver'] },
@@ -189,6 +190,10 @@ const _ACCIONES_AUDITORIA = {
     ASSIGN_PRODUCTOS_PROPIOS: 'Asignó productos', DELIVER_PRODUCTOS_PROPIOS: 'Entregó productos',
     REVERT_DELIVER_PRODUCTOS_PROPIOS: 'Deshizo una entrega de productos', UPDATE_PRODUCTO_PROPIO: 'Modificó un producto',
     CLOSE_PERIOD_PRODUCTOS_4: 'Cerró el período de 4 Productos', REOPEN_PERIOD_PRODUCTOS_4: 'Reabrió el período de 4 Productos',
+    CICLO_PRODUCTOS_4: 'Programó el ciclo de un mes de 4 Productos', QUITAR_CICLO_PRODUCTOS_4: 'Quitó el ciclo de un mes de 4 Productos',
+    CICLOS_PRODUCTOS_4: 'Programó varios meses de 4 Productos', REGLAS_ENTREGA_PRODUCTOS_4: 'Cambió las reglas de entrega de 4 Productos',
+    DIAS_ENTREGA_PRODUCTOS_4: 'Programó los días de entrega de un mes de 4 Productos',
+    DIAS_ENTREGA_LOTE_PRODUCTOS_4: 'Programó los días de entrega de varios meses de 4 Productos',
     ELIMINAR_MARCA_MANUAL: 'Eliminó una marca a mano', ELIMINAR_MARCAS_MANUALES_DEL_DIA: 'Eliminó las marcas a mano de un día',
     REINTEGRAR_MARCAS_MANUALES: 'Devolvió marcas a mano',
     DECIDIR_CUADRE: 'Decidió el cuadre del tramo', QUITAR_POLITICA_CUADRE: 'Quitó la decisión del cuadre', PUNTO_CERO_CUADRE: 'Llevó el cuadre a cero',
@@ -631,6 +636,7 @@ function getPermissionDetails(permId) {
         'productos_4.entregar':         { alert: 'Ubicación: Menú lateral / Tab Entrega Beneficio', flow: 'Ver listado y registrar entregas físicas de productos (sin RLS).' },
         'productos_4.catalogo':         { alert: 'Ubicación: Configuración / Catálogo Propio', flow: 'Ver y administrar el catálogo de productos de elaboración propia.' },
         'productos_4.calendario':       { alert: 'Ubicación: Menú lateral / 4 Productos / Pestaña Calendario', flow: 'Programar el primer y el último día que se evalúan para el beneficio de cada mes.' },
+        'productos_4.entregas':         { alert: 'Ubicación: Menú lateral / 4 Productos / Pestaña Calendario', flow: 'Programar qué días se entrega lo de cada mes en cada área, y las reglas de entrega: cuántas horas dura después del último día, qué pasa con quien no retiró y desde cuándo se entrega.' },
 
         // Portería
         'porteria.ver':                 { alert: 'Ubicación: Menú lateral / Portería', flow: 'Ver el historial de rondas nocturnas y fotos de hallazgos (Lectura).' },
