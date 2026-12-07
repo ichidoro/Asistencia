@@ -1,6 +1,7 @@
 // productos_4_calendario.js - Pestaña Calendario de 4 Productos (04-12-2026): qué días se evalúan para el beneficio
-// de cada mes y qué días se entrega en cada área. La ve quien entra a 4 Productos; los ciclos los programa quien tiene
-// el permiso «productos_4.calendario» y los días y reglas de entrega, quien tiene «productos_4.entregas».
+// de cada mes y qué días se entrega en cada área. La ve quien entra a 4 Productos. Desde el 07-12-2026 cada mes se
+// programa de una vez con el asistente «Programar mes» (permiso «productos_4.entregas»; cambiar los días que se evalúan
+// pide además «productos_4.calendario»): evaluación, rango de entrega de cada área y qué pasa con quien no retiró.
 // Las reglas viven en el servidor (productos_4_ciclos.py y productos_4_entregas.py): aquí se muestran, se adelanta
 // cómo queda y se avisa lo que el servidor rechaza.
 // Se arma con cadenas, sin plantillas, porque el minificador del servidor las rompe.
@@ -13,9 +14,9 @@
     var ESTADOS = {
         abierto: 'Abierto', por_empezar: 'Por empezar', cerrado: 'Cerrado', cierre: 'Período de cierre', sin_ciclo: 'Sin ciclo'
     };
-    // panel: null, «ed» (ciclo de un mes), «lote» (ciclos de varios meses), «reglas» (reglas de entrega),
-    // «ent» (días de entrega de un mes) o «lent» (días de entrega de varios meses)
-    var S = { anio: null, datos: null, panel: null, ed: null, lote: null, reg: null, ent: null, lent: null, entMap: {} };
+    // panel: null, «ed» (ciclo de un mes), «lote» (ciclos de varios meses) o «asis» (asistente «Programar mes»,
+    // que usa «ed» para su paso 1)
+    var S = { anio: null, datos: null, panel: null, ed: null, lote: null, as: null, entMap: {} };
     var COLORES = 8; // colores de área en productos-4.css (.p4a-0 … .p4a-7)
 
     function esc(x) { return window.Ayuda.esc(x == null ? '' : String(x)); }
@@ -52,13 +53,6 @@
     function fechaLarga(s) {
         var ds = (S.datos && S.datos.dias_semana) || [];
         return ((ds[diaSemana(s)] || '') + ' ' + ddmmaaaa(s)).trim();
-    }
-    // Igual que el servidor: las horas se cuentan desde que termina el último día programado
-    function textoCierre(ultimo, horas) {
-        var c = new Date(Date.UTC(+ultimo.slice(0, 4), +ultimo.slice(5, 7) - 1, +ultimo.slice(8, 10) + 1) + horas * 3600000);
-        var dia = c.toISOString().slice(0, 10), hh = c.toISOString().slice(11, 16);
-        if (hh === '00:00') return 'al terminar el ' + fechaLarga(sumarDias(dia, -1));
-        return 'el ' + fechaLarga(dia) + ' a las ' + hh;
     }
     function colorDe(id) {
         var as = (S.datos && S.datos.areas_entrega) || [];
@@ -137,7 +131,7 @@
             });
         });
         raiz.innerHTML = '<section class="p4c" aria-label="Calendario de 4 Productos">'
-            + cabecera(d) + cajaReglas(d) + leyenda()
+            + cabecera(d) + notaRegla(d) + leyenda()
             + '<div id="p4c-panel">' + panel() + '</div>'
             + '<div class="p4c-anio">' + meses.map(tarjetaMes).join('') + '</div>'
             + '</section>';
@@ -150,7 +144,7 @@
         var activo = document.querySelector('.p4c-mes-activo');
         document.querySelectorAll('.p4c-mes').forEach(function (n) { n.classList.remove('p4c-mes-activo'); });
         if (activo && S.panel !== 'ed') activo.classList.remove('p4c-mes-activo');
-        var sel = (S.panel === 'ed' && S.ed) || (S.panel === 'ent' && S.ent);
+        var sel = (S.panel === 'ed' && S.ed) || (S.panel === 'asis' && S.as);
         if (sel) {
             var t = document.querySelector('.p4c-mes[data-mes="' + sel.mes + '"][data-anio="' + sel.anio + '"]');
             if (t) t.classList.add('p4c-mes-activo');
@@ -166,16 +160,23 @@
         if (!d.puede_programar) falta.push('«Calendario»');
         if (!d.puede_programar_entregas) falta.push('«Entregas por área»');
         return '<header class="p4c-cab"><div class="p4c-cab-txt"><h3 class="p4c-tit">Ciclos y entregas ' + d.anio + '</h3>'
-            + '<p class="p4c-sub">Qué días se evalúan para el beneficio de cada mes y qué días se entrega en cada área. La elección de productos se cierra sola al terminar el último día del ciclo.</p></div>'
+            + '<p class="p4c-sub">Qué días se evalúan para el beneficio de cada mes y cuándo se entrega en cada área.' + (d.puede_programar_entregas ? ' Con «Programar mes», en la tarjeta de cada mes, se deja todo listo de una vez.' : '') + '</p></div>'
             + '<div class="p4c-acc"><div class="p4c-seg" role="group" aria-label="Año">'
             + '<button type="button" data-acc="anio" data-delta="-1" aria-label="Año anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>'
             + '<b class="p4c-seg-anio">' + d.anio + '</b>'
             + '<button type="button" data-acc="anio" data-delta="1" aria-label="Año siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>'
-            + (d.puede_programar_entregas ? '<button type="button" class="p4c-btn" data-acc="lent"><i class="bi bi-truck" aria-hidden="true"></i>Entregas de varios meses</button>' : '')
             + (d.puede_programar ? '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="lote"><i class="bi bi-calendar-plus" aria-hidden="true"></i>Programar varios meses</button>' : '')
             + '</div></header>'
             + (falta.length ? '<div class="p4c-nota">Para programar ' + (d.puede_programar ? 'los días de entrega' : d.puede_programar_entregas ? 'los ciclos' : 'los ciclos y los días de entrega')
                 + ' se necesita el permiso ' + falta.join(' y ') + ' de 4 Productos (Configuración → Seguridad).</div>' : '');
+    }
+
+    // La regla que vale para todos los meses, a la vista (se cambia en el paso 3 de «Programar mes»)
+    function notaRegla(d) {
+        var r = d.reglas_entrega || {}, op = r.opciones_sin_retirar || {};
+        if (!r.completas) return '';
+        return '<p class="p4c-regla"><i class="bi bi-truck" aria-hidden="true"></i><span>Quien no retiró cuando se cierra la entrega: <b>'
+            + esc((op[r.sin_retirar] || '').toLowerCase()) + '</b>. Vale para todos los meses.</span></p>';
     }
 
     function leyenda() {
@@ -195,12 +196,12 @@
     }
 
     function tarjetaMes(m) {
-        var activo = S.panel === 'ed' && S.ed && S.ed.mes === m.mes && S.ed.anio === m.anio;
+        var activo = (S.panel === 'ed' || S.panel === 'asis') && S.ed && S.ed.mes === m.mes && S.ed.anio === m.anio;
         var hoy = S.datos.hoy;
         var esHoy = hoy.slice(0, 7) === iso(m.anio, m.mes, 1).slice(0, 7);
         var rango = m.inicio ? ddmm(m.inicio) + ' al ' + ddmm(m.fin) + ' · ' + cuantos(m.inicio, m.fin) + ' días' : 'Sin días programados';
         var boton = '';
-        if (S.datos.puede_programar) {
+        if (S.datos.puede_programar && !S.datos.puede_programar_entregas) {
             if (m.origen === 'ciclo' && m.cambia_fin) boton = '<button type="button" class="p4c-btn p4c-btn-mini" data-acc="editar" data-mes="' + m.mes + '" data-anio="' + m.anio + '">Cambiar</button>';
             else if (m.origen !== 'ciclo' && iso(m.anio, m.mes, diasDelMes(m.mes, m.anio)) >= hoy) {
                 boton = '<button type="button" class="p4c-btn p4c-btn-mini p4c-btn-ent" data-acc="editar" data-mes="' + m.mes + '" data-anio="' + m.anio + '">Programar</button>';
@@ -215,23 +216,24 @@
             + '</article>';
     }
 
-    var EST_ENTREGA = { por_empezar: 'Por empezar', abierta: 'Abierta', cerrada: 'Cerrada', sin_reglas: 'Faltan reglas' };
+    var EST_ENTREGA = { por_empezar: 'Por empezar', abierta: 'Abierta', cerrada: 'Cerrada' };
 
     function lineaEntrega(m) {
-        var e = m.entrega;
-        if (!e) return '';
-        var dias = e.dias || [], fechas = [], areas = {};
-        dias.forEach(function (x) { if (fechas.indexOf(x.fecha) < 0) fechas.push(x.fecha); areas[x.area_id] = true; });
+        var e = m.entrega, puede = puedeAsistente(m);
+        if (!e && !puede) return '';
+        var fechas = [], areas = {};
+        ((e && e.dias) || []).forEach(function (x) { if (fechas.indexOf(x.fecha) < 0) fechas.push(x.fecha); areas[x.area_id] = true; });
         fechas.sort();
-        var n = Object.keys(areas).length, txt;
-        if (!fechas.length) txt = 'Entrega sin días programados';
-        else txt = 'Entrega ' + (fechas.length === 1 ? 'el ' + ddmm(fechas[0]) : 'del ' + ddmm(fechas[0]) + ' al ' + ddmm(fechas[fechas.length - 1]))
-            + ' · ' + n + (n === 1 ? ' área' : ' áreas');
-        var est = fechas.length && EST_ENTREGA[e.estado] ? '<b class="p4c-ent-est p4c-ent-est-' + e.estado + '">' + EST_ENTREGA[e.estado] + '</b>' : '';
-        var boton = S.datos.puede_programar_entregas && e.se_cambia
-            ? '<button type="button" class="p4c-btn p4c-btn-mini p4c-btn-ent" data-acc="ent" data-mes="' + m.mes + '" data-anio="' + m.anio + '" aria-label="Días de entrega de ' + esc(nombreMes(m.mes, m.anio)) + '">Entregas</button>' : '';
-        return '<div class="p4c-mes-ent" title="' + esc(e.mensaje) + '"><i class="bi bi-truck" aria-hidden="true"></i>'
-            + '<span class="p4c-mes-ent-txt">' + esc(txt) + est + '</span>' + boton + '</div>';
+        var n = Object.keys(areas).length;
+        var txt = !e ? 'Sin programar' : !fechas.length ? 'Entrega sin días'
+            : 'Entrega ' + (fechas.length === 1 ? 'el ' + ddmm(fechas[0]) : 'del ' + ddmm(fechas[0]) + ' al ' + ddmm(fechas[fechas.length - 1])) + ' · ' + n + (n === 1 ? ' área' : ' áreas');
+        var est = e && fechas.length && EST_ENTREGA[e.estado] && e.estado !== 'por_empezar' ? '<b class="p4c-ent-est p4c-ent-est-' + e.estado + '">' + EST_ENTREGA[e.estado] + '</b>' : '';
+        var prog = e ? estadoProgramacion(m) : null;
+        var chip = prog ? '<b class="p4c-prog p4c-prog-' + prog.cls + '">' + (prog.cls === 'listo' ? '<i class="bi bi-check-circle-fill" aria-hidden="true"></i>' : '') + esc(prog.txt) + '</b>' : '';
+        var boton = puede ? '<button type="button" class="p4c-btn p4c-btn-mini' + (prog && prog.cls === 'listo' ? '' : ' p4c-btn-pri') + '" data-acc="asis" data-mes="' + m.mes + '" data-anio="' + m.anio + '">'
+            + (prog && prog.cls === 'listo' ? 'Cambiar' : 'Programar mes') + '</button>' : '';
+        return '<div class="p4c-mes-ent"' + (e ? ' title="' + esc(e.mensaje) + '"' : '') + '><i class="bi bi-truck" aria-hidden="true"></i>'
+            + '<span class="p4c-mes-ent-txt">' + esc(txt) + est + chip + '</span>' + boton + '</div>';
     }
 
     function grilla(mes, anio, propio, editor) {
@@ -240,7 +242,7 @@
         for (var b = 0; b < huecoInicial(mes, anio); b++) h += '<div class="p4c-hueco" aria-hidden="true"></div>';
         for (var d = 1; d <= diasDelMes(mes, anio); d++) {
             var s = iso(anio, mes, d);
-            h += editor === 'ent' ? diaEnt(s) : editor ? diaEditor(s) : diaVista(s, propio);
+            h += editor === 'asis' ? diaAsis(s) : editor ? diaEditor(s) : diaVista(s, propio);
         }
         return h + '</div>';
     }
@@ -510,383 +512,370 @@
         }).catch(function (err) { L.guardando = false; L.error = err.message; repintarPanel(); });
     }
 
-    // ---------- Reglas de entrega (valen para todos los meses) ----------
+    // ---------- Asistente «Programar mes» (07-12-2026): evaluación, entrega por área y revisar, todo de una vez ----------
 
-    function cajaReglas(d) {
-        var r = d.reglas_entrega || {}, op = r.opciones_sin_retirar || {}, od = r.opciones_desde || {};
-        var boton = d.puede_programar_entregas
-            ? '<button type="button" class="p4c-btn p4c-btn-mini' + (r.completas ? '' : ' p4c-btn-pri') + '" data-acc="reglas">' + (r.completas ? 'Cambiar reglas' : 'Configurar reglas') + '</button>' : '';
-        if (!r.completas) {
-            return '<section class="p4c-rc p4c-rc-falta" aria-label="Reglas de entrega"><i class="bi bi-exclamation-circle p4c-rc-ico" aria-hidden="true"></i>'
-                + '<div class="p4c-rc-txt"><b>Falta configurar las reglas de entrega</b><span>Mientras tanto, se entrega como antes: cualquier día y sin cierre.</span></div>' + boton + '</section>';
-        }
-        var pil = function (t) { return '<span class="p4c-rc-pil">' + esc(t) + '</span>'; };
-        return '<section class="p4c-rc" aria-label="Reglas de entrega"><i class="bi bi-truck p4c-rc-ico" aria-hidden="true"></i>'
-            + '<div class="p4c-rc-txt"><b>Reglas de entrega</b><span class="p4c-rc-pils">'
-            + pil(r.horas + (r.horas === 1 ? ' hora' : ' horas') + ' después del último día programado')
-            + pil('Quien no retiró: ' + (op[r.sin_retirar] || '').toLowerCase())
-            + pil(od[r.desde] || '') + '</span></div>' + boton + '</section>';
-    }
+    var PASOS = ['Evaluación', 'Entrega por área', 'Revisar y guardar'];
 
-    function abrirReglas() {
-        var r = S.datos.reglas_entrega || {};
-        cerrarTodo();
-        S.panel = 'reglas';
-        S.reg = { horas: r.horas == null ? '' : String(r.horas), sin_retirar: r.sin_retirar || '', desde: r.desde || '', error: '', guardando: false };
-        repintarPanel('#p4c-reg-tit');
-        llevarAlPanel();
-    }
-
-    function radios(campo, opciones, valor) {
-        return Object.keys(opciones || {}).map(function (k) {
-            return '<label class="p4c-radio"><input type="radio" name="p4c-' + campo + '" value="' + esc(k) + '" data-regla="' + campo + '"'
-                + (valor === k ? ' checked' : '') + '>' + esc(opciones[k]) + '</label>';
-        }).join('');
-    }
-
-    // El último día programado más cercano que todavía no se cierra, para el ejemplo (si no hay, hoy)
-    function ultimoDiaDeEjemplo() {
-        var ms = (S.datos.meses || []).filter(function (m) { return m.entrega && m.entrega.dias && m.entrega.dias.length && m.entrega.estado !== 'cerrada'; });
-        if (!ms.length) return S.datos.hoy;
-        var fs = ms[0].entrega.dias.map(function (x) { return x.fecha; }).sort();
-        return fs[fs.length - 1];
-    }
-
-    function ejemploReglas() {
-        var h = String(S.reg.horas).trim();
-        if (!/^\d+$/.test(h)) return '';
-        var u = ultimoDiaDeEjemplo();
-        return '<div class="p4c-res p4c-res-txt">Con ' + (+h) + (+h === 1 ? ' hora' : ' horas') + ': si el último día programado es el '
-            + esc(fechaLarga(u)) + ', la entrega se cierra ' + esc(textoCierre(u, +h)) + '.</div>';
-    }
-
-    function reglasIncompletas() {
-        var R = S.reg;
-        return R.guardando || String(R.horas).trim() === '' || !R.sin_retirar || !R.desde;
-    }
-
-    // Al escribir las horas solo cambian el ejemplo y el botón: el campo no se redibuja (no pierde el foco)
-    function alEscribirHoras(valor) {
-        S.reg.horas = valor;
-        S.reg.error = '';
-        var ej = document.getElementById('p4c-reg-ej'), b = document.querySelector('[data-acc="reglas-guardar"]');
-        if (ej) ej.innerHTML = ejemploReglas();
-        if (b) b.disabled = reglasIncompletas();
-    }
-
-    function panelReglas() {
-        var R = S.reg, r = S.datos.reglas_entrega || {}, op = r.opciones_sin_retirar || {};
-        return '<div class="p4c-panel" role="region" aria-labelledby="p4c-reg-tit">'
-            + '<div class="p4c-panel-cab"><h4 class="p4c-panel-tit" id="p4c-reg-tit" tabindex="-1">Reglas de entrega</h4>'
-            + '<button type="button" class="p4c-x" data-acc="cerrar" aria-label="Cerrar sin guardar"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>'
-            + '<div class="p4c-lote">'
-            + '<label class="p4c-campo p4c-campo-horas">Cuántas horas dura la entrega después de que termina el último día programado'
-            + '<span class="p4c-par"><input type="number" min="0" step="1" inputmode="numeric" class="p4c-inp p4c-inp-dia" data-regla="horas" value="' + esc(R.horas) + '">horas</span></label>'
-            + '<div id="p4c-reg-ej" aria-live="polite">' + ejemploReglas() + '</div>'
-            + '<fieldset class="p4c-modo"><legend>Cuando se cierra la entrega, quien pidió y no retiró</legend>' + radios('sin_retirar', op, R.sin_retirar) + '</fieldset>'
-            + '<fieldset class="p4c-modo"><legend>Desde cuándo se puede entregar</legend>' + radios('desde', r.opciones_desde, R.desde) + '</fieldset>'
-            + '<ul class="p4c-reglas"><li>Valen para todos los meses, también los que ya se entregaron. Por ejemplo, si se cambia «' + esc(op.pierde || '') + '» por «'
-            + esc(op.despues || '') + '», en un mes ya cerrado se vuelve a poder entregar, y queda como fuera de plazo.</li>'
-            + '<li>Quien se dio de baja o no tiene área sigue el mismo cierre.</li>'
-            + '<li>Mientras falte una regla, o un mes no tenga días de entrega, se entrega como antes: cualquier día y sin cierre.</li></ul>'
-            + (R.error ? '<div class="p4c-err" role="alert">' + esc(R.error) + '</div>' : '')
-            + '<div class="p4c-botones"><span class="p4c-esp"></span><button type="button" class="p4c-btn" data-acc="cerrar">Cancelar</button>'
-            + '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="reglas-guardar"' + (reglasIncompletas() ? ' disabled' : '') + '>'
-            + (R.guardando ? 'Guardando…' : 'Guardar reglas') + '</button></div>'
-            + '</div></div>';
-    }
-
-    function guardarReglas() {
-        var R = S.reg;
-        if (!R || R.guardando) return;
-        R.guardando = true;
-        R.error = '';
-        repintarPanel();
-        api('/api/productos-4/entregas/reglas', 'PUT', { horas: String(R.horas).trim(), sin_retirar: R.sin_retirar, desde: R.desde }).then(function (r) {
-            aviso(r.message || 'Listo. Reglas guardadas.');
-            cerrarTodo();
-            return alGuardar();
-        }).catch(function (err) { R.guardando = false; R.error = err.message; repintarPanel(); });
-    }
-
-    // ---------- Días de entrega de un mes, por área ----------
-
+    // Las áreas que se programan: las del bono con personas activas, más las que ya tienen días guardados en el mes
     function areasDelMes(m) {
-        var lista = ((S.datos.areas_entrega) || []).map(function (a) { return { id: a.id, nombre: a.nombre }; });
+        var lista = ((S.datos.areas_entrega) || []).map(function (a) { return { id: a.id, nombre: a.nombre, personas: a.personas }; });
         var ya = {};
         lista.forEach(function (a) { ya[a.id] = true; });
-        ((m.entrega && m.entrega.dias) || []).forEach(function (x) {
-            if (!ya[x.area_id]) { ya[x.area_id] = true; lista.push({ id: x.area_id, nombre: x.area }); }
+        ((m && m.entrega && m.entrega.dias) || []).forEach(function (x) {
+            if (!ya[x.area_id]) { ya[x.area_id] = true; lista.push({ id: x.area_id, nombre: x.area, personas: null }); }
         });
         return lista;
     }
 
-    function abrirEnt(mes, anio) {
+    // Los días guardados de cada área como rango (del primero al último)
+    function rangosGuardados(m) {
+        var r = {};
+        ((m && m.entrega && m.entrega.dias) || []).forEach(function (x) {
+            var a = r[x.area_id] || (r[x.area_id] = { desde: x.fecha, hasta: x.fecha });
+            if (x.fecha < a.desde) a.desde = x.fecha;
+            if (x.fecha > a.hasta) a.hasta = x.fecha;
+        });
+        return r;
+    }
+
+    // Cómo va la programación del mes, para su tarjeta: «Listo» o lo que falta
+    function estadoProgramacion(m) {
+        var e = m.entrega;
+        if (!e || e.estado === 'cerrada') return null;
+        var con = rangosGuardados(m);
+        var faltan = ((S.datos.areas_entrega) || []).filter(function (a) { return !con[a.id]; }).length;
+        if (!(e.dias || []).length) return { cls: 'falta', txt: 'Falta la entrega' };
+        if (faltan) return { cls: 'falta', txt: 'Falta: ' + faltan + (faltan === 1 ? ' área' : ' áreas') };
+        if (!(S.datos.reglas_entrega || {}).completas) return { cls: 'falta', txt: 'Falta: quien no retiró' };
+        return { cls: 'listo', txt: 'Listo' };
+    }
+
+    // Se puede abrir el asistente: el mes tiene ciclo y su entrega no se cerró, o todavía se le puede programar el ciclo
+    function puedeAsistente(m) {
+        if (!S.datos.puede_programar_entregas) return false;
+        if (m.origen === 'ciclo') return !!(m.entrega && m.entrega.se_cambia);
+        return !!S.datos.puede_programar && iso(m.anio, m.mes, diasDelMes(m.mes, m.anio)) >= S.datos.hoy;
+    }
+
+    function abrirAsistente(mes, anio) {
         var m = mesDe(mes, anio);
-        if (!m || !m.entrega) return;
-        var areas = areasDelMes(m), sel = {};
-        (m.entrega.dias || []).forEach(function (x) { sel[x.area_id + '|' + x.fecha] = true; });
+        if (!m) return;
+        var ciclo = m.origen === 'ciclo';
+        var r = S.datos.reglas_entrega || {}, ops = Object.keys(r.opciones_sin_retirar || {});
+        var fijoCiclo = ciclo ? !m.cambia_fin || !S.datos.puede_programar : false;
         cerrarTodo();
-        S.panel = 'ent';
-        S.ent = { mes: mes, anio: anio, nombre: m.nombre, fin: m.entrega.fin_evaluacion, areas: areas,
-            area: areas.length ? areas[0].id : null, sel: sel, error: '', guardando: false };
-        repintarPanel('#p4c-ent-tit');
+        S.panel = 'asis';
+        // El ciclo se elige con el mismo editor de «Programar»; si el mes no tiene, parte del 1 al último día
+        S.ed = { mes: mes, anio: anio, ini: ciclo ? m.inicio : iso(anio, mes, 1), fin: ciclo ? m.fin : iso(anio, mes, diasDelMes(mes, anio)),
+            nuevo: !ciclo, fijoIni: ciclo && !m.cambia_inicio, puedeQuitar: false, error: '', guardando: false };
+        var areas = areasDelMes(m), rangos = rangosGuardados(m);
+        Object.keys(rangos).forEach(function (k) { if (rangos[k].desde < S.datos.hoy) rangos[k].fijo = true; });
+        // Parte por la primera área que todavía no tiene días (si todas tienen, por la primera)
+        var sinDias = areas.filter(function (a) { return !rangos[a.id]; })[0] || areas[0];
+        S.as = { mes: mes, anio: anio, nombre: nombreMes(mes, anio), paso: 1, fijoCiclo: fijoCiclo, areas: areas,
+            rangos: rangos, area: sinDias ? sinDias.id : null, aviso: '',
+            sin_retirar: r.sin_retirar || ops[0] || '', res: null, error: '', revisando: false, guardando: false };
+        repintarPanel('#p4w-tit');
         llevarAlPanel();
     }
 
-    function bloqueoEnt(s) {
-        if (s <= S.ent.fin) return 'es parte de la evaluación';
+    function cicloListo() {
+        return !!(S.ed && S.ed.ini && S.ed.fin && S.ed.ini <= S.ed.fin && !cruceDeLaEleccion());
+    }
+
+    function esperandoUltimo() {
+        var A = S.as;
+        return Object.keys(A.rangos).some(function (k) { return !A.rangos[k].hasta; });
+    }
+
+    function irAPaso(n) {
+        var A = S.as;
+        if (n === A.paso || n < 1 || n > 3) return;
+        if (n >= 2 && !cicloListo()) return;
+        if (n === 3 && esperandoUltimo()) return;
+        A.paso = n;
+        A.error = '';
+        A.aviso = '';
+        if (n === 3) return revisar();
+        repintarPanel('#p4w-tit');
+    }
+
+    function pasos() {
+        var A = S.as;
+        return '<ol class="p4w-pasos">' + PASOS.map(function (t, i) {
+            var n = i + 1, cls = n === A.paso ? ' p4w-actual' : n < A.paso ? ' p4w-hecho' : '';
+            var puede = n < A.paso || (n === 2 && cicloListo()) || (n === 3 && cicloListo() && !esperandoUltimo());
+            return '<li class="p4w-paso' + cls + '"' + (n === A.paso ? ' aria-current="step"' : '') + '>'
+                + '<button type="button" data-acc="asis-paso" data-paso="' + n + '"' + (puede && n !== A.paso ? '' : ' disabled') + '>'
+                + '<b class="p4w-num" aria-hidden="true">' + (n < A.paso ? '<i class="bi bi-check-lg"></i>' : n) + '</b>'
+                + '<span><small>Paso ' + n + '</small>' + esc(t) + '</span></button></li>';
+        }).join('') + '</ol>';
+    }
+
+    function panelAsistente() {
+        var A = S.as, cuerpo = A.paso === 1 ? pasoEvaluacion() : A.paso === 2 ? pasoEntrega() : pasoRevisar();
+        return '<div class="p4c-panel p4w" role="region" aria-labelledby="p4w-tit">'
+            + '<div class="p4c-panel-cab"><h4 class="p4c-panel-tit" id="p4w-tit" tabindex="-1">Programar ' + esc(A.nombre) + '</h4>'
+            + '<button type="button" class="p4c-x" data-acc="cerrar" aria-label="Cerrar sin guardar"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>'
+            + pasos() + cuerpo + '</div>';
+    }
+
+    // Paso 1: los días que se evalúan
+    function pasoEvaluacion() {
+        var A = S.as, e = S.ed;
+        var botones = '<div class="p4c-botones"><span class="p4c-esp"></span><button type="button" class="p4c-btn" data-acc="cerrar">Cancelar</button>'
+            + '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="asis-sig"' + (cicloListo() ? '' : ' disabled') + '>Siguiente: entrega por área<i class="bi bi-arrow-right" aria-hidden="true"></i></button></div>';
+        if (A.fijoCiclo) {
+            var m = mesDe(A.mes, A.anio);
+            var porque = !m.cambia_fin ? 'Su elección ya se cerró: estos días no se cambian.'
+                : 'Para cambiar estos días se necesita el permiso «Calendario» de 4 Productos.';
+            return '<div class="p4w-cuerpo"><div class="p4w-fijo">'
+                + '<div class="p4c-res"><div class="p4c-res-rango"><small>Se evalúa desde el</small>' + esc(corto(e.ini, e.anio))
+                + '<small>hasta el</small>' + esc(corto(e.fin, e.anio)) + '</div><div class="p4c-res-dias">' + cuantos(e.ini, e.fin) + ' días</div></div>'
+                + '<p class="p4c-ayuda">' + esc(porque) + '</p></div>' + botones + '</div>';
+        }
+        var meses = [anterior(e.mes, e.anio), [e.mes, e.anio], siguiente(e.mes, e.anio)];
+        var resumen = e.ini && e.fin
+            ? '<div class="p4c-res"><div class="p4c-res-rango"><small>Se evalúa desde el</small>' + esc(corto(e.ini, e.anio))
+                + '<small>hasta el</small>' + esc(corto(e.fin, e.anio)) + '</div><div class="p4c-res-dias">' + cuantos(e.ini, e.fin) + ' días</div></div>'
+            : '<div class="p4c-res p4c-res-vacio">' + (e.ini ? 'Ahora elija el último día.' : 'Haga clic en el primer día y después en el último.') + '</div>';
+        var cruce = cruceDeLaEleccion();
+        return '<div class="p4w-cuerpo"><p class="p4c-ayuda p4w-intro">Qué días cuentan para el beneficio de ' + esc(A.nombre) + '. '
+            + (e.nuevo ? 'Viene marcado del 1 al último día del mes; si es otro tramo, haga clic en el primer día y después en el último.'
+                : e.fijoIni ? 'Ya empezó: solo se puede mover su último día, de hoy en adelante.' : 'Para cambiarlo, haga clic en el primer día y después en el último.') + '</p>'
+            + '<div class="p4c-ed"><div class="p4c-ed-meses">'
+            + meses.map(function (x) {
+                return '<div class="p4c-ed-mes' + (x[0] === e.mes && x[1] === e.anio ? ' p4c-ed-mes-propio' : '') + '"><div class="p4c-ed-mes-nom">' + nombreMes(x[0], x[1]) + '</div>' + grilla(x[0], x[1], null, true) + '</div>';
+            }).join('')
+            + '</div><div class="p4c-ed-lado">' + resumen
+            + (e.fijoIni ? '' : '<button type="button" class="p4c-btn p4c-btn-mini" data-acc="mes-completo">Todo ' + MESES[e.mes - 1].toLowerCase() + ' (del 1 al ' + diasDelMes(e.mes, e.anio) + ')</button>')
+            + '<ul class="p4c-reglas"><li>La elección de productos se cierra sola al terminar el último día.</li>'
+            + '<li>Quien pide y después falta queda bloqueado, aunque ya haya pedido.</li></ul>'
+            + (cruce ? '<div class="p4c-err" role="alert">' + esc(cruce) + '</div>' : '')
+            + '</div></div>' + botones + '</div>';
+    }
+
+    // Paso 2: el rango de entrega de cada área (el primer día es el oficial)
+    function bloqueoAsis(s) {
+        if (s <= S.ed.fin) return 'es parte de la evaluación';
         if (s < S.datos.hoy) return 'ya pasó';
         return '';
     }
 
-    function diasDeArea(id) {
-        return Object.keys(S.ent.sel).filter(function (k) { return +k.split('|')[0] === id; })
-            .map(function (k) { return k.split('|')[1]; }).sort();
-    }
+    function enRango(r, s) { return !!(r && r.desde && s >= r.desde && s <= (r.hasta || r.desde)); }
 
-    function fechasDelEditor() {
-        var fs = [];
-        Object.keys(S.ent.sel).forEach(function (k) { var f = k.split('|')[1]; if (fs.indexOf(f) < 0) fs.push(f); });
-        return fs.sort();
-    }
-
-    function diaEnt(s) {
-        var e = S.ent, no = bloqueoEnt(s), cls = 'p4x';
-        var quienes = e.areas.filter(function (a) { return e.sel[a.id + '|' + s]; });
-        var mio = e.area != null && !!e.sel[e.area + '|' + s];
-        if (mio) cls += ' p4x-on ' + colorDe(e.area);
+    function diaAsis(s) {
+        var A = S.as, no = bloqueoAsis(s), cls = 'p4x', r = A.rangos[A.area];
+        var mio = enRango(r, s);
+        if (mio) cls += ' p4x-on ' + colorDe(A.area);
+        if (r && s === r.desde) cls += ' p4x-ini';
+        if (r && s === (r.hasta || r.desde)) cls += ' p4x-fin';
         if (s === S.datos.hoy) cls += ' p4x-hoy';
         if (feriado(s)) cls += ' p4x-fer';
         if (diaSemana(s) === 6) cls += ' p4x-dom';
-        var otros = quienes.filter(function (a) { return a.id !== e.area; });
+        var otros = A.areas.filter(function (a) { return a.id !== A.area && enRango(A.rangos[a.id], s); });
         var puntos = otros.slice(0, 3).map(function (a) { return '<i class="p4x-p ' + colorDe(a.id) + '"></i>'; }).join('')
             + (otros.length > 3 ? '<i class="p4x-mas">+' + (otros.length - 3) + '</i>' : '');
-        var nombres = quienes.map(function (a) { return a.nombre; }).join(', ');
-        var etiqueta = largo(s) + (nombres ? ': entrega de ' + nombres : '') + (no ? ' (' + no + ')' : '') + (feriado(s) ? ', feriado' : '');
-        return '<button type="button" class="' + cls + '" data-acc="ent-dia" data-iso="' + s + '"' + (no || e.area == null ? ' disabled' : '')
-            + ' aria-pressed="' + (mio ? 'true' : 'false') + '" aria-label="' + esc(etiqueta) + '" title="' + esc(ddmmaaaa(s) + (nombres ? ': ' + nombres : '') + (no ? ' (' + no + ')' : '')) + '">'
+        var nombres = A.areas.filter(function (a) { return enRango(A.rangos[a.id], s); }).map(function (a) { return a.nombre; }).join(', ');
+        var f = feriado(s);
+        var etiqueta = largo(s) + (r && s === r.desde ? ', día oficial' : '') + (nombres ? ': entrega de ' + nombres : '')
+            + (no ? ' (' + no + ')' : '') + (f ? ', feriado' + (f.nombre ? ' (' + f.nombre + ')' : '') : '');
+        var fijo = r && r.fijo && s < r.desde;
+        return '<button type="button" class="' + cls + '" data-acc="asis-dia" data-iso="' + s + '"' + (no || fijo || A.area == null ? ' disabled' : '')
+            + ' aria-pressed="' + (mio ? 'true' : 'false') + '" aria-label="' + esc(etiqueta) + '" title="' + esc(ddmmaaaa(s) + (nombres ? ': ' + nombres : '') + (no ? ' (' + no + ')' : '') + (f ? ' · feriado' : '')) + '">'
             + '<span class="p4x-n">' + (+s.slice(8)) + '</span>' + (puntos ? '<span class="p4x-ps" aria-hidden="true">' + puntos + '</span>' : '') + '</button>';
     }
 
-    function textoVentana() {
-        var e = S.ent, r = S.datos.reglas_entrega || {}, fs = fechasDelEditor();
-        if (!r.completas) return { cls: ' p4c-res-aviso', txt: 'Faltan las reglas de entrega: mientras tanto, lo de ' + e.nombre + ' se entrega como antes, cualquier día y sin cierre.' };
-        if (!fs.length) return { cls: ' p4c-res-aviso', txt: 'Sin días de entrega: lo de ' + e.nombre + ' se entrega como antes, cualquier día y sin cierre.' };
-        var desde = r.desde === 'fin_evaluacion' ? sumarDias(e.fin, 1) : fs[0];
-        return { cls: '', txt: 'Se entrega desde el ' + fechaLarga(desde) + ' y se cierra ' + textoCierre(fs[fs.length - 1], r.horas) + '. '
-            + (r.sin_retirar === 'pierde' ? 'Después, quien no retiró lo pierde.' : 'Después se puede entregar igual, y queda como fuera de plazo.') };
+    function textoRango(r) {
+        if (!r || !r.desde) return '';
+        if (!r.hasta) return 'desde el ' + fechaLarga(r.desde) + '…';
+        if (r.hasta === r.desde) return 'el ' + fechaLarga(r.desde);
+        return 'del ' + fechaLarga(r.desde) + ' al ' + fechaLarga(r.hasta);
     }
 
-    function panelEnt() {
-        var e = S.ent, ini = sumarDias(e.fin, 1);
+    function filaArea(a) {
+        var A = S.as, r = A.rangos[a.id], on = a.id === A.area;
+        var estado = r && r.hasta ? esc(textoRango(r)) : r ? 'Falta el último día' : 'Falta';
+        return '<li><button type="button" class="p4w-area ' + colorDe(a.id) + (on ? ' p4w-area-on' : '') + (r && r.hasta ? ' p4w-area-ok' : '') + '" data-acc="asis-area" data-area="' + a.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+            + '<i class="p4c-chip-c" aria-hidden="true"></i><span class="p4w-area-txt"><b>' + esc(a.nombre) + '</b>'
+            + (a.personas != null ? '<small>' + a.personas + (a.personas === 1 ? ' persona' : ' personas') + '</small>' : '') + '</span>'
+            + '<span class="p4w-area-est">' + (r && r.hasta ? '<i class="bi bi-check-circle-fill" aria-hidden="true"></i>' : '') + estado + '</span></button></li>';
+    }
+
+    function ventanaLocal() {
+        var A = S.as, ds = [], hs = [];
+        Object.keys(A.rangos).forEach(function (k) { var r = A.rangos[k]; if (r.desde && r.hasta) { ds.push(r.desde); hs.push(r.hasta); } });
+        if (!ds.length) return null;
+        ds.sort();
+        hs.sort();
+        return { desde: ds[0], hasta: hs[hs.length - 1] };
+    }
+
+    function pasoEntrega() {
+        var A = S.as, ini = sumarDias(S.ed.fin, 1);
         var m1 = [+ini.slice(5, 7), +ini.slice(0, 4)], m2 = siguiente(m1[0], m1[1]);
-        var chips = e.areas.length ? e.areas.map(function (a) {
-            var n = diasDeArea(a.id).length;
-            return '<button type="button" class="p4c-chip ' + colorDe(a.id) + (a.id === e.area ? ' p4c-chip-on' : '') + '" data-acc="ent-area" data-area="' + a.id + '" aria-pressed="' + (a.id === e.area ? 'true' : 'false') + '">'
-                + '<i class="p4c-chip-c" aria-hidden="true"></i>' + esc(a.nombre) + (n ? '<b class="p4c-chip-n"><span class="visually-hidden">: </span>' + n + '<span class="visually-hidden">' + (n === 1 ? ' día' : ' días') + '</span></b>' : '') + '</button>';
-        }).join('') : '<div class="p4c-res p4c-res-vacio">No hay áreas con personas activas a las que se aplique el bono «4 Productos».</div>';
-        var porArea = e.areas.filter(function (a) { return diasDeArea(a.id).length; }).map(function (a) {
-            return '<li><i class="p4c-chip-c ' + colorDe(a.id) + '" aria-hidden="true"></i><b>' + esc(a.nombre) + '</b><small>'
-                + diasDeArea(a.id).map(function (f) { return esc(fechaLarga(f)); }).join(', ') + '</small></li>';
-        }).join('');
-        var v = textoVentana(), actual = e.areas.filter(function (a) { return a.id === e.area; })[0];
-        var hayMios = e.area != null && diasDeArea(e.area).some(function (f) { return !bloqueoEnt(f); });
-        return '<div class="p4c-panel" role="region" aria-labelledby="p4c-ent-tit">'
-            + '<div class="p4c-panel-cab"><h4 class="p4c-panel-tit" id="p4c-ent-tit" tabindex="-1">Días de entrega de ' + esc(e.nombre) + '</h4>'
-            + '<button type="button" class="p4c-x" data-acc="cerrar" aria-label="Cerrar sin guardar"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>'
-            + '<p class="p4c-ayuda p4c-ent-intro">La evaluación de ' + esc(e.nombre) + ' termina el ' + esc(fechaLarga(e.fin)) + ': la entrega va después. Elija un área y marque sus días; un clic de nuevo lo quita.</p>'
-            + '<div class="p4c-chips" role="group" aria-label="Área que se programa">' + chips + '</div>'
-            + '<div class="p4c-ed"><div class="p4c-ent-meses">'
+        var actual = A.areas.filter(function (a) { return a.id === A.area; })[0], r = actual ? A.rangos[actual.id] : null;
+        var listas = A.areas.filter(function (a) { return A.rangos[a.id] && A.rangos[a.id].hasta; }).length;
+        var v = ventanaLocal();
+        var lado = !A.areas.length ? '<div class="p4c-res p4c-res-vacio">No hay áreas con personas activas a las que se aplique el bono «4 Productos».</div>'
+            : '<ul class="p4w-areas" aria-label="Áreas">' + A.areas.map(filaArea).join('') + '</ul>';
+        var guia = actual ? (r && !r.hasta ? 'Ahora el último día de ' + actual.nombre + '. Si es un solo día, haga clic de nuevo en el mismo.'
+            : r && r.fijo ? 'La entrega de ' + actual.nombre + ' ya empezó: solo se puede mover su último día.'
+            : r && r.hasta && listas === A.areas.length ? 'Todas las áreas tienen sus días: siga con «Siguiente: revisar». Para cambiar los de '
+                + actual.nombre + ', haga clic en su nuevo primer día y después en el último.'
+            : r && r.hasta ? 'Para cambiar los días de ' + actual.nombre + ', haga clic en su nuevo primer día y después en el último.'
+            : 'Haga clic en el primer día de ' + actual.nombre + ' (el día oficial) y después en el último.') : '';
+        var acciones = '';
+        if (actual && r && r.hasta && A.areas.length > 1) acciones += '<button type="button" class="p4c-btn p4c-btn-mini p4c-btn-largo" data-acc="asis-todas">Mismos días para todas las áreas</button>';
+        if (actual && r && !r.fijo) acciones += '<button type="button" class="p4c-btn p4c-btn-mini p4c-btn-borra" data-acc="asis-quitar">Quitar los días de ' + esc(actual.nombre) + '</button>';
+        return '<div class="p4w-cuerpo"><p class="p4c-ayuda p4w-intro">La evaluación de ' + esc(A.nombre) + ' termina el ' + esc(fechaLarga(S.ed.fin))
+            + ': la entrega va después. Elija un área y marque su primer día (el día oficial, cuando empieza su entrega) y su último día.</p>'
+            + '<div class="p4w-ent"><div class="p4w-ent-lado">' + lado
+            + '<div class="p4w-cuenta">' + listas + ' de ' + A.areas.length + (A.areas.length === 1 ? ' área lista' : ' áreas listas') + '</div></div>'
+            + '<div class="p4w-ent-cal"><div class="p4w-guia" aria-live="polite">' + (A.aviso ? '<b>' + esc(A.aviso) + '</b> ' : '') + esc(guia) + '</div>'
+            + '<div class="p4c-ent-meses">'
             + [m1, m2].map(function (x) {
-                return '<div class="p4c-ed-mes"><div class="p4c-ed-mes-nom">' + nombreMes(x[0], x[1]) + '</div>' + grilla(x[0], x[1], null, 'ent') + '</div>';
-            }).join('')
-            + '</div><div class="p4c-ed-lado">'
-            + '<div class="p4c-res p4c-res-txt' + v.cls + '">' + esc(v.txt) + '</div>'
-            + (porArea ? '<ul class="p4c-ent-lista">' + porArea + '</ul>' : '')
-            + (actual && hayMios && e.areas.length > 1 ? '<button type="button" class="p4c-btn p4c-btn-mini p4c-btn-largo" data-acc="ent-todas">Mismos días de ' + esc(actual.nombre) + ' para todas las áreas</button>' : '')
-            + '<ul class="p4c-reglas"><li>El día del área es para organizarse: una persona de otra área igual puede recibir ese día.</li>'
-            + '<li>Los días que ya pasaron no se cambian.</li></ul>'
-            + (e.error ? '<div class="p4c-err" role="alert">' + esc(e.error) + '</div>' : '')
-            + '<div class="p4c-botones">'
-            + (fechasDelEditor().some(function (f) { return !bloqueoEnt(f); }) ? '<button type="button" class="p4c-btn p4c-btn-borra" data-acc="ent-vaciar">Quitar todos</button>' : '')
+                return '<div class="p4c-ed-mes"><div class="p4c-ed-mes-nom">' + nombreMes(x[0], x[1]) + '</div>' + grilla(x[0], x[1], null, 'asis') + '</div>';
+            }).join('') + '</div>'
+            + (acciones ? '<div class="p4w-acciones">' + acciones + '</div>' : '')
+            + (v ? '<div class="p4c-res p4c-res-txt">La entrega empieza el ' + esc(fechaLarga(v.desde)) + ' y se cierra al terminar el ' + esc(fechaLarga(v.hasta))
+                + '. Cualquiera puede retirar en cualquiera de esos días.</div>' : '')
+            + '</div></div>'
+            + '<div class="p4c-botones"><button type="button" class="p4c-btn" data-acc="asis-atras"><i class="bi bi-arrow-left" aria-hidden="true"></i>Atrás</button>'
             + '<span class="p4c-esp"></span><button type="button" class="p4c-btn" data-acc="cerrar">Cancelar</button>'
-            + '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="ent-guardar"' + (e.guardando ? ' disabled' : '') + '>' + (e.guardando ? 'Guardando…' : 'Guardar días') + '</button></div>'
-            + '</div></div></div>';
+            + '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="asis-sig"' + (esperandoUltimo() ? ' disabled' : '') + '>Siguiente: revisar<i class="bi bi-arrow-right" aria-hidden="true"></i></button></div></div>';
     }
 
-    function tocarDiaEnt(s) {
-        var e = S.ent;
-        if (e.area == null || bloqueoEnt(s)) return;
-        var k = e.area + '|' + s;
-        if (e.sel[k]) delete e.sel[k]; else e.sel[k] = true;
-        e.error = '';
-        repintarPanel('[data-acc="ent-dia"][data-iso="' + s + '"]');
+    function siguienteSinRango() {
+        var A = S.as, i0 = 0;
+        A.areas.forEach(function (a, i) { if (a.id === A.area) i0 = i; });
+        for (var k = 1; k <= A.areas.length; k++) {
+            var a = A.areas[(i0 + k) % A.areas.length];
+            if (!(A.rangos[a.id] && A.rangos[a.id].hasta)) return a;
+        }
+        return null;
+    }
+
+    function tocarDiaAsis(s) {
+        var A = S.as, r = A.rangos[A.area];
+        if (A.area == null || bloqueoAsis(s)) return;
+        A.aviso = '';
+        if (r && r.fijo) {
+            if (s < r.desde) return;
+            r.hasta = s;
+        } else if (!r || r.hasta) {
+            A.rangos[A.area] = { desde: s, hasta: null };
+        } else if (s < r.desde) {
+            r.desde = s;
+        } else {
+            r.hasta = s;
+        }
+        r = A.rangos[A.area];
+        if (r.hasta) {
+            var nombre = (A.areas.filter(function (a) { return a.id === A.area; })[0] || {}).nombre || '';
+            var otra = siguienteSinRango();
+            A.aviso = nombre + ': ' + textoRango(r) + '.';
+            if (otra) A.area = otra.id;
+        }
+        repintarPanel('[data-acc="asis-dia"][data-iso="' + s + '"]');
     }
 
     function mismosDiasParaTodas() {
-        var e = S.ent, base = diasDeArea(e.area).filter(function (f) { return !bloqueoEnt(f); });
-        e.areas.forEach(function (a) {
-            if (a.id === e.area) return;
-            diasDeArea(a.id).forEach(function (f) { if (!bloqueoEnt(f)) delete e.sel[a.id + '|' + f]; });
-            base.forEach(function (f) { e.sel[a.id + '|' + f] = true; });
+        var A = S.as, base = A.rangos[A.area];
+        if (!base || !base.hasta) return;
+        A.areas.forEach(function (a) {
+            var r = A.rangos[a.id];
+            if (a.id === A.area || (r && r.fijo)) return;
+            A.rangos[a.id] = { desde: base.desde, hasta: base.hasta };
         });
-        e.error = '';
-        repintarPanel('[data-acc="ent-guardar"]');
+        A.aviso = 'Todas las áreas: ' + textoRango(base) + '.';
+        repintarPanel('[data-acc="asis-sig"]');
     }
 
-    function vaciarEnt() {
-        var e = S.ent;
-        Object.keys(e.sel).forEach(function (k) { if (!bloqueoEnt(k.split('|')[1])) delete e.sel[k]; });
-        e.error = '';
-        repintarPanel('[data-acc="ent-guardar"]');
+    function quitarRango() {
+        var A = S.as;
+        delete A.rangos[A.area];
+        A.aviso = '';
+        repintarPanel('[data-acc="asis-area"][data-area="' + A.area + '"]');
     }
 
-    function guardarEnt() {
-        var e = S.ent;
-        if (!e || e.guardando) return;
-        e.guardando = true;
-        e.error = '';
+    // Paso 3: el servidor revisa todo (ensayo) y muestra cómo queda; nada se guarda hasta «Guardar todo»
+    function pedidoAsistente(ensayo) {
+        var A = S.as;
+        return { fecha_inicio: S.ed.ini, fecha_fin: S.ed.fin, sin_retirar: A.sin_retirar, ensayo: ensayo,
+            rangos: Object.keys(A.rangos).filter(function (k) { return A.rangos[k].desde && A.rangos[k].hasta; })
+                .map(function (k) { return { area_id: +k, desde: A.rangos[k].desde, hasta: A.rangos[k].hasta }; }) };
+    }
+
+    function revisar() {
+        var A = S.as;
+        A.revisando = true;
+        A.res = null;
+        A.error = '';
         repintarPanel();
-        var dias = Object.keys(e.sel).map(function (k) { var p = k.split('|'); return { area_id: +p[0], fecha: p[1] }; });
-        api('/api/productos-4/entregas/dias/' + e.anio + '/' + e.mes, 'PUT', { dias: dias }).then(function (r) {
-            aviso(r.message || 'Listo. Días de entrega guardados.');
-            cerrarTodo();
-            return alGuardar();
-        }).catch(function (err) { e.guardando = false; e.error = err.message; repintarPanel(); });
+        api('/api/productos-4/entregas/mes/' + A.anio + '/' + A.mes, 'PUT', pedidoAsistente(true)).then(function (r) {
+            A.revisando = false;
+            A.res = r;
+            repintarPanel('#p4w-tit');
+        }).catch(function (err) { A.revisando = false; A.error = err.message; repintarPanel('#p4w-tit'); });
     }
 
-    // ---------- Días de entrega de varios meses (mismo día de la semana por área) ----------
-
-    function abrirLoteEnt() {
-        var ms = (S.datos.meses || []).filter(function (x) { return x.entrega && !(x.entrega.dias || []).length && x.entrega.se_cambia; });
-        var hoy = S.datos.hoy, m = ms.length ? ms[0].mes : +hoy.slice(5, 7), a = ms.length ? ms[0].anio : +hoy.slice(0, 4);
-        cerrarTodo();
-        S.panel = 'lent';
-        S.lent = { dm: m, da: a, hm: m, ha: a, pat: {}, res: null, error: '', guardando: false };
-        repintarPanel('#p4c-lent-tit');
-        llevarAlPanel();
-    }
-
-    function selMesEnt(campo, valor) { return selMes(campo, valor).replace('data-lote=', 'data-lent='); }
-    function selAnioEnt(campo, valor) { return selAnio(campo, valor).replace('data-lote=', 'data-lent='); }
-
-    function tablaPatron() {
-        var L = S.lent, areas = S.datos.areas_entrega || [], ds = S.datos.dias_semana || [];
-        if (!areas.length) return '<div class="p4c-res p4c-res-vacio">No hay áreas con personas activas a las que se aplique el bono «4 Productos».</div>';
-        var h = '<div class="p4c-pat-caja"><table class="p4c-pat"><caption class="visually-hidden">Día de la semana de entrega de cada área</caption><thead><tr><th scope="col">Área</th>';
-        DIAS.forEach(function (d, i) {
-            h += '<th scope="col"><button type="button" class="p4c-pat-col" data-acc="lent-col" data-dsem="' + i + '" aria-label="' + esc((ds[i] || '') + ' para todas las áreas') + '" title="' + esc((ds[i] || '') + ' para todas las áreas') + '">' + d + '</button></th>';
-        });
-        h += '</tr></thead><tbody>';
-        areas.forEach(function (a) {
-            var mis = L.pat[a.id] || [];
-            h += '<tr><th scope="row"><i class="p4c-chip-c ' + colorDe(a.id) + '" aria-hidden="true"></i>' + esc(a.nombre) + '</th>';
-            DIAS.forEach(function (d, i) {
-                var on = mis.indexOf(i) >= 0;
-                h += '<td><button type="button" class="p4c-pat-dia' + (on ? ' p4c-pat-on ' + colorDe(a.id) : '') + '" data-acc="lent-dia" data-area="' + a.id + '" data-dsem="' + i + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(a.nombre + ': ' + (ds[i] || '')) + '">' + d + '</button></td>';
-            });
-            h += '</tr>';
-        });
-        return h + '</tbody></table></div>';
-    }
-
-    function panelLoteEnt() {
-        var L = S.lent, res = L.res, lista = '';
-        if (res) {
-            lista = '<div class="p4c-lote-res">'
-                + (res.nuevos.length ? '<div class="p4c-lote-col"><div class="p4c-lote-col-tit">Se programan (' + res.nuevos.length + ')</div><ul>'
-                    + res.nuevos.map(function (n) {
-                        var porDia = {}, orden = [];
-                        n.dias.forEach(function (x) { if (!porDia[x.fecha]) { porDia[x.fecha] = { areas: [], feriado: x.feriado }; orden.push(x.fecha); } porDia[x.fecha].areas.push(x.area); });
-                        return '<li><b>' + esc(n.nombre) + '</b>' + orden.map(function (f) {
-                            var d = porDia[f];
-                            return '<small>' + esc(fechaLarga(f) + ': ' + d.areas.join(', ')) + '</small>'
-                                + (d.feriado != null ? '<small class="p4c-fer-aviso">Es feriado' + (d.feriado ? ' (' + esc(d.feriado) + ')' : '') + ': revíselo después en «Entregas» del mes.</small>' : '');
-                        }).join('') + '</li>';
-                    }).join('')
-                    + '</ul></div>' : '<div class="p4c-lote-col"><div class="p4c-lote-col-tit">No hay meses nuevos que programar</div></div>')
-                + (res.omitidos.length ? '<div class="p4c-lote-col"><div class="p4c-lote-col-tit">No se programan (' + res.omitidos.length + ')</div><ul>'
-                    + res.omitidos.map(function (n) { return '<li><b>' + esc(n.nombre) + '</b><small>' + esc(n.motivo) + '</small></li>'; }).join('')
-                    + '</ul></div>' : '')
-                + '</div>';
+    function pasoRevisar() {
+        var A = S.as, res = A.res, ops = (S.datos.reglas_entrega || {}).opciones_sin_retirar || {};
+        var atras = '<button type="button" class="p4c-btn" data-acc="asis-atras"><i class="bi bi-arrow-left" aria-hidden="true"></i>Atrás</button>';
+        if (A.revisando) return '<div class="p4w-cuerpo"><div class="p4c-cargando" role="status">Revisando…</div></div>';
+        if (!res) {
+            return '<div class="p4w-cuerpo"><div class="p4c-err" role="alert">' + esc(A.error || 'No se pudo revisar.') + '</div>'
+                + '<div class="p4c-botones">' + atras + '<span class="p4c-esp"></span><button type="button" class="p4c-btn" data-acc="cerrar">Cancelar</button></div></div>';
         }
-        var hayPatron = Object.keys(L.pat).some(function (k) { return L.pat[k].length; });
-        return '<div class="p4c-panel" role="region" aria-labelledby="p4c-lent-tit">'
-            + '<div class="p4c-panel-cab"><h4 class="p4c-panel-tit" id="p4c-lent-tit" tabindex="-1">Días de entrega de varios meses</h4>'
-            + '<button type="button" class="p4c-x" data-acc="cerrar" aria-label="Cerrar sin guardar"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>'
-            + '<div class="p4c-lote">'
-            + '<div class="p4c-lote-fila"><div class="p4c-campo">Desde<div class="p4c-par">' + selMesEnt('dm', L.dm) + selAnioEnt('da', L.da) + '</div></div>'
-            + '<div class="p4c-campo">Hasta<div class="p4c-par">' + selMesEnt('hm', L.hm) + selAnioEnt('ha', L.ha) + '</div></div></div>'
-            + tablaPatron()
-            + '<small class="p4c-ayuda">En cada mes se usa el primer día elegido de la semana que viene después de que termina su evaluación. Los meses sin ciclo o que ya tienen sus días quedan como están. Primero se ve cómo queda; nada se guarda hasta confirmar.</small>'
-            + lista
-            + (L.error ? '<div class="p4c-err" role="alert">' + esc(L.error) + '</div>' : '')
-            + '<div class="p4c-botones"><span class="p4c-esp"></span><button type="button" class="p4c-btn" data-acc="cerrar">Cancelar</button>'
-            + (res && res.nuevos.length
-                ? '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="lent-guardar"' + (L.guardando ? ' disabled' : '') + '>' + (L.guardando ? 'Guardando…' : 'Guardar ' + res.nuevos.length + (res.nuevos.length === 1 ? ' mes' : ' meses')) + '</button>'
-                : '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="lent-ver"' + (hayPatron && !L.guardando ? '' : ' disabled') + '>Ver cómo queda</button>')
-            + '</div></div></div>';
+        var filas = res.rangos.map(function (r) {
+            return '<tr><th scope="row"><i class="p4c-chip-c ' + colorDe(r.area_id) + '" aria-hidden="true"></i>' + esc(r.area) + '</th>'
+                + '<td><b>' + esc(r.desde_texto) + '</b></td><td>' + esc(r.desde === r.hasta ? '—' : r.hasta_texto) + '</td><td class="p4w-num-c">' + r.dias + '</td></tr>'
+                + (r.feriados.length ? '<tr class="p4w-fer"><td colspan="4"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>'
+                    + esc(r.feriados.map(function (f) { return ddmmaaaa(f.fecha) + ' es feriado' + (f.nombre ? ' (' + f.nombre + ')' : ''); }).join('; ')) + '</td></tr>' : '');
+        }).join('');
+        var radios = Object.keys(ops).map(function (k) {
+            return '<label class="p4c-radio"><input type="radio" name="p4w-sin-retirar" value="' + esc(k) + '" data-asis="sin_retirar"'
+                + (A.sin_retirar === k ? ' checked' : '') + '>' + esc(ops[k]) + '</label>';
+        }).join('');
+        var despues = A.sin_retirar === 'despues' ? 'Después del cierre se le puede entregar igual, y queda como «Fuera de plazo».'
+            : 'Después del cierre, quien no retiró lo pierde: ya no se le entrega ni se puede deshacer una entrega.';
+        return '<div class="p4w-cuerpo p4w-revisar">'
+            + '<section class="p4w-bloque"><h5>Se evalúa</h5><p>Del <b>' + esc(res.inicio_texto) + '</b> al <b>' + esc(res.fin_texto) + '</b> · ' + cuantos(res.inicio, res.fin) + ' días'
+            + (res.cambia_ciclo ? '' : ' <small class="p4w-igual">(como estaba)</small>') + '</p></section>'
+            + '<section class="p4w-bloque"><h5>Entrega por área</h5>'
+            + (res.rangos.length
+                ? '<div class="p4w-tabla-caja"><table class="p4w-tabla"><thead><tr><th scope="col">Área</th><th scope="col">Día oficial</th><th scope="col">Hasta</th><th scope="col" class="p4w-num-c">Días</th></tr></thead><tbody>' + filas + '</tbody></table></div>'
+                    + '<p class="p4w-ventana"><i class="bi bi-truck" aria-hidden="true"></i><span>La entrega empieza el <b>' + esc(res.empieza) + '</b> y se cierra <b>' + esc(res.cierra) + '</b>. Cualquiera puede retirar en cualquiera de esos días.</span></p>'
+                : '<p class="p4c-res p4c-res-txt p4c-res-aviso">Sin días de entrega: lo de ' + esc(res.nombre) + ' se entrega como antes, cualquier día y sin cierre.</p>')
+            + (res.faltan.length && res.rangos.length ? '<p class="p4w-faltan"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>Sin días propios: ' + esc(res.faltan.join(', '))
+                + '. Igual pueden retirar en los días de las otras áreas; la tarjeta del mes dirá «Falta: ' + res.faltan.length + (res.faltan.length === 1 ? ' área' : ' áreas') + '».</span></p>' : '')
+            + '</section>'
+            + '<section class="p4w-bloque"><h5>Quien no retiró cuando se cierra la entrega</h5><div class="p4w-radios">' + radios + '</div>'
+            + '<p class="p4c-ayuda">' + esc(despues) + ' Vale para todos los meses.</p></section>'
+            + (A.error ? '<div class="p4c-err" role="alert">' + esc(A.error) + '</div>' : '')
+            + '<div class="p4c-botones">' + atras + '<span class="p4c-esp"></span><button type="button" class="p4c-btn" data-acc="cerrar">Cancelar</button>'
+            + '<button type="button" class="p4c-btn p4c-btn-pri" data-acc="asis-guardar"' + (A.guardando || !A.sin_retirar ? ' disabled' : '') + '>'
+            + (A.guardando ? 'Guardando…' : '<i class="bi bi-check2-circle" aria-hidden="true"></i>Guardar todo') + '</button></div></div>';
     }
 
-    function tocarPatron(area, dsem) {
-        var L = S.lent, mis = (L.pat[area] || []).slice(), i = mis.indexOf(dsem);
-        if (i >= 0) mis.splice(i, 1); else mis.push(dsem);
-        L.pat[area] = mis.sort();
-        L.res = null;
-        L.error = '';
-        repintarPanel('[data-acc="lent-dia"][data-area="' + area + '"][data-dsem="' + dsem + '"]');
-    }
-
-    function tocarColumna(dsem) {
-        var L = S.lent, areas = S.datos.areas_entrega || [];
-        var todas = areas.every(function (a) { return (L.pat[a.id] || []).indexOf(dsem) >= 0; });
-        areas.forEach(function (a) {
-            var mis = (L.pat[a.id] || []).filter(function (x) { return x !== dsem; });
-            if (!todas) mis.push(dsem);
-            L.pat[a.id] = mis.sort();
-        });
-        L.res = null;
-        L.error = '';
-        repintarPanel('[data-acc="lent-col"][data-dsem="' + dsem + '"]');
-    }
-
-    function pedidoLoteEnt(ensayo) {
-        var L = S.lent;
-        return { desde_mes: L.dm, desde_anio: L.da, hasta_mes: L.hm, hasta_anio: L.ha, ensayo: ensayo,
-            patron: Object.keys(L.pat).filter(function (k) { return L.pat[k].length; }).map(function (k) { return { area_id: +k, dias_semana: L.pat[k] }; }) };
-    }
-
-    function verLoteEnt() {
-        var L = S.lent;
-        L.error = '';
-        L.guardando = true;
+    function guardarAsistente() {
+        var A = S.as;
+        if (!A || A.guardando) return;
+        A.guardando = true;
+        A.error = '';
         repintarPanel();
-        api('/api/productos-4/entregas/dias/lote', 'POST', pedidoLoteEnt(true)).then(function (r) {
-            L.guardando = false;
-            L.res = r;
-            repintarPanel('[data-acc="lent-guardar"]');
-        }).catch(function (err) { L.guardando = false; L.res = null; L.error = err.message; repintarPanel(); });
-    }
-
-    function guardarLoteEnt() {
-        var L = S.lent;
-        L.guardando = true;
-        repintarPanel();
-        api('/api/productos-4/entregas/dias/lote', 'POST', pedidoLoteEnt(false)).then(function (r) {
-            var n = r.nuevos.length;
-            aviso('Listo. Días de entrega de ' + (n === 1 ? '1 mes programados.' : n + ' meses programados.'));
+        api('/api/productos-4/entregas/mes/' + A.anio + '/' + A.mes, 'PUT', pedidoAsistente(false)).then(function (r) {
+            aviso('Listo: ' + r.nombre + ' quedó programado.' + (r.faltan.length ? ' Faltan los días de ' + r.faltan.join(', ') + '.' : ''));
             cerrarTodo();
             return alGuardar();
-        }).catch(function (err) { L.guardando = false; L.error = err.message; repintarPanel(); });
+        }).catch(function (err) { A.guardando = false; A.error = err.message; repintarPanel(); });
     }
 
     function panel() {
         if (S.panel === 'ed' && S.ed) return panelEditor();
         if (S.panel === 'lote' && S.lote) return panelLote();
-        if (S.panel === 'reglas' && S.reg) return panelReglas();
-        if (S.panel === 'ent' && S.ent) return panelEnt();
-        if (S.panel === 'lent' && S.lent) return panelLoteEnt();
+        if (S.panel === 'asis' && S.as) return panelAsistente();
         return '';
     }
 
@@ -894,9 +883,7 @@
         S.panel = null;
         S.ed = null;
         S.lote = null;
-        S.reg = null;
-        S.ent = null;
-        S.lent = null;
+        S.as = null;
     }
 
     function cerrarPanel() {
@@ -922,25 +909,21 @@
                 S.ed.ini = iso(S.ed.anio, S.ed.mes, 1);
                 S.ed.fin = iso(S.ed.anio, S.ed.mes, diasDelMes(S.ed.mes, S.ed.anio));
                 S.ed.error = '';
-                repintarPanel('[data-acc="guardar"]');
+                repintarPanel('[data-acc="guardar"], [data-acc="asis-sig"]');
             }
             else if (acc === 'guardar') guardar();
             else if (acc === 'quitar') quitar();
             else if (acc === 'lote-ver') verLote();
             else if (acc === 'lote-guardar') guardarLote();
-            else if (acc === 'reglas') abrirReglas();
-            else if (acc === 'reglas-guardar') guardarReglas();
-            else if (acc === 'ent') abrirEnt(+b.getAttribute('data-mes'), +b.getAttribute('data-anio'));
-            else if (acc === 'ent-area') { S.ent.area = +b.getAttribute('data-area'); S.ent.error = ''; repintarPanel('[data-acc="ent-area"][data-area="' + S.ent.area + '"]'); }
-            else if (acc === 'ent-dia') tocarDiaEnt(b.getAttribute('data-iso'));
-            else if (acc === 'ent-todas') mismosDiasParaTodas();
-            else if (acc === 'ent-vaciar') vaciarEnt();
-            else if (acc === 'ent-guardar') guardarEnt();
-            else if (acc === 'lent') abrirLoteEnt();
-            else if (acc === 'lent-dia') tocarPatron(+b.getAttribute('data-area'), +b.getAttribute('data-dsem'));
-            else if (acc === 'lent-col') tocarColumna(+b.getAttribute('data-dsem'));
-            else if (acc === 'lent-ver') verLoteEnt();
-            else if (acc === 'lent-guardar') guardarLoteEnt();
+            else if (acc === 'asis') abrirAsistente(+b.getAttribute('data-mes'), +b.getAttribute('data-anio'));
+            else if (acc === 'asis-paso') irAPaso(+b.getAttribute('data-paso'));
+            else if (acc === 'asis-sig') irAPaso(S.as.paso + 1);
+            else if (acc === 'asis-atras') irAPaso(S.as.paso - 1);
+            else if (acc === 'asis-area') { S.as.area = +b.getAttribute('data-area'); S.as.aviso = ''; repintarPanel('[data-acc="asis-area"][data-area="' + S.as.area + '"]'); }
+            else if (acc === 'asis-dia') tocarDiaAsis(b.getAttribute('data-iso'));
+            else if (acc === 'asis-todas') mismosDiasParaTodas();
+            else if (acc === 'asis-quitar') quitarRango();
+            else if (acc === 'asis-guardar') guardarAsistente();
         });
         raiz.addEventListener('change', function (ev) {
             var t = ev.target;
@@ -955,22 +938,11 @@
                 S.lote.res = null;
                 S.lote.error = '';
                 repintarPanel();
-            } else if (t.matches('[data-lent]') && S.lent) {
-                S.lent[t.getAttribute('data-lent')] = +t.value;
-                S.lent.res = null;
-                S.lent.error = '';
-                repintarPanel();
-            } else if (t.matches('[data-regla="horas"]') && S.reg) {
-                alEscribirHoras(t.value);
-            } else if (t.matches('[data-regla]') && S.reg) {
-                var campo = t.getAttribute('data-regla');
-                S.reg[campo] = t.value;
-                S.reg.error = '';
-                repintarPanel('[data-regla="' + campo + '"]:checked');
+            } else if (t.matches('[data-asis="sin_retirar"]') && S.as) {
+                S.as.sin_retirar = t.value;
+                S.as.error = '';
+                repintarPanel('[data-asis="sin_retirar"]:checked');
             }
-        });
-        raiz.addEventListener('input', function (ev) {
-            if (ev.target.matches('[data-regla="horas"]') && S.reg) alEscribirHoras(ev.target.value);
         });
         raiz.addEventListener('keydown', function (ev) {
             if (ev.key === 'Escape' && S.panel) { cerrarPanel(); }

@@ -247,24 +247,16 @@ class Productos4Repository:
                     (mes, anio, area_id, fecha, usuario_id))
 
     async def get_reglas_entrega(self) -> Dict[str, Optional[str]]:
-        """Las reglas de entrega tal como están guardadas (None la que falta)."""
+        """La regla de entrega tal como está guardada (None si falta): qué pasa con quien no retiró."""
         from backend.services import productos_4_entregas as E
-        claves = {E.CLAVE_HORAS: "horas", E.CLAVE_SIN_RETIRAR: "sin_retirar", E.CLAVE_DESDE: "desde"}
-        rows = await self.db.fetch_all("SELECT clave, valor FROM ajustes WHERE clave IN (?, ?, ?)", tuple(claves))
-        out = {v: None for v in claves.values()}
-        for r in rows:
-            out[claves[r["clave"]]] = r["valor"]
-        return out
+        r = await self.db.fetch_one("SELECT valor FROM ajustes WHERE clave = ?", (E.CLAVE_SIN_RETIRAR,))
+        return {"sin_retirar": r["valor"] if r else None}
 
-    async def guardar_reglas_entrega(self, horas: int, sin_retirar: str, desde: str) -> None:
+    async def guardar_regla_sin_retirar(self, sin_retirar: str) -> None:
         from backend.services import productos_4_entregas as E
-        filas = [(E.CLAVE_HORAS, str(horas), "4 Productos: horas que dura la entrega después del último día programado"),
-                 (E.CLAVE_SIN_RETIRAR, sin_retirar, "4 Productos: qué pasa con quien no retiró cuando se cierra la entrega (pierde / despues)"),
-                 (E.CLAVE_DESDE, desde, "4 Productos: desde cuándo se entrega (fin_evaluacion / primer_dia)")]
-        async with self.db.transaction():
-            for clave, valor, descripcion in filas:
-                await self.db.execute("INSERT OR REPLACE INTO ajustes (clave, valor, descripcion) VALUES (?, ?, ?)",
-                                      (clave, valor, descripcion))
+        await self.db.execute("INSERT OR REPLACE INTO ajustes (clave, valor, descripcion) VALUES (?, ?, ?)",
+                              (E.CLAVE_SIN_RETIRAR, sin_retirar,
+                               "4 Productos: qué pasa con quien no retiró cuando se cierra la entrega (pierde / despues)"))
 
     async def get_areas(self) -> List[Dict]:
         return [{"id": r["id"], "nombre": r.get("nombre") or ""} for r in await self.db.fetch_all("SELECT id, nombre FROM areas")]

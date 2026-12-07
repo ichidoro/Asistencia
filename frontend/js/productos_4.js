@@ -1664,16 +1664,22 @@ const Productos4Module = {
             + '<i class="bi bi-alarm me-1" aria-hidden="true"></i>Fuera de plazo</span></div>';
     },
 
-    // El día de entrega del área de la persona (es para organizarse: puede recibir otro día de la entrega)
+    // «el 04-01» o «del 04-01 al 05-01»: el rango de entrega de un área (su primer día es el oficial)
+    textoRangoEntrega(fs) {
+        if (!fs.length) return '';
+        return fs.length === 1 || fs[0] === fs[fs.length - 1] ? 'el ' + this._fecha(fs[0])
+            : 'del ' + this._fecha(fs[0]) + ' al ' + this._fecha(fs[fs.length - 1]);
+    },
+
+    // Los días de entrega del área de la persona (es para organizarse: puede recibir otro día de la entrega)
     htmlDiaDeArea(e) {
         const ent = (this.periodoEstado || {}).entrega;
         if (!ent || !ent.dias || !ent.dias.length || e.area_id == null) return '';
         const esc = window.Ayuda.esc;
         const fs = ent.dias.filter(function (d) { return d.area_id === e.area_id; }).map(function (d) { return d.fecha; }).sort();
         if (!fs.length) return '';
-        const yo = this;
-        return '<div class="small text-secondary mt-1 p4-dia-area"><i class="bi bi-truck me-1" aria-hidden="true"></i>Día de su área: '
-            + esc(fs.map(function (f) { return yo._fecha(f); }).join(', ')) + '</div>';
+        return '<div class="small text-secondary mt-1 p4-dia-area"><i class="bi bi-truck me-1" aria-hidden="true"></i>Su área retira '
+            + esc(this.textoRangoEntrega(fs)) + '</div>';
     },
 
     htmlAvisoEntrega() {
@@ -1692,8 +1698,8 @@ const Productos4Module = {
                 const porArea = {}, orden = [];
                 const yo = this;
                 ent.dias.forEach(function (d) { if (!porArea[d.area]) { porArea[d.area] = []; orden.push(d.area); } porArea[d.area].push(d.fecha); });
-                detalle += '<div class="p4-aviso-sub">' + orden.sort().map(function (a) {
-                    return '<span class="p4-aviso-area">' + esc(a) + ': ' + esc(porArea[a].sort().map(function (f) { return yo._fecha(f); }).join(', ')) + '</span>';
+                detalle += '<div class="p4-aviso-sub">' + orden.sort(function (a, b) { const fa = porArea[a].slice().sort()[0], fb = porArea[b].slice().sort()[0]; return fa < fb ? -1 : fa > fb ? 1 : (a < b ? -1 : 1); }).map(function (a) {
+                    return '<span class="p4-aviso-area">' + esc(a) + ': ' + esc(yo.textoRangoEntrega(porArea[a].sort())) + '</span>';
                 }).join('') + '</div>';
             }
             const ir = (ent.estado === 'sin_reglas' || ent.estado === 'sin_dias')

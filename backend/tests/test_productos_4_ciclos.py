@@ -111,10 +111,10 @@ class _Repo:
         self.asignaciones, self.asignacion = list(asignaciones), asignacion
         self.cerrado, self.previo = cerrado, previo_con_asignaciones
         self.guardados, self.quitados, self.entregas = [], [], []
-        # Entregas por área (parte 2): días [(mes, anio, area_id, fecha)] y reglas guardadas
+        # Entregas por área (parte 2): días [(mes, anio, area_id, fecha)] y la regla de quien no retiró
         self.areas = [{"id": i, "nombre": n} for i, n in areas]
         self.dias = [{"periodo_mes": m, "periodo_anio": a, "area_id": ar, "fecha": f} for m, a, ar, f in dias_entrega]
-        self.reglas = dict(reglas or {"horas": None, "sin_retirar": None, "desde": None})
+        self.reglas = dict(reglas or {"sin_retirar": None})
         self.reemplazos = []
 
     async def get_dias_entrega(self, mes=None, anio=None):
@@ -130,8 +130,8 @@ class _Repo:
     async def get_reglas_entrega(self):
         return dict(self.reglas)
 
-    async def guardar_reglas_entrega(self, horas, sin_retirar, desde):
-        self.reglas = {"horas": str(horas), "sin_retirar": sin_retirar, "desde": desde}
+    async def guardar_regla_sin_retirar(self, sin_retirar):
+        self.reglas = {"sin_retirar": sin_retirar}
 
     async def get_areas(self):
         return list(self.areas)

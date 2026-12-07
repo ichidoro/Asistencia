@@ -120,7 +120,7 @@ class Productos4Service:
                 # hasta marzo del año siguiente: los días de entrega de Diciembre caen en Enero y Febrero
                 "feriados": await self.repo.get_feriados_entre(f"{anio - 1}-12-01", f"{anio + 1}-03-01"),
                 "reglas_entrega": dict(reglas, texto=E.describir_reglas(reglas) if reglas["completas"] else None,
-                                       opciones_sin_retirar=E.SIN_RETIRAR, opciones_desde=E.DESDE),
+                                       opciones_sin_retirar=E.SIN_RETIRAR),
                 "areas_entrega": await self.repo.get_areas_entrega(),
                 "dias_semana": E.DIAS_SEMANA}
 
@@ -147,7 +147,7 @@ class Productos4Service:
             return False, error
         if await self.repo.get_dias_entrega(mes, anio):
             return False, (f"{C.nombre_mes(mes, anio)} tiene días de entrega programados: primero se quitan con "
-                           "«Entregas», en su tarjeta del calendario.")
+                           "«Programar mes», en su tarjeta del calendario.")
         await self.repo.quitar_ciclo(mes, anio)
         return True, f"Se quitó el ciclo de {C.nombre_mes(mes, anio)}."
 
@@ -189,8 +189,7 @@ class Productos4Service:
 
     async def _reglas_entrega(self) -> Dict[str, Any]:
         from backend.services import productos_4_entregas as E
-        r = await self.repo.get_reglas_entrega()
-        return E.leer_reglas(r.get("horas"), r.get("sin_retirar"), r.get("desde"))
+        return E.leer_reglas((await self.repo.get_reglas_entrega()).get("sin_retirar"))
 
     async def entrega_del_mes(self, mes: int, anio: int, ciclos: Optional[Dict] = None, reglas: Optional[Dict] = None,
                               dias: Optional[List[Dict]] = None, ahora: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -205,7 +204,7 @@ class Productos4Service:
         dias = await self.repo.get_dias_entrega(mes, anio) if dias is None else dias
         ahora = ahora or self._ahora()
         nombre = C.nombre_mes(mes, anio)
-        v = E.ventana(ciclo, [d["fecha"] for d in dias], reglas)
+        v = E.ventana([d["fecha"] for d in dias], reglas)
         est = E.estado(v, ahora)
         return dict(v, mes=mes, anio=anio, nombre=nombre, estado=est, fin_evaluacion=ciclo["fin"], hoy=ahora[:10],
                     dias=[{"area_id": d["area_id"], "area": d.get("area") or "", "fecha": d["fecha"]} for d in dias],
@@ -228,92 +227,61 @@ class Productos4Service:
             return None
         return {"mes": mes, "anio": anio, "nombre": C.nombre_mes(mes, anio), "estado": ent["estado"]}
 
-    async def guardar_reglas_entrega(self, horas: Any, sin_retirar: Any, desde: Any) -> Tuple[bool, str]:
-        from backend.services import productos_4_entregas as E
-        error = E.validar_reglas(horas, sin_retirar, desde)
-        if error:
-            return False, error
-        await self.repo.guardar_reglas_entrega(E._entero(horas), sin_retirar, desde)
-        return True, "Reglas de entrega guardadas: " + E.describir_reglas(E.leer_reglas(horas, sin_retirar, desde))
-
-    @staticmethod
-    def _pares(dias: Any) -> List[Tuple[int, Any]]:
-        try:
-            return [(int(d["area_id"]), d["fecha"]) for d in (dias or [])]
-        except (TypeError, ValueError, KeyError):
-            raise ValueError("Cada día de entrega lleva su área y su fecha.")
-
-    async def guardar_dias_entrega(self, mes: int, anio: int, dias: Any, usuario_id: int) -> Tuple[bool, str]:
-        """Deja como días de entrega del mes exactamente los elegidos (pares área-fecha)."""
+    async def programar_mes(self, mes: int, anio: int, fecha_inicio: Any, fecha_fin: Any, rangos: Any,
+                            sin_retirar: Any, usuario_id: int, puede_ciclo: bool, ensayo: bool) -> Dict[str, Any]:
+        """El asistente «Programar mes» (07-12-2026): los días que se evalúan, el rango de entrega de cada área y qué
+        pasa con quien no retiró, todo de una vez. Revisa todo antes de guardar nada; con ensayo solo dice cómo queda.
+        Si algo no se puede, lanza ValueError con el motivo."""
         from backend.services import productos_4_ciclos as C, productos_4_entregas as E
-        pares = self._pares(dias)
-        actuales = await self.repo.get_dias_entrega(mes, anio)
-        error = E.validar_dias(mes, anio, (await self._ciclos()).get((anio, mes)), pares,
-                               [(d["area_id"], d["fecha"]) for d in actuales], await self._reglas_entrega(),
-                               self._ahora(), {a["id"] for a in await self.repo.get_areas()})
-        if error:
-            return False, error
-        limpios = sorted({(a, C._iso(f)) for a, f in pares})
-        await self.repo.reemplazar_dias_entrega(mes, anio, limpios, usuario_id)
         nombre = C.nombre_mes(mes, anio)
-        if not limpios:
-            return True, f"Se quitaron los días de entrega de {nombre}: se entrega como antes."
-        n_dias, n_areas = len({f for _, f in limpios}), len({a for a, _ in limpios})
-        return True, (f"Días de entrega de {nombre} guardados: {n_dias} {'día' if n_dias == 1 else 'días'} para "
-                      f"{n_areas} {'área' if n_areas == 1 else 'áreas'}.")
-
-    async def entregas_en_lote(self, desde: Tuple[int, int], hasta: Tuple[int, int], patron: Any, usuario_id: int,
-                               ensayo: bool) -> Dict[str, Any]:
-        """Programa los días de entrega de varios meses con el mismo patrón por área (por ejemplo, Producción el lunes):
-        en cada mes, el primer lunes después del último día de su evaluación. Los meses sin ciclo o que ya tienen sus
-        días quedan como están. Con ensayo, solo dice qué haría (y marca los feriados para revisarlos)."""
-        from backend.services import productos_4_ciclos as C, productos_4_entregas as E
-        if C._clave(*desde) > C._clave(*hasta):
-            raise ValueError("El primer mes tiene que ir antes del último.")
-        try:
-            por_area = {int(p["area_id"]): sorted({int(d) for d in p.get("dias_semana") or []}) for p in (patron or [])}
-        except (TypeError, ValueError, KeyError):
-            raise ValueError("Cada área lleva sus días de la semana.")
-        por_area = {a: d for a, d in por_area.items() if d}
-        if not por_area:
-            raise ValueError("Elija al menos un día de la semana para un área.")
-        if any(x < 0 or x > 6 for d in por_area.values() for x in d):
-            raise ValueError("Hay un día de la semana que no existe.")
-        areas = {a["id"]: a["nombre"] for a in await self.repo.get_areas()}
-        if any(a not in areas for a in por_area):
-            raise ValueError("Hay un área que ya no existe: vuelva a abrir el calendario.")
-        ciclos, reglas, ahora = await self._ciclos(), await self._reglas_entrega(), self._ahora()
-        con_dias = {(d["periodo_anio"], d["periodo_mes"]) for d in await self.repo.get_dias_entrega()}
-        nuevos, omitidos = [], []
-        for mes, anio in C.meses_entre(desde, hasta):
-            nombre = C.nombre_mes(mes, anio)
-            ciclo = ciclos.get((anio, mes))
-            if not ciclo:
-                omitidos.append({"mes": mes, "anio": anio, "nombre": nombre, "motivo": "No tiene ciclo programado."})
-                continue
-            if (anio, mes) in con_dias:
-                omitidos.append({"mes": mes, "anio": anio, "nombre": nombre, "motivo": "Ya tiene sus días de entrega: quedan como están."})
-                continue
-            pares = [(a, f) for a, d in por_area.items() for f in E.fechas_del_patron(ciclo["fin"], d)]
-            error = E.validar_dias(mes, anio, ciclo, pares, [], reglas, ahora, set(areas))
+        ciclos = await self._ciclos()
+        hoy, ahora = self._hoy(), self._ahora()
+        ini, fi = C._iso(fecha_inicio), C._iso(fecha_fin)
+        actual = ciclos.get((anio, mes))
+        cambia_ciclo = not actual or (actual["inicio"], actual["fin"]) != (ini, fi)
+        if cambia_ciclo:
+            if not puede_ciclo:
+                raise ValueError("Para cambiar los días que se evalúan se necesita el permiso «Calendario» de 4 Productos.")
+            m_ant, a_ant = C.mes_anterior(mes, anio)
+            error = C.validar(mes, anio, ini, fi, ciclos, hoy, await self.get_fechas_periodo_rrhh(m_ant, a_ant))
             if error:
-                omitidos.append({"mes": mes, "anio": anio, "nombre": nombre, "motivo": error})
-                continue
-            nuevos.append({"mes": mes, "anio": anio, "nombre": nombre, "fin_evaluacion": ciclo["fin"],
-                           "dias": sorted(({"area_id": a, "area": areas[a], "fecha": f} for a, f in pares),
-                                          key=lambda x: (x["fecha"], x["area"]))})
-        fechas = sorted(d["fecha"] for n in nuevos for d in n["dias"])
-        feriados = {}
-        if fechas:
-            feriados = {f["fecha"]: f["nombre"] for f in await self.repo.get_feriados_entre(fechas[0], fechas[-1])}
-        for n in nuevos:
-            for d in n["dias"]:
-                d["feriado"] = feriados.get(d["fecha"])
-        if not ensayo:
-            for n in nuevos:
-                await self.repo.reemplazar_dias_entrega(n["mes"], n["anio"], [(d["area_id"], d["fecha"]) for d in n["dias"]],
-                                                        usuario_id)
-        return {"nuevos": nuevos, "omitidos": omitidos, "guardado": not ensayo}
+                raise ValueError(error)
+        error = E.validar_reglas(sin_retirar)
+        if error:
+            raise ValueError(error)
+        reglas = E.leer_reglas(sin_retirar)
+        pares = E.dias_de_rangos(rangos)
+        areas = {a["id"]: a["nombre"] for a in await self.repo.get_areas()}
+        actuales = [(d["area_id"], d["fecha"]) for d in await self.repo.get_dias_entrega(mes, anio)]
+        error = E.validar_dias(mes, anio, {"inicio": ini, "fin": fi}, pares, actuales, reglas, ahora, set(areas))
+        if error:
+            raise ValueError(error)
+        v = E.ventana([f for _, f in pares], reglas)
+        por_area = E.rangos_de_dias(pares)
+        fechas = sorted({f for _, f in pares})
+        feriados = ({f["fecha"]: f["nombre"] for f in await self.repo.get_feriados_entre(fechas[0], fechas[-1])}
+                    if fechas else {})
+        lista = []
+        for area_id, r in sorted(por_area.items(), key=lambda x: (x[1]["desde"], areas.get(x[0], ""))):
+            suyos = [f for a, f in pares if a == area_id]
+            lista.append({"area_id": area_id, "area": areas.get(area_id, ""), "desde": r["desde"], "hasta": r["hasta"],
+                          "dias": len(suyos), "desde_texto": E.fecha_larga(r["desde"]), "hasta_texto": E.fecha_larga(r["hasta"]),
+                          "feriados": [{"fecha": f, "nombre": feriados[f]} for f in suyos if f in feriados]})
+        faltan = [a["nombre"] for a in await self.repo.get_areas_entrega() if a["id"] not in por_area]
+        res = {"mes": mes, "anio": anio, "nombre": nombre, "inicio": ini, "fin": fi, "cambia_ciclo": cambia_ciclo,
+               "inicio_texto": E.fecha_larga(ini), "fin_texto": E.fecha_larga(fi), "rangos": lista, "faltan": faltan,
+               "sin_retirar": sin_retirar, "sin_retirar_texto": E.SIN_RETIRAR[sin_retirar],
+               "empieza": E.fecha_larga(v["desde"]) if v["programada"] else None,
+               "cierra": E.texto_cierre(v["cierra"]) if v["programada"] else None, "guardado": False}
+        if ensayo:
+            return res
+        if cambia_ciclo:
+            await self.repo.guardar_ciclo(mes, anio, ini, fi, usuario_id)
+        if set(pares) != {(a, C._iso(f)) for a, f in actuales}:
+            await self.repo.reemplazar_dias_entrega(mes, anio, sorted(set(pares)), usuario_id)
+        await self.repo.guardar_regla_sin_retirar(sin_retirar)
+        res["guardado"] = True
+        return res
 
     async def evaluar_beneficio_empleados(self, mes: int, anio: int, areas: Optional[List[str]] = None,
                                           empleado_id: Optional[int] = None) -> List[Dict[str, Any]]:

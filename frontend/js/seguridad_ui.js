@@ -193,6 +193,7 @@ const _ACCIONES_AUDITORIA = {
     CICLO_PRODUCTOS_4: 'Programó el ciclo de un mes de 4 Productos', QUITAR_CICLO_PRODUCTOS_4: 'Quitó el ciclo de un mes de 4 Productos',
     CICLOS_PRODUCTOS_4: 'Programó varios meses de 4 Productos', REGLAS_ENTREGA_PRODUCTOS_4: 'Cambió las reglas de entrega de 4 Productos',
     DIAS_ENTREGA_PRODUCTOS_4: 'Programó los días de entrega de un mes de 4 Productos',
+    PROGRAMAR_MES_PRODUCTOS_4: 'Programó un mes de 4 Productos (evaluación y entrega por área)',
     DIAS_ENTREGA_LOTE_PRODUCTOS_4: 'Programó los días de entrega de varios meses de 4 Productos',
     ELIMINAR_MARCA_MANUAL: 'Eliminó una marca a mano', ELIMINAR_MARCAS_MANUALES_DEL_DIA: 'Eliminó las marcas a mano de un día',
     REINTEGRAR_MARCAS_MANUALES: 'Devolvió marcas a mano',
@@ -636,7 +637,7 @@ function getPermissionDetails(permId) {
         'productos_4.entregar':         { alert: 'Ubicación: Menú lateral / Tab Entrega Beneficio', flow: 'Ver listado y registrar entregas físicas de productos (sin RLS).' },
         'productos_4.catalogo':         { alert: 'Ubicación: Configuración / Catálogo Propio', flow: 'Ver y administrar el catálogo de productos de elaboración propia.' },
         'productos_4.calendario':       { alert: 'Ubicación: Menú lateral / 4 Productos / Pestaña Calendario', flow: 'Programar el primer y el último día que se evalúan para el beneficio de cada mes.' },
-        'productos_4.entregas':         { alert: 'Ubicación: Menú lateral / 4 Productos / Pestaña Calendario', flow: 'Programar qué días se entrega lo de cada mes en cada área, y las reglas de entrega: cuántas horas dura después del último día, qué pasa con quien no retiró y desde cuándo se entrega.' },
+        'productos_4.entregas':         { alert: 'Ubicación: Menú lateral / 4 Productos / Pestaña Calendario', flow: 'Con «Programar mes», en la tarjeta de cada mes: los días que se evalúan, el rango de entrega de cada área (el primer día es el oficial) y qué pasa con quien no retiró cuando se cierra la entrega.' },
 
         // Portería
         'porteria.ver':                 { alert: 'Ubicación: Menú lateral / Portería', flow: 'Ver el historial de rondas nocturnas y fotos de hallazgos (Lectura).' },

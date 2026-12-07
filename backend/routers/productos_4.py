@@ -52,20 +52,11 @@ class CiclosLoteRequest(BaseModel):
     dia_hasta: Optional[int] = None
     ensayo: bool = True
 
-class ReglasEntregaRequest(BaseModel):
-    horas: Optional[Any] = None  # horas que dura la entrega después del último día programado
-    sin_retirar: Optional[str] = None  # «pierde» o «despues»
-    desde: Optional[str] = None  # «fin_evaluacion» o «primer_dia»
-
-class DiasEntregaRequest(BaseModel):
-    dias: List[Dict[str, Any]] = []  # [{area_id, fecha}]
-
-class EntregasLoteRequest(BaseModel):
-    desde_mes: int
-    desde_anio: int
-    hasta_mes: int
-    hasta_anio: int
-    patron: List[Dict[str, Any]] = []  # [{area_id, dias_semana: [0 lunes … 6 domingo]}]
+class ProgramarMesRequest(BaseModel):
+    fecha_inicio: str  # días que se evalúan
+    fecha_fin: str
+    rangos: List[Dict[str, Any]] = []  # entrega de cada área: [{area_id, desde, hasta}]
+    sin_retirar: Optional[str] = None  # «pierde» o «despues» (vale para todos los meses)
     ensayo: bool = True
 
 # Quien entra a la pantalla de 4 Productos (cualquiera de sus pestañas)
@@ -419,58 +410,32 @@ async def post_ciclos_lote(
         await _auditar(db, current_user, "CICLOS_PRODUCTOS_4", f"Programados {len(res['nuevos'])} ciclos de 4 Productos: {detalle}.")
     return res
 
-# --- Entregas por área (04-12-2026, parte 2): reglas de entrega y días de cada área ---
+# --- Entregas por área (parte 2; asistente «Programar mes», 07-12-2026) ---
 
-@router.put("/entregas/reglas", summary="Reglas de entrega: horas después del último día, quien no retiró y desde cuándo")
-async def put_reglas_entrega(
-    req: ReglasEntregaRequest = Body(...),
-    db: Database = Depends(get_db),
-    current_user: SecurityContext = Depends(RequirePermission("productos_4.entregas"))
-):
-    ok, msg = await Productos4Service().guardar_reglas_entrega(req.horas, req.sin_retirar, req.desde)
-    if not ok:
-        raise HTTPException(status_code=400, detail=msg)
-    await _auditar(db, current_user, "REGLAS_ENTREGA_PRODUCTOS_4", msg)
-    return {"success": True, "message": msg}
-
-@router.put("/entregas/dias/{anio}/{mes}", summary="Días de entrega de cada área para lo de un mes")
-async def put_dias_entrega(
+@router.put("/entregas/mes/{anio}/{mes}", summary="Programar un mes de una vez: días que se evalúan, entrega de cada área y qué pasa con quien no retiró (con ensayo, solo dice cómo queda)")
+async def put_programar_mes(
     anio: int,
     mes: int,
-    req: DiasEntregaRequest = Body(...),
+    req: ProgramarMesRequest = Body(...),
     db: Database = Depends(get_db),
     current_user: SecurityContext = Depends(RequirePermission("productos_4.entregas"))
 ):
     if not (1 <= mes <= 12):
         raise HTTPException(status_code=400, detail="El mes debe estar entre 1 y 12.")
     try:
-        ok, msg = await Productos4Service().guardar_dias_entrega(mes, anio, req.dias, current_user.user_id)
+        res = await Productos4Service().programar_mes(
+            mes, anio, req.fecha_inicio, req.fecha_fin, req.rangos, req.sin_retirar, current_user.user_id,
+            current_user.check_permission("productos_4.calendario"), req.ensayo)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    if not ok:
-        raise HTTPException(status_code=400, detail=msg)
-    nombres = {a["id"]: a["nombre"] for a in await Productos4Repository().get_areas()}
-    dias = "; ".join(sorted(f"{nombres.get(int(d['area_id']), d['area_id'])} {str(d['fecha'])[:10]}" for d in req.dias))
-    await _auditar(db, current_user, "DIAS_ENTREGA_PRODUCTOS_4", f"{msg} {dias}".strip())
-    return {"success": True, "message": msg}
-
-@router.post("/entregas/dias/lote", summary="Días de entrega de varios meses con el mismo patrón por área (con ensayo, solo dice qué haría)")
-async def post_dias_entrega_lote(
-    req: EntregasLoteRequest = Body(...),
-    db: Database = Depends(get_db),
-    current_user: SecurityContext = Depends(RequirePermission("productos_4.entregas"))
-):
-    if not (1 <= req.desde_mes <= 12 and 1 <= req.hasta_mes <= 12):
-        raise HTTPException(status_code=400, detail="El mes debe estar entre 1 y 12.")
-    try:
-        res = await Productos4Service().entregas_en_lote((req.desde_mes, req.desde_anio), (req.hasta_mes, req.hasta_anio),
-                                                         req.patron, current_user.user_id, req.ensayo)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    if res["guardado"] and res["nuevos"]:
-        detalle = "; ".join(f"{n['nombre']}: " + ", ".join(f"{d['area']} {d['fecha']}" for d in n["dias"]) for n in res["nuevos"])
-        await _auditar(db, current_user, "DIAS_ENTREGA_LOTE_PRODUCTOS_4",
-                       f"Días de entrega de {len(res['nuevos'])} meses de 4 Productos: {detalle}.")
+    if res["guardado"]:
+        entrega = ", ".join(f"{r['area']} {r['desde']} a {r['hasta']}" for r in res["rangos"]) or "sin días"
+        detalle = (f"Programado {res['nombre']} de 4 Productos: se evalúa del {res['inicio']} al {res['fin']}"
+                   f"{' (ciclo cambiado)' if res['cambia_ciclo'] else ''}; entrega: {entrega}; "
+                   f"quien no retiró: {res['sin_retirar_texto'].lower()}.")
+        if res["faltan"]:
+            detalle += " Sin entrega: " + ", ".join(res["faltan"]) + "."
+        await _auditar(db, current_user, "PROGRAMAR_MES_PRODUCTOS_4", detalle)
     return res
 
 @router.post(
