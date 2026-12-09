@@ -16,7 +16,12 @@
     };
     // panel: null, «ed» (ciclo de un mes), «lote» (ciclos de varios meses) o «asis» (asistente «Programar mes»,
     // que usa «ed» para su paso 1)
-    var S = { anio: null, datos: null, panel: null, ed: null, lote: null, as: null, entMap: {} };
+    // vista: «meses» (las 12 tarjetas con su calendario) o «resumen» (09-12-2026: cada mes y sus fechas en una lista)
+    var S = { anio: null, datos: null, panel: null, ed: null, lote: null, as: null, entMap: {}, vista: leerVista() };
+
+    function leerVista() {
+        try { return localStorage.getItem('p4c-vista') === 'resumen' ? 'resumen' : 'meses'; } catch (e) { return 'meses'; }
+    }
     var COLORES = 8; // colores de área en productos-4.css (.p4a-0 … .p4a-7)
 
     function esc(x) { return window.Ayuda.esc(x == null ? '' : String(x)); }
@@ -130,10 +135,11 @@
                 (S.entMap[x.fecha] = S.entMap[x.fecha] || []).push({ nombre: m.nombre, area: x.area });
             });
         });
+        var resumen = S.vista === 'resumen';
         raiz.innerHTML = '<section class="p4c" aria-label="Calendario de 4 Productos">'
-            + cabecera(d) + notaRegla(d) + leyenda()
+            + cabecera(d) + notaRegla(d) + (resumen ? '' : leyenda())
             + '<div id="p4c-panel">' + panel() + '</div>'
-            + '<div class="p4c-anio">' + meses.map(tarjetaMes).join('') + '</div>'
+            + (resumen ? resumenDelAnio(meses) : '<div class="p4c-anio">' + meses.map(tarjetaMes).join('') + '</div>')
             + '</section>';
     }
 
@@ -161,7 +167,8 @@
         if (!d.puede_programar_entregas) falta.push('«Entregas por área»');
         return '<header class="p4c-cab"><div class="p4c-cab-txt"><h3 class="p4c-tit">Ciclos y entregas ' + d.anio + '</h3>'
             + '<p class="p4c-sub">Qué días se evalúan para el beneficio de cada mes y cuándo se entrega en cada área.' + (d.puede_programar_entregas ? ' Con «Programar mes», en la tarjeta de cada mes, se deja todo listo de una vez.' : '') + '</p></div>'
-            + '<div class="p4c-acc"><div class="p4c-seg" role="group" aria-label="Año">'
+            + '<div class="p4c-acc">' + selectorVista()
+            + '<div class="p4c-seg" role="group" aria-label="Año">'
             + '<button type="button" data-acc="anio" data-delta="-1" aria-label="Año anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>'
             + '<b class="p4c-seg-anio">' + d.anio + '</b>'
             + '<button type="button" data-acc="anio" data-delta="1" aria-label="Año siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>'
@@ -200,13 +207,7 @@
         var hoy = S.datos.hoy;
         var esHoy = hoy.slice(0, 7) === iso(m.anio, m.mes, 1).slice(0, 7);
         var rango = m.inicio ? ddmm(m.inicio) + ' al ' + ddmm(m.fin) + ' · ' + cuantos(m.inicio, m.fin) + ' días' : 'Sin días programados';
-        var boton = '';
-        if (S.datos.puede_programar && !S.datos.puede_programar_entregas) {
-            if (m.origen === 'ciclo' && m.cambia_fin) boton = '<button type="button" class="p4c-btn p4c-btn-mini" data-acc="editar" data-mes="' + m.mes + '" data-anio="' + m.anio + '">Cambiar</button>';
-            else if (m.origen !== 'ciclo' && iso(m.anio, m.mes, diasDelMes(m.mes, m.anio)) >= hoy) {
-                boton = '<button type="button" class="p4c-btn p4c-btn-mini p4c-btn-ent" data-acc="editar" data-mes="' + m.mes + '" data-anio="' + m.anio + '">Programar</button>';
-            }
-        }
+        var boton = botonCiclo(m);
         return '<article class="p4c-mes' + (activo ? ' p4c-mes-activo' : '') + (esHoy ? ' p4c-mes-hoy' : '') + '" data-mes="' + m.mes + '" data-anio="' + m.anio + '" aria-label="' + esc(nombreMes(m.mes, m.anio)) + '">'
             + '<div class="p4c-mes-cab"><b class="p4c-mes-nom">' + MESES[m.mes - 1] + '</b><b class="p4c-est p4c-est-' + m.estado + '">' + esc(ESTADOS[m.estado] || '') + '</b></div>'
             + '<div class="p4c-mes-rango">' + esc(rango) + '</div>'
@@ -214,6 +215,16 @@
             + '<div class="p4c-mes-pie"><small class="p4c-mes-nota">' + esc(notaDelMes(m)) + '</small>' + boton + '</div>'
             + lineaEntrega(m)
             + '</article>';
+    }
+
+    // Quien solo tiene «Calendario» cambia o programa el ciclo con el editor del mes
+    function botonCiclo(m) {
+        if (!S.datos.puede_programar || S.datos.puede_programar_entregas) return '';
+        if (m.origen === 'ciclo' && m.cambia_fin) return '<button type="button" class="p4c-btn p4c-btn-mini" data-acc="editar" data-mes="' + m.mes + '" data-anio="' + m.anio + '">Cambiar</button>';
+        if (m.origen !== 'ciclo' && iso(m.anio, m.mes, diasDelMes(m.mes, m.anio)) >= S.datos.hoy) {
+            return '<button type="button" class="p4c-btn p4c-btn-mini p4c-btn-ent" data-acc="editar" data-mes="' + m.mes + '" data-anio="' + m.anio + '">Programar</button>';
+        }
+        return '';
     }
 
     var EST_ENTREGA = { por_empezar: 'Por empezar', abierta: 'Abierta', cerrada: 'Cerrada' };
@@ -228,12 +239,137 @@
         var txt = !e ? 'Sin programar' : !fechas.length ? 'Entrega sin días'
             : 'Entrega ' + (fechas.length === 1 ? 'el ' + ddmm(fechas[0]) : 'del ' + ddmm(fechas[0]) + ' al ' + ddmm(fechas[fechas.length - 1])) + ' · ' + n + (n === 1 ? ' área' : ' áreas');
         var est = e && fechas.length && EST_ENTREGA[e.estado] && e.estado !== 'por_empezar' ? '<b class="p4c-ent-est p4c-ent-est-' + e.estado + '">' + EST_ENTREGA[e.estado] + '</b>' : '';
-        var prog = e ? estadoProgramacion(m) : null;
-        var chip = prog ? '<b class="p4c-prog p4c-prog-' + prog.cls + '">' + (prog.cls === 'listo' ? '<i class="bi bi-check-circle-fill" aria-hidden="true"></i>' : '') + esc(prog.txt) + '</b>' : '';
-        var boton = puede ? '<button type="button" class="p4c-btn p4c-btn-mini' + (prog && prog.cls === 'listo' ? '' : ' p4c-btn-pri') + '" data-acc="asis" data-mes="' + m.mes + '" data-anio="' + m.anio + '">'
-            + (prog && prog.cls === 'listo' ? 'Cambiar' : 'Programar mes') + '</button>' : '';
+        var boton = puede ? botonAsistente(m) : '';
         return '<div class="p4c-mes-ent"' + (e ? ' title="' + esc(e.mensaje) + '"' : '') + '><i class="bi bi-truck" aria-hidden="true"></i>'
-            + '<span class="p4c-mes-ent-txt">' + esc(txt) + est + chip + '</span>' + boton + '</div>';
+            + '<span class="p4c-mes-ent-txt">' + esc(txt) + est + chipProgramacion(m) + '</span>' + boton + '</div>';
+    }
+
+    function chipProgramacion(m) {
+        var prog = m.entrega ? estadoProgramacion(m) : null;
+        return prog ? '<b class="p4c-prog p4c-prog-' + prog.cls + '">' + (prog.cls === 'listo' ? '<i class="bi bi-check-circle-fill" aria-hidden="true"></i>' : '') + esc(prog.txt) + '</b>' : '';
+    }
+
+    function botonAsistente(m) {
+        var prog = m.entrega ? estadoProgramacion(m) : null, listo = !!(prog && prog.cls === 'listo');
+        return '<button type="button" class="p4c-btn p4c-btn-mini' + (listo ? '' : ' p4c-btn-pri') + '" data-acc="asis" data-mes="' + m.mes + '" data-anio="' + m.anio + '">'
+            + (listo ? 'Cambiar' : 'Programar mes') + '</button>';
+    }
+
+    // ---------- Resumen de fechas (09-12-2026): cada mes del año, lo que se evalúa y la entrega de cada área, a la vista ----------
+
+    function selectorVista() {
+        var b = function (v, icono, txt) {
+            return '<button type="button" data-acc="vista" data-vista="' + v + '" aria-pressed="' + (S.vista === v ? 'true' : 'false') + '">'
+                + '<i class="bi ' + icono + '" aria-hidden="true"></i>' + txt + '</button>';
+        };
+        return '<div class="p4c-vista" role="group" aria-label="Cómo ver el año">' + b('meses', 'bi-calendar3', 'Meses') + b('resumen', 'bi-list-ul', 'Resumen de fechas') + '</div>';
+    }
+
+    function cambiarVista(v) {
+        if (v === S.vista) return;
+        S.vista = v;
+        try { localStorage.setItem('p4c-vista', v); } catch (e) { /* sin almacenamiento: vale solo mientras siga abierta */ }
+        pintar();
+        var b = document.querySelector('#p4-calendario [data-acc="vista"][data-vista="' + v + '"]');
+        if (b) b.focus();
+    }
+
+    // «lun 04-01» y «lunes 04-01» (con el año cuando no es el del mes)
+    function diaCorto(s) {
+        var ds = (S.datos && S.datos.dias_semana) || [];
+        return ((ds[diaSemana(s)] || '').slice(0, 3) + ' ' + ddmm(s)).trim();
+    }
+    function diaMedio(s, anio) {
+        var ds = (S.datos && S.datos.dias_semana) || [];
+        return ((ds[diaSemana(s)] || '') + ' ' + (+s.slice(0, 4) === anio ? ddmm(s) : ddmmaaaa(s))).trim();
+    }
+
+    // Las áreas del mes agrupadas por su rango de entrega: las que empiezan y terminan el mismo día van juntas
+    function gruposEntrega(m) {
+        var rangos = rangosGuardados(m), nombres = {}, cuenta = {}, g = {};
+        ((m.entrega && m.entrega.dias) || []).forEach(function (x) {
+            nombres[x.area_id] = x.area;
+            cuenta[x.area_id] = (cuenta[x.area_id] || 0) + 1;
+        });
+        Object.keys(rangos).forEach(function (k) {
+            var r = rangos[k], c = r.desde + '|' + r.hasta;
+            (g[c] = g[c] || { desde: r.desde, hasta: r.hasta, areas: [] }).areas.push({
+                id: +k, nombre: nombres[k] || '', dias: cuenta[k], seguidos: cuenta[k] === cuantos(r.desde, r.hasta) });
+        });
+        return Object.keys(g).sort().map(function (c) {
+            g[c].areas.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+            return g[c];
+        });
+    }
+
+    // Los meses seguidos medidos con el período de cierre van en una sola fila, para que se vean los que tienen ciclo
+    function resumenDelAnio(meses) {
+        var filas = [], tramo = [];
+        var soltar = function () {
+            if (tramo.length === 1) filas.push(filaResumen(tramo[0]));
+            else if (tramo.length) filas.push(filaCierres(tramo));
+            tramo = [];
+        };
+        meses.forEach(function (m) {
+            if (m.estado === 'cierre') tramo.push(m);
+            else { soltar(); filas.push(filaResumen(m)); }
+        });
+        soltar();
+        return '<ol class="p4r" aria-label="' + esc('Resumen de fechas ' + S.datos.anio) + '">' + filas.join('') + '</ol>';
+    }
+
+    function filaCierres(ms) {
+        var a = ms[0], b = ms[ms.length - 1], nombre = MESES[a.mes - 1] + ' a ' + MESES[b.mes - 1];
+        return '<li class="p4r-mes p4r-suave" aria-label="' + esc(nombre + ' ' + a.anio) + '">'
+            + '<div class="p4r-cab"><b class="p4r-nom">' + esc(nombre) + '</b><b class="p4c-est p4c-est-cierre">' + esc(ESTADOS.cierre) + '</b></div>'
+            + '<dl class="p4r-datos"><div class="p4r-fila"><dt>Se evalúa</dt><dd><div class="p4r-linea"><span class="p4r-fecha">'
+            + esc('Cada mes con su período de cierre: del ' + ddmmaaaa(a.inicio) + ' al ' + ddmmaaaa(b.fin)) + '</span>'
+            + '<span class="p4r-dias">' + ms.length + ' meses</span></div>'
+            + '<small class="p4r-nota">Como antes: se cierran a mano y se entregan cualquier día.</small></dd></div></dl>'
+            + '<div class="p4r-acc"></div></li>';
+    }
+
+    function filaResumen(m) {
+        var ciclo = m.origen === 'ciclo';
+        var esHoy = S.datos.hoy.slice(0, 7) === iso(m.anio, m.mes, 1).slice(0, 7);
+        var acc = puedeAsistente(m) ? botonAsistente(m) : botonCiclo(m);
+        return '<li class="p4r-mes' + (esHoy ? ' p4r-hoy' : '') + (ciclo ? '' : ' p4r-suave') + '" aria-label="' + esc(nombreMes(m.mes, m.anio)) + '">'
+            + '<div class="p4r-cab"><b class="p4r-nom">' + MESES[m.mes - 1] + '</b><b class="p4c-est p4c-est-' + m.estado + '">' + esc(ESTADOS[m.estado] || '') + '</b></div>'
+            + '<dl class="p4r-datos">' + evaluacionResumen(m) + (ciclo ? entregaResumen(m) : '') + '</dl>'
+            + '<div class="p4r-acc">' + acc + '</div></li>';
+    }
+
+    function evaluacionResumen(m) {
+        var ciclo = m.origen === 'ciclo', linea, nota;
+        if (!m.inicio) linea = '<span class="p4r-txt">Sin días programados</span>';
+        else linea = '<span class="p4r-fecha">' + esc(ciclo ? 'del ' + diaMedio(m.inicio, m.anio) + ' al ' + diaMedio(m.fin, m.anio) : 'del ' + ddmm(m.inicio) + ' al ' + ddmm(m.fin)) + '</span>'
+            + '<span class="p4r-dias">' + cuantos(m.inicio, m.fin) + ' días</span>';
+        nota = m.estado === 'cierre' ? 'Como antes: se cierra a mano y se entrega cualquier día.' : notaDelMes(m);
+        return '<div class="p4r-fila"><dt>Se evalúa</dt><dd><div class="p4r-linea">' + linea + '</div><small class="p4r-nota">' + esc(nota) + '</small></dd></div>';
+    }
+
+    function entregaResumen(m) {
+        var e = m.entrega, dias = (e && e.dias) || [];
+        if (!dias.length) {
+            return '<div class="p4r-fila"><dt>Entrega</dt><dd><div class="p4r-linea"><span class="p4r-txt">Sin días de entrega</span>' + chipProgramacion(m) + '</div>'
+                + '<small class="p4r-nota">Mientras tanto se entrega como antes, cualquier día y sin cierre.</small></dd></div>';
+        }
+        var est = EST_ENTREGA[e.estado] && e.estado !== 'por_empezar' ? '<b class="p4c-ent-est p4c-ent-est-' + e.estado + '">' + EST_ENTREGA[e.estado] + '</b>' : '';
+        var con = rangosGuardados(m);
+        var faltan = ((S.datos.areas_entrega) || []).filter(function (a) { return !con[a.id]; }).map(function (a) { return a.nombre; });
+        var lista = gruposEntrega(m).map(function (g) {
+            var cuando = diaCorto(g.desde) + (g.hasta !== e.ultimo_dia ? ' → ' + diaCorto(g.hasta) : '');
+            return '<li><span class="p4r-cuando">' + esc(cuando) + '</span><span class="p4r-areas">' + g.areas.map(function (a) {
+                return '<span class="p4r-area ' + colorDe(a.id) + '"><i class="p4c-chip-c" aria-hidden="true"></i>' + esc(a.nombre)
+                    + (a.seguidos ? '' : '<small>' + a.dias + (a.dias === 1 ? ' día' : ' días') + '</small>') + '</span>';
+            }).join('') + '</span></li>';
+        }).join('');
+        return '<div class="p4r-fila"><dt>Entrega</dt><dd>'
+            + '<div class="p4r-linea"><span class="p4r-fecha">' + esc('del ' + diaMedio(e.primer_dia, m.anio) + ' al ' + diaMedio(e.ultimo_dia, m.anio)) + '</span>' + est + chipProgramacion(m) + '</div>'
+            + '<p class="p4r-sub">Día oficial de cada área</p><ul class="p4r-grupos">' + lista + '</ul>'
+            + (faltan.length ? '<p class="p4r-faltan"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>Sin días propios: ' + esc(faltan.join(', ')) + '</span></p>' : '')
+            + '<small class="p4r-nota">' + esc((e.estado === 'cerrada' ? 'Se cerró ' : 'Se cierra ') + (e.texto_cierre || '') + '. Cualquiera puede retirar en cualquiera de esos días.') + '</small>'
+            + '</dd></div>';
     }
 
     function grilla(mes, anio, propio, editor) {
@@ -901,6 +1037,7 @@
             if (!b || b.disabled || !raiz.contains(b)) return;
             var acc = b.getAttribute('data-acc');
             if (acc === 'anio') { cerrarTodo(); cargar(S.anio + (+b.getAttribute('data-delta'))); }
+            else if (acc === 'vista') cambiarVista(b.getAttribute('data-vista'));
             else if (acc === 'editar') abrirEditor(+b.getAttribute('data-mes'), +b.getAttribute('data-anio'));
             else if (acc === 'lote') abrirLote();
             else if (acc === 'cerrar') cerrarPanel();
