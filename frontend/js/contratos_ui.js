@@ -51,11 +51,13 @@ function initContratosUI() {
 // Ventana de vencimientos que se pide al servidor (la misma de la barra de días restantes)
 const DIAS_VENTANA_CONTRATOS = 45;
 
-async function loadContratosUI() {
+// `silencioso`: tras actualizar un contrato se repinta la lista sin vaciarla ni saltar arriba.
+async function loadContratosUI(silencioso = false) {
     const cont = document.getElementById('contratos-list-container');
     if (!cont) return;
+    const restaurar = silencioso && window.__conservarScroll ? window.__conservarScroll(cont) : null;
 
-    cont.innerHTML = '<div class="cf-msg"><span class="spinner-border spinner-border-sm"></span> Buscando vencimientos…</div>';
+    if (!silencioso) cont.innerHTML = '<div class="cf-msg"><span class="spinner-border spinner-border-sm"></span> Buscando vencimientos…</div>';
 
     try {
         const response = await fetch(`${API_CONTRATOS}?days=${DIAS_VENTANA_CONTRATOS}`);
@@ -357,7 +359,7 @@ async function confirmProcesarVencimiento() {
             }
 
             // 4. Refrescar datos en segundo plano
-            loadContratosUI();
+            loadContratosUI(true);
             if (typeof refreshAlerts === 'function') {
                 refreshAlerts();
             } else if (typeof checkContractAlerts === 'function') {

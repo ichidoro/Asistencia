@@ -91,7 +91,8 @@ async function populateReportTurns() {
     }
 }
 
-async function loadReporte() {
+// `silencioso`: tras reprocesar o perdonar se repinta la tabla sin vaciarla ni saltar arriba.
+async function loadReporte(silencioso = false) {
     // 🛡️ BLOQUEO DE SEGURIDAD (Muro de Asistencia)
     if (typeof window.checkAuditoriaBloqueo === 'function') {
         const isBlocked = await window.checkAuditoriaBloqueo();
@@ -112,7 +113,8 @@ async function loadReporte() {
     loadChartData(inicio, fin);
 
     const tbody = document.getElementById('reporte-body');
-    tbody.innerHTML = '<tr><td colspan="9" class="text-center p-4"><div class="spinner-border spinner-border-sm text-primary"></div> Cargando...</td></tr>';
+    const restaurar = silencioso && window.__conservarScroll ? window.__conservarScroll(tbody) : null;
+    if (!silencioso) tbody.innerHTML = '<tr><td colspan="9" class="text-center p-4"><div class="spinner-border spinner-border-sm text-primary"></div> Cargando...</td></tr>';
 
     try {
         let url = `${API_ASISTENCIA}reporte/?fecha_inicio=${inicio}&fecha_fin=${fin}`;
@@ -124,8 +126,10 @@ async function loadReporte() {
 
         const data = await response.json();
         renderReporte(data);
+        if (restaurar) restaurar();
     } catch (error) {
         console.error(error);
+        if (silencioso) return;
         tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger p-4">Error: ${error.message}</td></tr>`;
     }
 }
@@ -406,7 +410,7 @@ async function triggerEngine() {
             // Callback al terminar: recargar reporte con los mismos filtros
             btn.innerHTML = originalHtml;
             btn.disabled = false;
-            loadReporte();
+            loadReporte(true);
         });
 
     } catch (error) {

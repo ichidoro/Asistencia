@@ -268,12 +268,23 @@ const Productos4Module = {
     },
 
     // --- Cargar grilla de evaluación ---
-    async cargarEvaluaciones() {
+    // Guarda la posición de la página y de los paneles con scroll que contienen `el`; devuelve la función que la restaura.
+    // Sirve para repintar una lista tras una acción sin que la persona pierda por dónde iba.
+    _guardarScroll(el) {
+        const scrolls = [];
+        for (let e = el.parentElement; e; e = e.parentElement) { if (e.scrollHeight > e.clientHeight && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) scrolls.push([e, e.scrollTop]); }
+        const y = window.scrollY, x = window.scrollX;
+        const poner = () => { scrolls.forEach(([e, t]) => { e.scrollTop = t; }); window.scrollTo(x, y); };
+        return () => { poner(); requestAnimationFrame(poner); };
+    },
+
+    // `silencioso`: recarga sin vaciar la lista (tras guardar una asignación): sin «Evaluando…» y sin saltar arriba.
+    async cargarEvaluaciones(silencioso = false) {
         const grid = document.getElementById('productos-4-empleados-grid');
         if (!grid) return;
+        const restaurar = silencioso ? this._guardarScroll(grid) : null;
 
-        // Show spinner
-        grid.innerHTML = `
+        if (!silencioso) grid.innerHTML = `
             <div class="col-12 text-center py-5 text-muted">
                 <div class="spinner-border text-primary mb-3" role="status"></div>
                 <div>Evaluando asistencia y antigüedad de la planilla...</div>
@@ -294,7 +305,9 @@ const Productos4Module = {
             if (!response.ok) throw new Error("Error al evaluar el periodo.");
             this.evaluaciones = await response.json();
             this.renderizarEvaluaciones();
+            if (restaurar) restaurar();
         } catch (error) {
+            if (silencioso) { showToast('No se pudo actualizar la lista. Recargue la página.', 'error'); return; }
             grid.innerHTML = `
                 <div class="col-12 text-center py-5 text-danger">
                     <i class="bi bi-exclamation-triangle-fill fs-1"></i>
@@ -616,7 +629,7 @@ const Productos4Module = {
         }).then((result) => {
             if (result.isConfirmed) {
                 showToast("Listo. Asignación guardada.", "success");
-                this.cargarEvaluaciones();
+                this.cargarEvaluaciones(true);
             }
         });
     },
@@ -1097,11 +1110,7 @@ const Productos4Module = {
         const content = document.getElementById('productos-4-entrega-content');
         if (!content) return;
 
-        // Contenedores con scroll por encima de la lista (la ventana y, si lo hay, el panel que se desplaza)
-        const scrolls = [];
-        for (let el = content.parentElement; el; el = el.parentElement) { if (el.scrollHeight > el.clientHeight && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) scrolls.push([el, el.scrollTop]); }
-        const ventanaY = window.scrollY;
-        const restaurar = () => { scrolls.forEach(([el, y]) => { el.scrollTop = y; }); window.scrollTo(window.scrollX, ventanaY); };
+        const restaurar = silencioso ? this._guardarScroll(content) : null;
 
         if (!silencioso) content.innerHTML = `
             <div class="col-12 text-center py-5 text-muted">
@@ -1125,7 +1134,7 @@ const Productos4Module = {
             
             this.entregas = data;
             this.renderizarEntrega(data);
-            if (silencioso) { restaurar(); requestAnimationFrame(restaurar); }
+            if (restaurar) restaurar();
         } catch (error) {
             if (silencioso) { showToast('No se pudo actualizar la lista. Recargue la página.', 'error'); return; }
             content.innerHTML = `

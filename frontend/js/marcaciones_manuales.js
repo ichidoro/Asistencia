@@ -2619,7 +2619,7 @@ async function executePerdonazoMasivo() {
         
         // Refrescar si existe la función
         if (typeof loadReporte === 'function') {
-            loadReporte();
+            loadReporte(true);
         } else if (typeof window.loadMarcacionesData === 'function') {
             window.loadMarcacionesData();
         }

@@ -1,3 +1,13 @@
+// Guarda la posición de la página y de los paneles con scroll que contienen `el` y devuelve la función que la restaura.
+// Se usa al repintar una lista tras una acción (marcar, guardar) para que la persona no pierda por dónde iba.
+window.__conservarScroll = function (el) {
+    const sc = [];
+    for (let e = el && el.parentElement; e; e = e.parentElement) { if (e.scrollHeight > e.clientHeight && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) sc.push([e, e.scrollTop]); }
+    const x = window.scrollX, y = window.scrollY;
+    const poner = function () { sc.forEach(function (a) { a[0].scrollTop = a[1]; }); window.scrollTo(x, y); };
+    return function () { poner(); requestAnimationFrame(poner); };
+};
+
 // API Configuration
 // Usamos ruta relativa para evitar problemas de CORS/Host
 const API_BASE_URL = '/api';
