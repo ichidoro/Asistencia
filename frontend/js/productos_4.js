@@ -1091,11 +1091,19 @@ const Productos4Module = {
     // SECCIÓN ENTREGA DE BENEFICIO
     // ==========================================
 
-    async cargarEntrega() {
+    // `silencioso`: recarga sin vaciar la lista (se usa tras marcar una entrega): no aparece el cargando, la página no salta
+    // arriba y la persona sigue viendo por dónde iba. Si falla, la lista queda como estaba.
+    async cargarEntrega(silencioso = false) {
         const content = document.getElementById('productos-4-entrega-content');
         if (!content) return;
 
-        content.innerHTML = `
+        // Contenedores con scroll por encima de la lista (la ventana y, si lo hay, el panel que se desplaza)
+        const scrolls = [];
+        for (let el = content.parentElement; el; el = el.parentElement) { if (el.scrollHeight > el.clientHeight && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) scrolls.push([el, el.scrollTop]); }
+        const ventanaY = window.scrollY;
+        const restaurar = () => { scrolls.forEach(([el, y]) => { el.scrollTop = y; }); window.scrollTo(window.scrollX, ventanaY); };
+
+        if (!silencioso) content.innerHTML = `
             <div class="col-12 text-center py-5 text-muted">
                 <div class="spinner-border text-primary mb-3" role="status"></div>
                 <div>Cargando listado de entregas y despachos del periodo...</div>
@@ -1117,7 +1125,9 @@ const Productos4Module = {
             
             this.entregas = data;
             this.renderizarEntrega(data);
+            if (silencioso) { restaurar(); requestAnimationFrame(restaurar); }
         } catch (error) {
+            if (silencioso) { showToast('No se pudo actualizar la lista. Recargue la página.', 'error'); return; }
             content.innerHTML = `
                 <div class="col-12 text-center py-5 text-danger">
                     <i class="bi bi-exclamation-triangle-fill fs-1"></i>
@@ -1297,7 +1307,8 @@ const Productos4Module = {
             showCancelButton: true,
             confirmButtonText: "Sí, registrar",
             cancelButtonText: "Cancelar",
-            confirmButtonColor: confirmColor
+            confirmButtonColor: confirmColor,
+            heightAuto: false
         });
 
         if (!result.isConfirmed) return;
@@ -1321,7 +1332,7 @@ const Productos4Module = {
             if (!response.ok) throw new Error(res.detail || "Error al actualizar la entrega.");
 
             showToast("Listo. Entrega guardada.", "success");
-            this.cargarEntrega();
+            this.cargarEntrega(true);
         } catch (error) {
             console.error(error);
             Swal.fire({
