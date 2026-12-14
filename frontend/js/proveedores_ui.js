@@ -205,7 +205,7 @@ const ProveedoresModule = (() => {
     function _wHayDatos() { return !!(_w && (_w.sel || _w.chofer || _w.rut || _w.sinRut || _w.patente || _w.docs.length || _w.obs)); }
 
     function _abrirAsistente() {
-        _w = { paso: 0, sel: null, chofer: '', rut: '', sinRut: false, patente: '', docs: [], motivo: 'Descarga', obs: '', error: '', volver: false, q: '', activa: -1, opciones: [] };
+        _w = { paso: 0, sel: null, chofer: '', rut: '', sinRut: false, patente: '', docs: [], tipoDoc: 'Guía', motivo: 'Descarga', obs: '', error: '', volver: false, q: '', activa: -1, opciones: [] };
         const viejo = document.getElementById('pw'); if (viejo) viejo.remove();
         const o = document.createElement('div');
         o.id = 'pw'; o.className = 'pw'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'pw-tit');
@@ -239,7 +239,9 @@ const ProveedoresModule = (() => {
             + '<button type="button" class="pw-opc' + (w.sinRut ? ' on' : '') + '" data-pw-sinrut aria-pressed="' + w.sinRut + '"><span class="pw-caja-ck" aria-hidden="true">' + (w.sinRut ? _ico('bi-check-lg') : '') + '</span>El conductor es extranjero o no tiene RUT</button>';
         if (p === 'patente') return '<input class="pw-in pw-pat-in" id="pw-in" autocomplete="off" autocapitalize="characters" maxlength="8" placeholder="BBBB12" value="' + _esc(w.patente) + '">'
             + '<div class="pw-pat-prev" id="pw-pat-prev"></div><p class="pw-est" id="pw-est"></p>';
-        if (p === 'docs') return '<div class="pw-doc-fila"><input class="pw-in" id="pw-in" autocomplete="off" maxlength="40" placeholder="Número del documento"><button type="button" class="pw-sec pw-mas" data-pw-agregardoc>' + _ico('bi-plus-lg') + 'Agregar</button></div>'
+        if (p === 'docs') return '<div class="pw-tipos" role="group" aria-label="Tipo de documento">' + ['Guía', 'Factura'].map(function (t) {
+            return '<button type="button" data-pw-tipodoc="' + t + '" class="' + (t === w.tipoDoc ? 'on' : '') + '" aria-pressed="' + (t === w.tipoDoc) + '">' + _ico(t === 'Guía' ? 'bi-truck' : 'bi-receipt') + '<span>' + (t === 'Guía' ? 'Guía de despacho' : 'Factura') + '</span></button>'; }).join('') + '</div>'
+            + '<div class="pw-doc-fila"><input class="pw-in" id="pw-in" autocomplete="off" inputmode="numeric" maxlength="30" placeholder="Número de la ' + (w.tipoDoc === 'Guía' ? 'guía' : 'factura') + '"><button type="button" class="pw-sec pw-mas" data-pw-agregardoc>' + _ico('bi-plus-lg') + 'Agregar</button></div>'
             + '<ul class="pw-docs" id="pw-docs">' + _wDocs() + '</ul>';
         if (p === 'motivo') return '<div class="pw-motivos" role="group" aria-labelledby="pw-tit">' + MOTIVOS.map(function (m) {
             return '<button type="button" data-pw-motivo="' + _esc(m[0]) + '" class="' + (m[0] === w.motivo ? 'on' : '') + '" aria-pressed="' + (m[0] === w.motivo) + '">' + _ico(m[1]) + '<span>' + _esc(m[0]) + '</span></button>'; }).join('') + '</div>';
@@ -253,7 +255,7 @@ const ProveedoresModule = (() => {
         conductor: ['bi-person-badge', '¿Cómo se llama el conductor?', 'Nombre y apellido, tal como aparece en su cédula.'],
         rut: ['bi-person-vcard', '¿Cuál es el RUT del conductor?', 'Escriba los números; el sistema pone los puntos y el guion.'],
         patente: ['bi-truck-front', '¿Cuál es la patente del vehículo?', 'Está en la placa. Ejemplo: BCDF12. Si no la sabe, pulse «Omitir».'],
-        docs: ['bi-file-earmark-text', '¿Trae guía de despacho o factura?', 'Escriba el número y pulse «Agregar». Si trae varias, agregue una por una. Si no trae, pulse «Omitir».'],
+        docs: ['bi-file-earmark-text', '¿Trae guía de despacho o factura?', 'Elija si es guía o factura, escriba el número y pulse «Agregar». Si trae más, cambie el tipo y agregue otra. Si no trae, pulse «Omitir».'],
         motivo: ['bi-signpost-2', '¿A qué viene?', 'Elija una opción tocándola.'],
         obs: ['bi-chat-left-text', '¿Quiere anotar algo más?', 'Es opcional. Si no, pulse «Omitir».'],
         resumen: ['bi-clipboard-check', 'Revise los datos', 'Si todo está bien, pulse el botón verde. Para corregir algo, pulse «Cambiar».']
@@ -347,7 +349,7 @@ const ProveedoresModule = (() => {
     }
     function _wAgregarDoc() {
         const i = document.getElementById('pw-in'); if (!i) return;
-        const t = i.value.trim().slice(0, 40);
+        const n = i.value.trim().slice(0, 30), t = n ? _w.tipoDoc + ' ' + n : '';
         if (t && _w.docs.length < 20 && !_w.docs.some(function (d) { return d.toUpperCase() === t.toUpperCase(); })) _w.docs.push(t);
         i.value = ''; _w.error = '';
         const l = document.getElementById('pw-docs'); if (l) l.innerHTML = _wDocs();
@@ -375,7 +377,7 @@ const ProveedoresModule = (() => {
     }
 
     function _wClic(ev) {
-        const t = ev.target.closest ? ev.target.closest('[data-pw-op],[data-pw-sig],[data-pw-atras],[data-pw-cerrar],[data-pw-confirmar],[data-pw-ir],[data-pw-motivo],[data-pw-sinrut],[data-pw-agregardoc],[data-pw-quitardoc],[data-pw-cambiarprov]') : null;
+        const t = ev.target.closest ? ev.target.closest('[data-pw-op],[data-pw-sig],[data-pw-atras],[data-pw-cerrar],[data-pw-confirmar],[data-pw-ir],[data-pw-motivo],[data-pw-sinrut],[data-pw-agregardoc],[data-pw-tipodoc],[data-pw-quitardoc],[data-pw-cambiarprov]') : null;
         if (!t || !_w) return;
         const d = t.dataset;
         if (d.pwOp !== undefined) _wElegir(parseInt(d.pwOp, 10));
@@ -386,6 +388,11 @@ const ProveedoresModule = (() => {
         else if (d.pwIr !== undefined) { _w.paso = parseInt(d.pwIr, 10); _w.volver = true; _w.error = ''; _wPintar(); }
         else if (d.pwMotivo) { _w.motivo = d.pwMotivo; t.parentNode.querySelectorAll('button').forEach(function (b) { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
         else if (d.pwSinrut !== undefined) { _wGuardar(); _w.sinRut = !_w.sinRut; if (_w.sinRut) _w.rut = ''; _w.error = ''; _wPintar(); }
+        else if (d.pwTipodoc) {
+            _w.tipoDoc = d.pwTipodoc;
+            t.parentNode.querySelectorAll('button').forEach(function (b) { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+            const i = document.getElementById('pw-in'); if (i) { i.placeholder = 'Número de la ' + (d.pwTipodoc === 'Guía' ? 'guía' : 'factura'); i.focus(); }
+        }
         else if (d.pwAgregardoc !== undefined) _wAgregarDoc();
         else if (d.pwQuitardoc !== undefined) { _w.docs.splice(parseInt(d.pwQuitardoc, 10), 1); const l = document.getElementById('pw-docs'); if (l) l.innerHTML = _wDocs(); }
         else if (d.pwCambiarprov !== undefined) { _w.sel = null; _w.q = ''; _wPintar(); }
@@ -433,7 +440,7 @@ const ProveedoresModule = (() => {
 
     function _tarjeta(g, puedeSalir) {
         const dentro = g.estado === 'en_planta';
-        const docs = g.documento ? (g.documento.indexOf(',') >= 0 ? 'Guías o facturas ' : 'Guía o factura ') + g.documento : '';
+        const docs = g.documento ? (/(Guía|Factura) /.test(g.documento) ? '' : (g.documento.indexOf(',') >= 0 ? 'Guías o facturas ' : 'Guía o factura ')) + g.documento : '';
         const hora = dentro ? 'Llegó ' + _hm(g.hora_llegada) + (g.de_otro_dia ? ' · ' + _fechaDe(g.fecha).getDate() + '/' + (_fechaDe(g.fecha).getMonth() + 1) : '')
             : _hm(g.hora_llegada) + ' → ' + _hm(g.hora_salida) + (g.minutos != null ? ' · ' + _dur(g.minutos) : '');
         return '<article class="pv-card ' + (dentro ? 'dentro' : '') + '"><div class="pv-card-p">' + (g.patente ? _patente(g.patente) : '<span class="pv-sinpat">Sin patente</span>') + '</div>'

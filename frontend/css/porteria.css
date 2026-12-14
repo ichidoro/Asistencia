@@ -655,6 +655,10 @@ body.pw-abierto { overflow: hidden; }
 .pw-opc.on .pw-caja-ck { background: #1b2f8f; color: #fff; }
 .pw-pat-prev { min-height: 70px; margin-top: 16px; } .pw-pat-prev .pv-pat { transform: scale(1.5); transform-origin: left center; margin-bottom: 14px; }
 .pw-doc-fila { display: flex; gap: 12px; } .pw-doc-fila .pw-in { flex: 1; } .pw-mas { height: 72px; }
+.pw-tipos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 14px; }
+.pw-tipos button { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; border: 3px solid #aab6e2; border-radius: 16px; background: #f5f7fd; font: 700 22px/1.15 'Barlow', sans-serif; color: #12151f; cursor: pointer; }
+.pw-tipos button i { font-size: 28px; color: #1b2f8f; }
+.pw-tipos button.on { border-color: #1b2f8f; background: #1b2f8f; color: #fff; } .pw-tipos button.on i { color: #fff; }
 .pw-docs { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .pw-docs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 2px solid #b9e0c8; border-radius: 12px; background: #f3fbf6; font: 700 22px/1.2 'Barlow', sans-serif; }
 .pw-docs button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 2px solid #c4392d; border-radius: 10px; background: #fff; color: #b3261e; font: 600 16px/1 'Barlow', sans-serif; cursor: pointer; }
