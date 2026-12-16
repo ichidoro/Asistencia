@@ -698,6 +698,7 @@ function _executeSwitchPage(pageName) {
     'productos_4': '4 Productos',
     'configuracion': 'Configuración',
     'porteria': 'Portería',
+    'camiones_planta': 'Camiones en planta',
     'organigrama': 'Organigrama'
   };
   document.getElementById('page-title').textContent = titles[pageName] || pageName;
@@ -727,6 +728,8 @@ function _executeSwitchPage(pageName) {
     if (typeof Productos4Module !== 'undefined') Productos4Module.init();
   } else if (pageName === 'organigrama') {
     if (typeof OrganigramaModule !== 'undefined') OrganigramaModule.init();
+  } else if (pageName === 'camiones_planta') {
+    if (typeof PlantaGps !== 'undefined') PlantaGps.init();
   } else if (pageName === 'porteria') {
     console.log('🛡️ Inicializando Portería...');
     if (typeof PorteriaPanel !== 'undefined') PorteriaPanel.init();

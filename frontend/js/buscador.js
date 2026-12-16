@@ -95,6 +95,8 @@
       listo: () => !!window.PorteriaPanel, run: () => window.PorteriaPanel.mostrar('art22') },
     { titulo: 'Flota: salida o regreso de un vehículo', palabras: 'flota vehiculo camion patente despacho regreso porteria', page: 'porteria', icono: 'truck', permiso: 'porteria.flota',
       listo: () => !!window.PorteriaPanel, run: () => window.PorteriaPanel.mostrar('flota') },
+    { titulo: 'Camiones en planta: horas de salida, llegada y estadía', palabras: 'camiones planta gps salida llegada estadia hora viaje tradicional', page: 'camiones_planta', icono: 'truck', permiso: 'porteria.flota',
+      listo: () => !!window.PlantaGps, run: () => {} },
     { titulo: 'Hacer la ronda', palabras: 'ronda rondas qr hallazgo guardia porteria', page: 'porteria', icono: 'shield-check', permiso: 'porteria.rondas',
       listo: () => !!window.PorteriaPanel, run: () => window.PorteriaPanel.mostrar('rondas') }
   ];

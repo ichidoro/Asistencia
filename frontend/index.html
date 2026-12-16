@@ -208,6 +208,10 @@
                     <span class="icon" aria-hidden="true"></span>
                     <span>Portería</span>
                 </a>
+                <a href="#" class="sidebar-item" data-page="camiones_planta" data-permiso="porteria.flota || configuracion.flota">
+                    <span class="icon" aria-hidden="true"></span>
+                    <span data-corto="Camiones">Camiones en planta</span>
+                </a>
                 <a href="#" class="sidebar-item" data-page="configuracion" data-permiso="configuracion.ver || configuracion.whatsapp">
                     <span class="icon" aria-hidden="true"></span>
                     <span data-corto="Ajustes">Configuración</span>
@@ -1379,8 +1383,6 @@
                                     <div id="flota-container">
                                         <!-- Cargado dinámicamente por FlotaModule -->
                                     </div>
-                                    <!-- Camiones en planta (GPS, Tradicional): lo arma planta_gps_ui.js la primera vez que se muestra esta pestaña -->
-                                    <div id="planta-gps-container" data-permiso="porteria.flota"></div>
                                 </div>
 
                                 <!-- TAB 4: INGRESO PROVEEDORES -->
@@ -1401,6 +1403,11 @@
                         </div>
                     </div>
                     </div> <!-- /porteria-detalle -->
+                </div>
+
+                <!-- Camiones en planta (GPS, Tradicional): lo arma planta_gps_ui.js la primera vez que se abre esta pantalla -->
+                <div id="page-camiones_planta" class="page">
+                    <div id="planta-gps-container"></div>
                 </div>
 
                 <div id="page-configuracion" class="page">
@@ -4386,7 +4393,7 @@
         "/static/js/proveedores_ui.js?v={{ startup_id }}_v3",
         "/static/js/llaves_ui.js?v={{ startup_id }}_v6",
         "/static/js/flota_ui.js?v={{ startup_id }}_v11",
-        "/static/js/planta_gps_ui.js?v={{ startup_id }}_v1",
+        "/static/js/planta_gps_ui.js?v={{ startup_id }}_v2",
         "/static/js/productos_4.js?v={{ startup_id }}_v9",
         "/static/js/productos_4_calendario.js?v={{ startup_id }}_v6",
         "/static/js/organigrama.js?v={{ startup_id }}_v4",

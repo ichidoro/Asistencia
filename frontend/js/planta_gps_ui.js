@@ -1,5 +1,5 @@
 /**
- * Portería › Flota: «Camiones en planta» (solo Tradicional).
+ * Pantalla «Camiones en planta» (entre Portería y Configuración; solo Tradicional).
  * A qué hora sale cada camión de la planta, a qué hora llega del viaje y cuánto tiempo está adentro entre un viaje y otro, con los indicadores del GPS (km, velocidad
  * máxima, paradas, ralentí) y la jornada que el chofer anotó en la libreta. Todo viene de /api/asistencia/gps/planta/ (GPS de Nexacol, que reporta cada ~30 s).
  * Las cadenas se arman con «+» (el minificador del servidor junta las plantillas anidadas). Todo vive en window.PlantaGps.
@@ -7,7 +7,7 @@
 (function () {
     'use strict';
 
-    var ST = { desde: '', hasta: '', camion: '', datos: null, estado: 'idle', error: '', orden: { k: 'fecha', desc: true } };
+    var ST = { desde: '', hasta: '', camion: '', datos: null, estado: 'idle', error: '', ultimo: 0, orden: { k: 'fecha', desc: true } };
     var DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
     function esc(s) { return window.Ayuda ? window.Ayuda.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -174,7 +174,7 @@
     }
 
     async function cargar() {
-        ST.estado = 'cargando'; ST.error = '';
+        ST.estado = 'cargando'; ST.error = ''; ST.ultimo = Date.now();
         pintar();
         try {
             var r = await fetch('/api/asistencia/gps/planta/?desde=' + ST.desde + '&hasta=' + ST.hasta, { headers: { 'Authorization': 'Bearer ' + token() } });
@@ -208,7 +208,8 @@
     function init() {
         estilos();
         var raiz = document.getElementById('planta-gps-container');
-        if (!raiz || raiz.getAttribute('data-listo')) return;
+        if (!raiz) return;
+        if (raiz.getAttribute('data-listo')) { if (ST.estado !== 'cargando' && Date.now() - ST.ultimo > 10 * 60 * 1000) cargar(); return; } // al volver a la pantalla se relee si pasaron más de 10 min
         raiz.setAttribute('data-listo', '1');
         if (!ST.desde) rango(14);
         document.addEventListener('click', alClic);
@@ -217,15 +218,5 @@
         cargar();
     }
 
-    // Se carga la primera vez que se muestra la pestaña Flota (no antes: cada lectura consulta el GPS de 9 camiones)
-    function vigilar() {
-        var pane = document.getElementById('tab-flota-aguacol');
-        if (!pane) return;
-        var revisar = function () { if (pane.classList.contains('active') || pane.classList.contains('show')) init(); };
-        new MutationObserver(revisar).observe(pane, { attributes: true, attributeFilter: ['class'] });
-        revisar();
-    }
-
     window.PlantaGps = { init: init };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vigilar); else vigilar();
 })();
