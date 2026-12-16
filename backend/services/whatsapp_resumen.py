@@ -320,17 +320,21 @@ def _hora(v: object) -> str:
 
 def atraso_para_aviso(di: Dict[str, Any]) -> float:
     """Minutos de atraso del día para el aviso. El motor deja `minutos_atraso` en 0 si la llegada cae dentro de la tolerancia
-    del turno (la grilla no la marca); el aviso SIEMPRE informa toda llegada después de la hora, sin tolerancia."""
+    del turno y también mientras la jornada sigue EN_CURSO (a las 12:00 casi todas); el aviso SIEMPRE informa toda llegada
+    después de la hora del horario, sin tolerancia: entrada real menos entrada teórica."""
     marcado = float(di.get("minutos_atraso") or 0)
     if marcado > 0:
         return marcado
+    # Casos en que el motor decidió que no es atraso: jornada corrida entre ciclos y permiso por horas.
+    if int(di.get("tiene_permiso") or 0) or "Jornada corrida" in str(di.get("observaciones") or ""):
+        return 0.0
     from backend.services.cuadre_service import _minutos_del_dia
     real, teo = _minutos_del_dia(di.get("hora_entrada_real")), _minutos_del_dia(di.get("hora_entrada_teorica"))
     if real is None or teo is None:
         return 0.0
     delta = real - teo
-    # Solo lo que quedó dentro de la tolerancia: más allá de ella un 0 es decisión del motor (jornada corrida, permiso por horas).
-    return delta if 0.0 < delta <= float(di.get("tolerancia_atraso_turno") or 0) else 0.0
+    # Más de 6 h de diferencia es otro ciclo o un horario nocturno mal emparejado, no un atraso.
+    return delta if 0.0 < delta <= 360.0 else 0.0
 
 
 async def novedades_general(asistencia_service, hoy: str, momento: str, filtro: Dict[str, List[str]] | None = None) -> List[Dict[str, Any]]:
