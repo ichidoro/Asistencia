@@ -89,10 +89,11 @@
             '.pgp-col.pico .pgp-bar.l{background:var(--pgp-verde)}',
             '.pgp-val{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:#3a4a4a;padding-bottom:3px;transform:translateY(calc(-1 * var(--h,0) * 110px));transition:transform 520ms var(--pgp-ease);transition-delay:calc(var(--k,0)*14ms)}',
             '.pgp-col.pico .pgp-val{font-weight:800;font-size:13px;color:#1a2326}',
-            '.pgp-hr{font-size:11px;color:#5a6a6a;text-align:center;margin-top:4px;font-variant-numeric:tabular-nums;border-top:2px solid #cdd9d9;padding-top:3px}',
+            '.pgp-hr{font-size:10.5px;white-space:nowrap;overflow:visible;color:#5a6a6a;text-align:center;margin-top:4px;font-variant-numeric:tabular-nums;border-top:2px solid #cdd9d9;padding-top:3px}',
             '.pgp-col.pico .pgp-hr{color:#1a2326;font-weight:800;border-top-color:#1a2326}',
+            '.pgp-hr .hc{display:none}',
             '.pgp-eje2{font-size:11.5px;color:#5a6a6a;text-align:center;margin-top:4px}',
-            '@media (max-width:767px){.pgp-val{font-size:10px}.pgp-col.pico .pgp-val{font-size:11px}.pgp-hr{font-size:10px}.pgp-cols{gap:2px}}',
+            '@media (max-width:767px){.pgp-val{font-size:10px}.pgp-col.pico .pgp-val{font-size:11px}.pgp-hr{font-size:9.5px}.pgp-hr .hl{display:none}.pgp-hr .hc{display:inline}.pgp-cols{gap:2px}}',
             '.pgp-tabla{width:100%;border-collapse:collapse;font-size:13px}',
             '.pgp-tabla th{position:sticky;top:0;background:#f3f6f6;text-align:left;font-weight:700;font-size:12px;padding:0;white-space:nowrap;user-select:none;z-index:1}',
             '.pgp-tabla th.ord{cursor:pointer}',
@@ -136,11 +137,11 @@
             var f = arr[h] / max;
             cols += '<div class="pgp-col' + (h === pico ? ' pico' : '') + '" title="' + pad(h) + ':00 a ' + pad(h) + ':59 · ' + arr[h] + ' ' + sust + '">'
                 + '<div class="pgp-bw"><div class="pgp-val" style="--h:' + f.toFixed(3) + ';--k:' + (h - ini) + '">' + (arr[h] || '') + '</div><div class="pgp-bar ' + clase + '" style="--h:' + Math.max(0.02, f).toFixed(3) + ';--k:' + (h - ini) + '"></div></div>'
-                + '<div class="pgp-hr">' + pad(h) + '</div></div>';
+                + '<div class="pgp-hr"><span class="hl">' + pad(h) + ':00</span><span class="hc">' + pad(h) + 'h</span></div></div>';
         }
         return '<div class="pgp-card pgp-graf" style="margin-bottom:0"><h3 style="font-size:16px">' + esc(titulo) + '</h3>'
             + '<p class="pgp-hall"><b>' + pad(mejor) + ':00 a ' + pad(mejor + 1) + ':59</b> es cuando más ' + verbo + ': ' + suma + ' de ' + total + ' ' + sust + ' (' + Math.round(suma * 100 / total) + ' %).</p>'
-            + '<p class="pgp-sub" style="margin:0 0 6px">Cada columna es una hora del día; el número es cuántas ' + sust + ' hubo en esa hora, sumando todos los camiones y días del período.</p>'
+            + '<p class="pgp-sub" style="margin:0 0 6px">Cada columna es una hora del día (abajo, la hora); el número de arriba es cuántas ' + sust + ' hubo en esa hora, sumando todos los camiones y días del período.</p>'
             + '<div class="pgp-cols" role="img" aria-label="' + esc(titulo) + '">' + cols + '</div><div class="pgp-eje2">Hora del día (formato 24 h)</div></div>';
     }
 
