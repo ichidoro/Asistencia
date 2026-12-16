@@ -259,7 +259,7 @@ async def gps_planta(
     desde: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
     hasta: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
     service: AsistenciaService = Depends(get_asistencia_service),
-    current_user: SecurityContext = Depends(RequireAnyPermission(["porteria.flota", "configuracion.flota"])),
+    current_user: SecurityContext = Depends(RequirePermission("camiones_planta.ver")),
 ):
     """Por camión Tradicional y día: primera salida de la planta, última llegada, viajes y tiempo adentro entre uno y otro (todo del GPS de Nexacol), más km, velocidad máxima, paradas, ralentí
     y la jornada que el chofer anotó en la libreta. Máximo 31 días. Los días dudosos se listan pero no entran a los promedios."""

@@ -101,6 +101,9 @@ const MAPA_UI_PERMISOS = {
     // ── MÓDULO ORGANIGRAMA (2) ──
     'organigrama.ver':              { module: 'ORGANIGRAMA', action: 'Ver',    description: 'Ver el organigrama, las fichas de cargo y quiénes ocupan cada cargo (nombres solo de sus áreas)', permissions: ['organigrama.ver'] },
     'organigrama.editar':           { module: 'ORGANIGRAMA', action: 'Editar', description: 'Cambiar de quién depende cada cargo, su empresa, su orden y su ficha; ubicar y quitar cargos', permissions: ['organigrama.editar'] },
+
+    // ── MÓDULO CAMIONES EN PLANTA (1) ──
+    'camiones_planta.ver':          { module: 'CAMIONES EN PLANTA', action: 'Ver', description: 'Pantalla Camiones en planta: a qué hora salen y llegan los camiones Tradicional, tiempo en ruta y adentro entre viajes, con los indicadores del GPS', permissions: ['camiones_planta.ver'] },
 };
 
 // Modales persistentes (instancias Bootstrap)
@@ -531,7 +534,8 @@ const RL_MODULOS = {
     'REPORTES':      { label: 'Reportes',      icon: 'bi-bar-chart-line', hue: 268, desc: 'Informes, exportaciones y recálculos masivos' },
     'CONFIGURACIÓN': { label: 'Configuración', icon: 'bi-sliders',        hue: 218, desc: 'Parámetros del sistema, catálogos, seguridad y flota' },
     '4 PRODUCTOS':   { label: '4 Productos',   icon: 'bi-box-seam',       hue: 32,  desc: 'Entrega de productos propios a empleados' },
-    'PORTERÍA':      { label: 'Portería',      icon: 'bi-shield-check',   hue: 174, desc: 'Rondas, llaves, visitas, proveedores, Art. 22 y flota' }
+    'PORTERÍA':      { label: 'Portería',      icon: 'bi-shield-check',   hue: 174, desc: 'Rondas, llaves, visitas, proveedores, Art. 22 y flota' },
+    'CAMIONES EN PLANTA': { label: 'Camiones en planta', icon: 'bi-truck', hue: 24, desc: 'Horas de salida y llegada de los camiones, tiempo en ruta y adentro entre viajes (GPS)' }
 };
 // Permisos que pueden dañar datos, abrir meses cerrados o dar control total: se marcan con un distintivo rojo / ámbar.
 const RL_CRITICOS = ['empleados.eliminar', 'configuracion.seguridad', 'marcaciones.bypass_cierre', 'configuracion.sistema', 'configuracion.editar'];
@@ -647,6 +651,7 @@ function getPermissionDetails(permId) {
 
         // Organigrama
         'organigrama.ver':              { alert: 'Ubicación: Menú lateral / Organigrama', flow: 'Ver el árbol de cargos por empresa, la ficha de cada cargo y quiénes lo ocupan.' },
+        'camiones_planta.ver':          { alert: 'Ubicación: Menú lateral / Camiones en planta', flow: 'Ver a qué hora salen y llegan los camiones Tradicional, cuánto tiempo están en ruta y adentro entre un viaje y otro, con km, velocidad, paradas y la jornada de la libreta.' },
         'organigrama.editar':           { alert: 'Ubicación: Menú lateral / Organigrama', flow: 'Corregir de quién depende cada cargo, su empresa y su orden, editar su ficha, ubicar y quitar cargos. Queda registro de cada cambio.' },
     };
     return details[permId] || null;

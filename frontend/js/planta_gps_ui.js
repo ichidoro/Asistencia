@@ -11,6 +11,10 @@
     var FLECHA = '<svg class="fl" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v8M2.5 6.5 6 10l3.5-3.5"/></svg>';
     var GIRA = '<svg class="gira" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
     var CHECK = '<svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
+    var CAL = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+    var CHEV = '<svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
     function esc(s) { return window.Ayuda ? window.Ayuda.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -18,6 +22,9 @@
     function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function hoy() { return iso(new Date()); }
     function restar(f, n) { var d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - n); return iso(d); }
+    function sumar(f, n) { var d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+    function diffDias(a, b) { return Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000); }
+    function corta(f) { var p = f.split('-'); return Number(p[2]) + ' ' + MESES_C[Number(p[1]) - 1]; }
     function dmy(f) { var p = String(f).split('-'); return p[2] + '-' + p[1]; }
     function dia(f) { return DIAS[new Date(f + 'T12:00:00').getDay()]; }
     function dur(m) { if (m == null) return '–'; m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + ' h ' + pad(m % 60) + ' min' : m + ' min'; }
@@ -36,7 +43,7 @@
             '.pgp h3{font-size:18px;font-weight:700;margin:0 0 2px}',
             '.pgp .pgp-sub{font-size:13px;color:#5a6a6a;margin:0 0 12px}',
             /* controles */
-            '.pgp-ctl{position:relative;overflow:hidden}',
+            '.pgp-ctl{position:relative}',
             '.pgp-fila{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin-top:4px}',
             '.pgp-grupo{display:flex;flex-direction:column;gap:6px;min-width:0}',
             '.pgp-grupo>span{font-size:12px;font-weight:700;color:#5a6a6a;letter-spacing:.02em}',
@@ -46,10 +53,43 @@
             '.pgp-seg button{min-height:44px;padding:0 14px;border:0;background:transparent;border-radius:9px;font-size:14px;font-weight:700;color:#3a4a4a;cursor:pointer;white-space:nowrap;transition:color 200ms ease-out,transform 140ms ease-out;touch-action:manipulation}',
             '.pgp-seg button[aria-pressed=true]{color:#fff}',
             '.pgp-seg button:active{transform:scale(.96)}',
-            '.pgp-fechas{display:flex;gap:8px;align-items:center}',
-            '.pgp-fechas input{min-height:44px;min-width:0;padding:0 10px;border:2px solid #cdd9d9;border-radius:12px;font-size:14px;font-weight:600;background:#fff;color:#1a2326;transition:border-color 160ms ease-out,box-shadow 160ms ease-out}',
-            '.pgp-fechas input:focus{outline:0;border-color:var(--pgp-azul-2);box-shadow:0 0 0 4px rgba(63,111,214,.18)}',
-            '.pgp-fechas.manual input{border-color:var(--pgp-azul);background:#f2f6ff}',
+            '.pgp-rel{position:relative}',
+            '.pgp-rangobtn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:2px solid #cdd9d9;border-radius:12px;background:#fff;color:#1a2326;font-size:14px;cursor:pointer;transition:border-color 160ms ease-out,background-color 160ms ease-out,transform 140ms ease-out;touch-action:manipulation}',
+            '.pgp-rangobtn:active{transform:scale(.97)}',
+            '.pgp-rangobtn.manual,.pgp-rangobtn[aria-expanded=true]{border-color:var(--pgp-azul);background:#f2f6ff}',
+            '.pgp-rangobtn .ic{width:18px;height:18px;flex:0 0 auto;color:var(--pgp-azul)}',
+            '.pgp-rangobtn .ch{width:16px;height:16px;flex:0 0 auto;transition:transform 220ms var(--pgp-ease)}',
+            '.pgp-rangobtn[aria-expanded=true] .ch{transform:rotate(180deg)}',
+            '.pgp-rangobtn b{font-weight:700}.pgp-rangobtn small{margin-left:8px;font-size:12px;color:#5a6a6a;font-weight:600}',
+            '.pgp-pop{position:absolute;z-index:40;top:calc(100% + 8px);left:0;width:min(580px,calc(100vw - 32px));background:#fff;border:2px solid var(--pgp-azul);border-radius:16px;padding:12px;opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top left;transition:opacity 180ms ease-out,transform 220ms var(--pgp-ease)}',
+            '.pgp-pop.abierto{opacity:1;transform:none}',
+            '.pgp-vel{display:none}',
+            '.pgp-pop-in{display:grid;grid-template-columns:170px 1fr;gap:14px}',
+            '.pgp-pres{display:flex;flex-direction:column;gap:4px}',
+            '.pgp-pre{min-height:40px;text-align:left;padding:0 12px;border:0;border-radius:10px;background:transparent;font-size:13.5px;font-weight:600;color:#1a2326;cursor:pointer;transition:background-color 140ms ease-out,color 140ms ease-out,transform 120ms ease-out}',
+            '.pgp-pre:active{transform:scale(.97)}',
+            '.pgp-pre.on{background:var(--pgp-azul);color:#fff}',
+            '.pgp-calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}',
+            '.pgp-calh b{font-size:15px;text-transform:capitalize}',
+            '.pgp-nav{width:44px;height:44px;border:0;border-radius:12px;background:#eef2f9;font-size:22px;font-weight:700;color:var(--pgp-azul);cursor:pointer;transition:transform 120ms ease-out,opacity 140ms ease-out}',
+            '.pgp-nav:active{transform:scale(.92)}.pgp-nav:disabled{opacity:.3;cursor:default}',
+            '.pgp-sem,.pgp-dias{display:grid;grid-template-columns:repeat(7,1fr)}',
+            '.pgp-sem span{text-align:center;font-size:12px;font-weight:700;color:#5a6a6a;padding:4px 0}',
+            '.pgp-dia{min-height:42px;border:0;background:transparent;font-size:14px;font-weight:600;color:#1a2326;cursor:pointer;position:relative;font-variant-numeric:tabular-nums;transition:background-color 120ms ease-out,color 120ms ease-out,transform 120ms ease-out;touch-action:manipulation}',
+            '.pgp-dia.fuera{cursor:default}',
+            '.pgp-dia.off{color:#b5c0c0;cursor:default}',
+            '.pgp-dia.hoy::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--pgp-azul-2)}',
+            '.pgp-dia.en{background:#e4ebfb;color:var(--pgp-azul)}',
+            '.pgp-dia.en.ini{background:var(--pgp-azul);color:#fff;border-radius:12px 0 0 12px}',
+            '.pgp-dia.en.fin{background:var(--pgp-azul);color:#fff;border-radius:0 12px 12px 0}',
+            '.pgp-dia.en.ini.fin{border-radius:12px}',
+            '.pgp-dia:active:not(:disabled){transform:scale(.92)}',
+            '.pgp-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #eef1f1}',
+            '.pgp-pt{font-size:13px;font-weight:600;color:#3a4a4a}',
+            '.pgp-acc{display:flex;gap:8px}',
+            '.pgp-sec{min-height:44px;padding:0 14px;border:2px solid #cdd9d9;border-radius:12px;background:#fff;font-weight:700;font-size:14px;color:#1a2326;cursor:pointer;transition:transform 140ms ease-out}',
+            '.pgp-sec:active{transform:scale(.96)}',
+            '.pgp-btn.ap{min-height:44px}',
             '.pgp-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scroll-snap-type:x proximity;scrollbar-width:thin;-webkit-overflow-scrolling:touch}',
             '.pgp-chip-c{flex:0 0 auto;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid #cdd9d9;background:#fff;font-size:14px;font-weight:700;color:#1a2326;cursor:pointer;scroll-snap-align:center;display:inline-flex;align-items:center;gap:6px;transition:background-color 200ms ease-out,color 200ms ease-out,border-color 200ms ease-out,transform 140ms ease-out;touch-action:manipulation}',
             '.pgp-chip-c:active{transform:scale(.95)}',
@@ -62,7 +102,7 @@
             '.pgp-btn .gira{width:16px;height:16px;flex:0 0 auto;transition:transform 400ms var(--pgp-ease)}',
             '.pgp-btn.cargando .gira{animation:pgp-gira .8s linear infinite}',
             '.pgp button:focus-visible,.pgp input:focus-visible,.pgp th.ord:focus-visible{outline:3px solid var(--pgp-azul-2);outline-offset:2px}',
-            '.pgp-barra{position:absolute;left:0;right:0;top:0;height:3px;overflow:hidden;opacity:0;transition:opacity 160ms ease-out}',
+            '.pgp-barra{position:absolute;left:0;right:0;top:0;height:3px;overflow:hidden;border-radius:14px 14px 0 0;opacity:0;transition:opacity 160ms ease-out}',
             '.pgp-barra i{display:block;height:100%;width:35%;background:var(--pgp-azul-2);transform:translateX(-100%)}',
             '.pgp-ctl.cargando .pgp-barra{opacity:1}',
             '.pgp-ctl.cargando .pgp-barra i{animation:pgp-barra 1.1s cubic-bezier(.4,0,.2,1) infinite}',
@@ -111,8 +151,8 @@
             '.pgp-chip.ok{background:#e6f4ea;color:#2e7d32}.pgp-chip.dud{background:#fff4e0;color:#a85d00}.pgp-chip.sin{background:#eef1f1;color:#5a6a6a}',
             '.pgp-nota{font-size:12.5px;color:#5a6a6a;margin-top:8px}',
             '.pgp-error{background:#fdecea;color:#b42318;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}',
-            '@media (hover:hover) and (pointer:fine){.pgp-seg button[aria-pressed=false]:hover{color:var(--pgp-azul)}.pgp-chip-c[aria-pressed=false]:hover{border-color:var(--pgp-azul-2);color:var(--pgp-azul)}.pgp-btn:hover:not(:disabled){background:#14235c}.pgp-kpi:hover{transform:translateY(-2px)}.pgp-tabla th.ord:hover .c{background:#eef2fb}.pgp-tabla tbody tr:hover{background:#f6f9ff}}',
-            '@media (max-width:767px){.pgp-card{padding:12px}.pgp-kpi .v{font-size:21px}.pgp-fila{gap:10px}.pgp-grupo.rango{width:100%}.pgp-fechas{width:100%}.pgp-fechas input{flex:1}.pgp-btn.ir{width:100%;justify-content:center}}',
+            '@media (hover:hover) and (pointer:fine){.pgp-pre:not(.on):hover{background:#eef2fb}.pgp-dia:not(.off):not(.ini):not(.fin):not(.fuera):hover{background:#dfe8fb}.pgp-rangobtn:hover{border-color:var(--pgp-azul-2)}.pgp-sec:hover{border-color:var(--pgp-azul-2)}.pgp-seg button[aria-pressed=false]:hover{color:var(--pgp-azul)}.pgp-chip-c[aria-pressed=false]:hover{border-color:var(--pgp-azul-2);color:var(--pgp-azul)}.pgp-btn:hover:not(:disabled){background:#14235c}.pgp-kpi:hover{transform:translateY(-2px)}.pgp-tabla th.ord:hover .c{background:#eef2fb}.pgp-tabla tbody tr:hover{background:#f6f9ff}}',
+            '@media (max-width:767px){.pgp-vel{position:fixed;inset:0;z-index:39;background:rgba(10,18,50,.45);opacity:0;transition:opacity 220ms ease-out}.pgp-vel.abierto{display:block;opacity:1}.pgp-vel[hidden]{display:none}.pgp-pop{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:88vh;overflow:auto;z-index:41;border-radius:20px 20px 0 0;border-width:0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transform-origin:bottom;transition:transform 300ms var(--pgp-ease),opacity 160ms ease-out;opacity:1}.pgp-pop.abierto{transform:none}.pgp-pop-in{grid-template-columns:1fr}.pgp-pres{flex-direction:row;overflow-x:auto;padding-bottom:4px}.pgp-pre{flex:0 0 auto;white-space:nowrap;border:2px solid #cdd9d9}.pgp-pre.on{border-color:var(--pgp-azul)}.pgp-rangobtn{width:100%;justify-content:space-between}.pgp-rangobtn small{display:none}.pgp-grupo.rango+.pgp-grupo{width:100%}.pgp-card{padding:12px}.pgp-kpi .v{font-size:21px}.pgp-fila{gap:10px}.pgp-grupo.rango{width:100%}.pgp-btn.ir{width:100%;justify-content:center}}',
             '@media (prefers-reduced-motion:reduce){.pgp *,.pgp *::before{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:.001ms!important;transition-delay:0s!important}}'
         ].join('\n');
         document.head.appendChild(st);
@@ -229,7 +269,7 @@
             + '<div class="pgp-grupo rango"><span>Período</span><div class="pgp-seg" id="pgp-seg" role="group" aria-label="Período">'
             + '<span class="pgp-thumb" aria-hidden="true"></span>'
             + '<button type="button" data-pgp-rango="14" aria-pressed="false">14 días</button><button type="button" data-pgp-rango="30" aria-pressed="false">30 días</button><button type="button" data-pgp-rango="0" aria-pressed="false">Fechas</button></div></div>'
-            + '<div class="pgp-grupo"><span>Desde y hasta</span><div class="pgp-fechas" id="pgp-fechas"><input type="date" id="pgp-desde" aria-label="Desde" max="' + hoy() + '"><input type="date" id="pgp-hasta" aria-label="Hasta" max="' + hoy() + '"></div></div>'
+            + '<div class="pgp-grupo"><span>Fechas</span><div class="pgp-rel"><button type="button" class="pgp-rangobtn" id="pgp-rangobtn" aria-haspopup="dialog" aria-expanded="false">' + CAL + '<span id="pgp-rangotxt"></span>' + CHEV + '</button><div class="pgp-vel" id="pgp-vel" hidden></div><div class="pgp-pop" id="pgp-pop" role="dialog" aria-label="Elegir fechas" hidden></div></div></div>'
             + '<button type="button" class="pgp-btn ir" id="pgp-ir">' + GIRA + '<span>Actualizar</span></button></div>'
             + '<div class="pgp-grupo" style="margin-top:14px"><span>Camión</span><div class="pgp-chips" id="pgp-chips" role="group" aria-label="Camión"></div></div></div>'
             + '<div id="pgp-res" class="pgp-res"></div></div>';
@@ -241,10 +281,8 @@
         var idx = ST.rango === '14' ? 0 : ST.rango === '30' ? 1 : 2;
         seg.style.setProperty('--i', idx);
         Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b, i) { b.setAttribute('aria-pressed', i === idx ? 'true' : 'false'); });
-        document.getElementById('pgp-fechas').classList.toggle('manual', ST.rango === 'fechas');
-        var d = document.getElementById('pgp-desde'), h = document.getElementById('pgp-hasta');
-        if (d.value !== ST.desde) d.value = ST.desde;
-        if (h.value !== ST.hasta) h.value = ST.hasta;
+        document.getElementById('pgp-rangotxt').innerHTML = '<b>' + corta(ST.desde) + ' – ' + corta(ST.hasta) + ' ' + ST.hasta.slice(0, 4) + '</b><small>' + (diffDias(ST.desde, ST.hasta) + 1) + ' días</small>';
+        document.getElementById('pgp-rangobtn').classList.toggle('manual', ST.rango === 'fechas');
         var cargando = ST.estado === 'cargando';
         document.getElementById('pgp-ctl').classList.toggle('cargando', cargando);
         var ir = document.getElementById('pgp-ir');
@@ -319,41 +357,102 @@
         pintar(true);
     }
 
-    var temporizador = null;
     function rango(n) { ST.rango = String(n); ST.hasta = restar(hoy(), 1); ST.desde = restar(ST.hasta, n - 1); }
 
     function alClic(e) {
         var el = e.target;
-        if (!(el.closest && el.closest('#planta-gps-container'))) return;
+        if (!(el.closest && el.closest('#planta-gps-container'))) { if (POP.abierto) cerrarPop(); return; }
+        if (POP.abierto && el.closest('#pgp-pop, #pgp-vel') && clicPop(el)) return;
+        if (POP.abierto && !el.closest('#pgp-pop') && !el.closest('#pgp-rangobtn') && !el.closest('[data-pgp-rango="0"]')) cerrarPop();
         var r = el.closest('[data-pgp-rango]');
         if (r) {
             var n = Number(r.getAttribute('data-pgp-rango'));
-            if (n) { rango(n); pintarControles(); cargar(); } else { ST.rango = 'fechas'; pintarControles(); var d = document.getElementById('pgp-desde'); if (d && d.focus) d.focus({ preventScroll: true }); }
+            if (n) { rango(n); pintarControles(); cargar(); } else if (POP.abierto) cerrarPop(); else abrirPop();
             return;
         }
+        if (el.closest('#pgp-rangobtn')) { if (POP.abierto) cerrarPop(); else abrirPop(); return; }
         var c = el.closest('[data-pgp-cam]');
         if (c) { ST.camion = c.getAttribute('data-pgp-cam'); pintarControles(); pintarResultados(false); return; }
-        if (el.closest('#pgp-ir')) { leerFechas(); cargar(); return; }
+        if (el.closest('#pgp-ir')) { cargar(); return; }
         var th = el.closest('[data-pgp-ord]');
         if (th) { var k = th.getAttribute('data-pgp-ord'); ST.orden = { k: k, desc: ST.orden.k === k ? !ST.orden.desc : (k !== 'patente' && k !== 'chofer') }; pintarResultados(false); }
     }
 
-    function leerFechas() {
-        var d = document.getElementById('pgp-desde').value, h = document.getElementById('pgp-hasta').value;
-        if (d && h && d <= h) { ST.desde = d; ST.hasta = h; }
+    // ── Selector de fechas: presets + calendario de rango (máx. 31 días, sin días futuros) ──
+    var POP = { abierto: false, mes: '', a: null, b: null };
+    function presets() {
+        var h = hoy(), ayer = restar(h, 1), dow = (new Date(h + 'T12:00:00').getDay() + 6) % 7, lunes = restar(h, dow);
+        var p = h.split('-'), mesIni = p[0] + '-' + p[1] + '-01', pm = new Date(Number(p[0]), Number(p[1]) - 2, 1), mpIni = iso(pm), mpFin = iso(new Date(Number(p[0]), Number(p[1]) - 1, 0));
+        return [
+            ['ayer', 'Ayer', ayer, ayer], ['7', 'Últimos 7 días', restar(ayer, 6), ayer], ['14', 'Últimos 14 días', restar(ayer, 13), ayer], ['30', 'Últimos 30 días', restar(ayer, 29), ayer],
+            ['sem', 'Esta semana', lunes, h], ['semp', 'Semana pasada', restar(lunes, 7), restar(lunes, 1)], ['mes', 'Este mes', mesIni, h], ['mesp', 'Mes pasado', mpIni, mpFin]
+        ];
     }
-
-    // Al cambiar una fecha a mano se marca «Fechas» y se lee solo (sin pulsar Actualizar), tras una pausa corta para no pedir con cada tecla
-    function alCambiarFecha(e) {
-        if (!e.target || (e.target.id !== 'pgp-desde' && e.target.id !== 'pgp-hasta')) return;
-        ST.rango = 'fechas';
-        var d = document.getElementById('pgp-desde').value, h = document.getElementById('pgp-hasta').value;
-        if (d) ST.desde = d;
-        if (h) ST.hasta = h;
-        pintarControles();
-        clearTimeout(temporizador);
-        if (d && h && d <= h) temporizador = setTimeout(function () { leerFechas(); cargar(); }, 600);
+    function abrirPop() {
+        POP.abierto = true; POP.a = ST.desde; POP.b = ST.hasta; POP.mes = ST.hasta.slice(0, 7);
+        pintarPop();
+        var pop = document.getElementById('pgp-pop'), vel = document.getElementById('pgp-vel');
+        pop.hidden = false; vel.hidden = false;
+        void pop.offsetWidth; pop.classList.add('abierto'); vel.classList.add('abierto');
+        document.getElementById('pgp-rangobtn').setAttribute('aria-expanded', 'true');
+        var sel = pop.querySelector('.pgp-dia.ini, .pgp-dia.hoy, .pgp-dia'); if (sel && sel.focus) sel.focus({ preventScroll: true });
     }
+    function cerrarPop() {
+        if (!POP.abierto) return;
+        POP.abierto = false;
+        var pop = document.getElementById('pgp-pop'), vel = document.getElementById('pgp-vel');
+        pop.classList.remove('abierto'); vel.classList.remove('abierto');
+        document.getElementById('pgp-rangobtn').setAttribute('aria-expanded', 'false');
+        setTimeout(function () { if (!POP.abierto) { pop.hidden = true; vel.hidden = true; } }, 220);
+    }
+    function aplicarRango(d, h, etiqueta) {
+        ST.desde = d; ST.hasta = h; ST.rango = etiqueta === '14' || etiqueta === '30' ? etiqueta : 'fechas';
+        cerrarPop(); pintarControles(); cargar();
+    }
+    function pintarPop() {
+        var pop = document.getElementById('pgp-pop');
+        if (!pop) return;
+        var y = Number(POP.mes.slice(0, 4)), m = Number(POP.mes.slice(5, 7)), h = hoy();
+        var primero = new Date(y, m - 1, 1), vacios = (primero.getDay() + 6) % 7, n = new Date(y, m, 0).getDate();
+        var a = POP.a, b = POP.b, lo = a && b ? (a < b ? a : b) : a, hi = a && b ? (a < b ? b : a) : a;
+        var pre = presets().map(function (q) {
+            var on = ST.desde === q[2] && ST.hasta === q[3];
+            return '<button type="button" class="pgp-pre' + (on ? ' on' : '') + '" data-pgp-pre="' + q[0] + '">' + esc(q[1]) + '</button>';
+        }).join('');
+        var celdas = '';
+        for (var i = 0; i < vacios; i++) celdas += '<span class="pgp-dia fuera"></span>';
+        for (var d = 1; d <= n; d++) {
+            var f = y + '-' + pad(m) + '-' + pad(d);
+            var off = f > h || (a && !b && Math.abs(diffDias(a, f)) > 30);
+            var cl = 'pgp-dia' + (off ? ' off' : '') + (f === h ? ' hoy' : '');
+            if (lo && hi && f >= lo && f <= hi) cl += ' en' + (f === lo ? ' ini' : '') + (f === hi ? ' fin' : '');
+            celdas += '<button type="button" class="' + cl + '" data-pgp-dia="' + f + '"' + (off ? ' disabled' : '') + ' aria-pressed="' + (f === lo || f === hi ? 'true' : 'false') + '">' + d + '</button>';
+        }
+        var dias = lo && hi ? diffDias(lo, hi) + 1 : 0;
+        var pie = !b ? 'Elija el primer y el último día (hasta 31 días).' : dias + ' día' + (dias === 1 ? '' : 's') + ': ' + corta(lo) + ' al ' + corta(hi);
+        if (a && !b) pie = 'Ahora elija el último día del período.';
+        var mesSig = m === 12 ? (y + 1) + '-01' : y + '-' + pad(m + 1);
+        var puedeSig = mesSig + '-01' <= h;
+        pop.innerHTML = '<div class="pgp-pop-in"><div class="pgp-pres">' + pre + '</div><div class="pgp-cal"><div class="pgp-calh"><button type="button" class="pgp-nav" data-pgp-mes="-1" aria-label="Mes anterior">‹</button><b>' + MESES[m - 1] + ' ' + y + '</b><button type="button" class="pgp-nav" data-pgp-mes="1" aria-label="Mes siguiente"' + (puedeSig ? '' : ' disabled') + '>›</button></div>'
+            + '<div class="pgp-sem"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="pgp-dias">' + celdas + '</div>'
+            + '<div class="pgp-pie"><span class="pgp-pt">' + pie + '</span><div class="pgp-acc"><button type="button" class="pgp-sec" data-pgp-cerrar>Cancelar</button><button type="button" class="pgp-btn ap" data-pgp-aplicar' + (b ? '' : ' disabled') + '>Aplicar</button></div></div></div></div>';
+    }
+    function clicPop(el) {
+        var pr = el.closest('[data-pgp-pre]');
+        if (pr) { var q = presets().filter(function (x) { return x[0] === pr.getAttribute('data-pgp-pre'); })[0]; if (q) aplicarRango(q[2], q[3], q[0]); return true; }
+        var ms = el.closest('[data-pgp-mes]');
+        if (ms) { var mv = Number(ms.getAttribute('data-pgp-mes')), pp = POP.mes.split('-'), dd = new Date(Number(pp[0]), Number(pp[1]) - 1 + mv, 1); POP.mes = iso(dd).slice(0, 7); pintarPop(); return true; }
+        var di = el.closest('[data-pgp-dia]');
+        if (di) {
+            var f = di.getAttribute('data-pgp-dia');
+            if (!POP.a || POP.b) { POP.a = f; POP.b = null; } else { POP.b = f; }
+            pintarPop(); return true;
+        }
+        if (el.closest('[data-pgp-aplicar]')) { if (POP.a && POP.b) { var l = POP.a < POP.b ? POP.a : POP.b, hh = POP.a < POP.b ? POP.b : POP.a; aplicarRango(l, hh, 'fechas'); } return true; }
+        if (el.closest('[data-pgp-cerrar]') || el.closest('#pgp-vel')) { cerrarPop(); return true; }
+        return false;
+    }
+    function alTeclear(e) { if (e.key === 'Escape' && POP.abierto) { cerrarPop(); var bt = document.getElementById('pgp-rangobtn'); if (bt) bt.focus(); } }
 
     function init() {
         estilos();
@@ -364,7 +463,7 @@
         if (!ST.desde) rango(14);
         armar(raiz);
         document.addEventListener('click', alClic);
-        raiz.addEventListener('change', alCambiarFecha);
+        document.addEventListener('keydown', alTeclear);
         pintar(false);
         cargar();
     }

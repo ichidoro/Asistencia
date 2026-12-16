@@ -270,6 +270,9 @@ class SeguridadRepository:
                 # ── Organigrama (2 permisos, 02-12-2026) ──
                 ('organigrama.ver',              'Organigrama',    'Ver el organigrama, las fichas de cargo y quiénes ocupan cada cargo (nombres solo de sus áreas)'),
                 ('organigrama.editar',           'Organigrama',    'Cambiar de quién depende cada cargo, su empresa, su orden y su ficha; ubicar y quitar cargos'),
+
+                # ── Camiones en planta (1 permiso) ──
+                ('camiones_planta.ver',          'Camiones en planta', 'Pantalla Camiones en planta (barra lateral) → horas de salida y llegada de los camiones Tradicional, tiempo en ruta y adentro entre viajes, con los indicadores del GPS'),
             ]
 
             # --- MIGRACIÓN DE PERMISOS: productos_4 antiguos -> nuevos granulares ---
@@ -315,6 +318,9 @@ class SeguridadRepository:
                             (perm_id, modulo, descripcion)
                         )
                         nuevos_permisos += 1
+                        if perm_id == 'camiones_planta.ver':
+                            # Primera vez: quienes ya veían la flota (Portería › Flota o Configuración › Flota) siguen viendo estos datos; desde Seguridad se quita o da a cada rol
+                            await self.db.execute("INSERT OR IGNORE INTO rol_permisos (rol_id, permiso_id) SELECT rol_id, 'camiones_planta.ver' FROM rol_permisos WHERE permiso_id IN ('porteria.flota', 'configuracion.flota')")
                 logger.info(f"✨ {nuevos_permisos} nuevo(s) permiso(s) base inyectado(s)")
             else:
                 logger.debug(f"☑️  [Seguridad] Permisos OK ({cnt_permisos_bd}/{total_esperado}) — sin cambios")
