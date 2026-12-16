@@ -318,6 +318,21 @@ def _hora(v: object) -> str:
     return t[:5]
 
 
+def atraso_para_aviso(di: Dict[str, Any]) -> float:
+    """Minutos de atraso del día para el aviso. El motor deja `minutos_atraso` en 0 si la llegada cae dentro de la tolerancia
+    del turno (la grilla no la marca); el aviso SIEMPRE informa toda llegada después de la hora, sin tolerancia."""
+    marcado = float(di.get("minutos_atraso") or 0)
+    if marcado > 0:
+        return marcado
+    from backend.services.cuadre_service import _minutos_del_dia
+    real, teo = _minutos_del_dia(di.get("hora_entrada_real")), _minutos_del_dia(di.get("hora_entrada_teorica"))
+    if real is None or teo is None:
+        return 0.0
+    delta = real - teo
+    # Solo lo que quedó dentro de la tolerancia: más allá de ella un 0 es decisión del motor (jornada corrida, permiso por horas).
+    return delta if 0.0 < delta <= float(di.get("tolerancia_atraso_turno") or 0) else 0.0
+
+
 async def novedades_general(asistencia_service, hoy: str, momento: str, filtro: Dict[str, List[str]] | None = None) -> List[Dict[str, Any]]:
     """Personas con atraso hoy (momento «atrasos») o con horas extras en los días anteriores (momento «extras»), según el marcaje."""
     dias = [date.fromisoformat(hoy)] if momento == "atrasos" else dias_a_revisar(hoy)
@@ -338,8 +353,11 @@ async def novedades_general(asistencia_service, hoy: str, momento: str, filtro: 
             if not isinstance(di, dict):
                 continue
             if momento == "atrasos":
-                if (di.get("minutos_atraso") or 0) > 0 and int(di.get("deuda_condonada") or 0) not in (2, 3, 5) and di.get("hora_entrada_real"):
-                    out.append({"nombre": nombre, "cargo": f["cargo"] or "", "dia": d, "minutos": round(di["minutos_atraso"]), "entrada": _hora(di.get("hora_entrada_real"))})
+                if int(di.get("deuda_condonada") or 0) in (2, 3, 5) or not di.get("hora_entrada_real"):
+                    continue
+                minutos = atraso_para_aviso(di)
+                if minutos > 0:
+                    out.append({"nombre": nombre, "cargo": f["cargo"] or "", "dia": d, "minutos": round(minutos), "entrada": _hora(di.get("hora_entrada_real"))})
             else:
                 extra = max(di.get("minutos_extra_bruto") or 0, di.get("minutos_extra_autorizados") or 0)
                 if extra > 0:
