@@ -407,6 +407,17 @@ class AsistenciaRepository:
             logger.error(f"❌ Error al consultar libreta_art25bis_dias: {e}")
             return None
 
+    async def get_libretas_por_patente(self, desde: str, hasta: str, patentes: List[str]) -> List[Dict[str, Any]]:
+        """Días de libreta Art. 25 bis con alguna de esas patentes entre dos fechas, con el nombre y el cargo de quien los anotó (para cruzarlos con el GPS)."""
+        if not patentes:
+            return []
+        ph = ",".join("?" for _ in patentes)
+        return await self.db.fetch_all(
+            f"""SELECT l.fecha, l.patente, l.slots_96, l.minutos_conduccion AS cond, l.minutos_espera AS espera,
+                       TRIM(COALESCE(e.nombre, '') || ' ' || COALESCE(e.apellido_paterno, '')) AS chofer, UPPER(COALESCE(e.cargo, '')) AS cargo
+                FROM libreta_art25bis_dias l JOIN empleados e ON e.id = l.empleado_id
+                WHERE l.fecha BETWEEN ? AND ? AND l.patente IN ({ph})""", (desde, hasta) + tuple(patentes))
+
     async def get_libreta_borradores_180h(self, empleado_id: int, excepto_fecha: str) -> List[Dict[str, Any]]:
         """Días de libreta de la persona guardados pero aún sin validar (cerrado = 0), salvo el de `excepto_fecha`. Incluye las inasistencias marcadas: quien llama las descarta."""
         try:

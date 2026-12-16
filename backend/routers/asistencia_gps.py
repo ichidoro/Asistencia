@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 
 from backend.core.database import Database, get_db
-from backend.core.security import RequirePermission, SecurityContext
+from backend.core.security import RequireAnyPermission, RequirePermission, SecurityContext
 from backend.repositories.asistencia import AsistenciaRepository
 from backend.repositories.configuracion import ConfiguracionRepository
 from backend.repositories.empleado import EmpleadoRepository
@@ -248,3 +248,75 @@ async def gps_entregas_libreta(
         return res
     except gps_nexacol.GpsNexacolError as e:
         raise HTTPException(status_code=e.status, detail=e.mensaje)
+
+
+# ── Camiones en la planta (solo Tradicional): hora de salida, de llegada y estadía entre viajes, con los indicadores del GPS y la libreta del chofer ──
+_PLANTA_DIA: Dict[Any, Dict[str, Any]] = {}   # (id del camión, fecha) -> registro del día; solo días cerrados (no cambian)
+
+
+@router.get("/gps/planta/")
+async def gps_planta(
+    desde: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    hasta: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    service: AsistenciaService = Depends(get_asistencia_service),
+    current_user: SecurityContext = Depends(RequireAnyPermission(["porteria.flota", "configuracion.flota"])),
+):
+    """Por camión Tradicional y día: primera salida de la planta, última llegada, viajes y tiempo adentro entre uno y otro (todo del GPS de Nexacol), más km, velocidad máxima, paradas, ralentí
+    y la jornada que el chofer anotó en la libreta. Máximo 31 días. Los días dudosos se listan pero no entran a los promedios."""
+    import asyncio
+    import re
+    from datetime import date
+    from backend.services import planta_visitas as pv
+    try:
+        d0, d1 = date.fromisoformat(desde), date.fromisoformat(hasta)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Fechas inválidas.")
+    if d1 < d0 or (d1 - d0).days > 30:
+        raise HTTPException(status_code=400, detail="Elija un período de hasta 31 días.")
+    hoy = datetime.now().date()
+    d1 = min(d1, hoy)
+    fechas = [(d0 + timedelta(days=k)).isoformat() for k in range((d1 - d0).days + 1)] if d1 >= d0 else []
+    try:
+        vehs = [v for v in await gps_nexacol.vehiculos() if v.get("grupo") == "TRADICIONAL"]
+    except gps_nexacol.GpsNexacolError as e:
+        raise HTTPException(status_code=e.status, detail=e.mensaje)
+    sem = asyncio.Semaphore(4)
+    errores: List[str] = []
+
+    async def uno(v: Dict[str, str], f: str) -> Any:
+        k = (v["id"], f)
+        if k in _PLANTA_DIA:
+            return _PLANTA_DIA[k]
+        async with sem:
+            try:
+                ruta = await gps_nexacol._get("/api/reports/camiones-gps-ruta", {"id": v["id"], "fecha": f, "parada_min": str(gps_nexacol.PARADA_MIN_ASISTENCIA)})
+            except gps_nexacol.GpsNexacolError as e:
+                errores.append(f"{v['patente']} {f}: {e.mensaje}")
+                return None
+        reg = pv.registro_dia(v["patente"], f, ruta)
+        if f < hoy.isoformat() and len(_PLANTA_DIA) < 3000:
+            _PLANTA_DIA[k] = reg
+        return reg
+
+    regs = [r for r in await asyncio.gather(*[uno(v, f) for v in vehs for f in fechas]) if r]
+    if vehs and fechas and not regs:
+        raise HTTPException(status_code=502, detail="Nexacol no entregó datos de GPS: " + (errores[0] if errores else "sin respuesta"))
+    # Libreta de los choferes de esos camiones (por la patente guardada con el día)
+    norm = lambda t: re.sub(r"[^A-Z0-9]", "", str(t or "").upper())
+    libretas: Dict[Any, Any] = {}
+    pats = sorted({v["patente"] for v in vehs})
+    if pats and fechas:
+        try:
+            filas = await service.repository.get_libretas_por_patente(fechas[0], fechas[-1], pats)
+        except Exception as e:
+            logger.warning(f"Planta GPS: no se pudo leer la libreta: {e}")
+            filas = []
+        for f in filas:
+            k = (norm(f["patente"]), str(f["fecha"])[:10])
+            if k not in libretas or ("CHOFER" in str(f["cargo"]) and "CHOFER" not in str(libretas[k].get("cargo"))):
+                libretas[k] = dict(f)
+    for r in regs:
+        r["libreta"] = pv.libreta_del_dia(libretas.get((norm(r["patente"]), r["fecha"])))
+    regs.sort(key=lambda r: (r["fecha"], r["patente"]))
+    return {"success": True, "desde": fechas[0] if fechas else desde, "hasta": fechas[-1] if fechas else hasta, "camiones": [v["patente"] for v in vehs],
+            "dias": regs, "resumen": pv.resumen_camiones(regs), "errores": errores[:5], "intervalo_reporte_seg": 30}

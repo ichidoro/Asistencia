@@ -126,7 +126,7 @@ async def _get(ruta: str, params: Dict[str, str], permiso: str = "Logística →
 
 async def vehiculos() -> List[Dict[str, str]]:
     data = await _get("/api/reports/camiones-gps-vehiculos", {})
-    return sorted(({"id": str(v["id"]), "patente": str(v.get("patente") or v["id"])} for v in data.get("vehiculos", [])), key=lambda v: v["patente"])
+    return sorted(({"id": str(v["id"]), "patente": str(v.get("patente") or v["id"]), "grupo": str(v.get("grupo") or "")} for v in data.get("vehiculos", [])), key=lambda v: v["patente"])
 
 
 async def recorrido_dia(vehiculo_id: str, fecha: str) -> Dict[str, Any]:

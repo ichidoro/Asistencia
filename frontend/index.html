@@ -1379,6 +1379,8 @@
                                     <div id="flota-container">
                                         <!-- Cargado dinámicamente por FlotaModule -->
                                     </div>
+                                    <!-- Camiones en planta (GPS, Tradicional): lo arma planta_gps_ui.js la primera vez que se muestra esta pestaña -->
+                                    <div id="planta-gps-container" data-permiso="porteria.flota"></div>
                                 </div>
 
                                 <!-- TAB 4: INGRESO PROVEEDORES -->
@@ -4384,6 +4386,7 @@
         "/static/js/proveedores_ui.js?v={{ startup_id }}_v3",
         "/static/js/llaves_ui.js?v={{ startup_id }}_v6",
         "/static/js/flota_ui.js?v={{ startup_id }}_v11",
+        "/static/js/planta_gps_ui.js?v={{ startup_id }}_v1",
         "/static/js/productos_4.js?v={{ startup_id }}_v9",
         "/static/js/productos_4_calendario.js?v={{ startup_id }}_v6",
         "/static/js/organigrama.js?v={{ startup_id }}_v4",
