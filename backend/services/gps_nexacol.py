@@ -4,8 +4,10 @@ Nexacol (rutas /api/reports/camiones-gps-*, sin cambios en Nexacol) entrega los 
 (igual que la libreta) para que la pantalla los pueda comparar tramo a tramo.
 """
 import asyncio
+import copy
 import re
 import time
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 import aiohttp
@@ -93,35 +95,74 @@ async def _login(ses: aiohttp.ClientSession) -> str:
         return morsel.value
 
 
+_ses: Dict[str, Any] = {"s": None}
+
+
+def _sesion() -> aiohttp.ClientSession:
+    """Una sola sesión HTTP con conexiones abiertas hacia Nexacol (antes cada consulta abría una nueva: TCP + TLS cada vez).
+    La cookie de Nexacol se manda a mano, por eso el jar no guarda nada."""
+    s = _ses["s"]
+    if s is None or s.closed:
+        s = _ses["s"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75), cookie_jar=aiohttp.DummyCookieJar())
+    return s
+
+
 async def _get(ruta: str, params: Dict[str, str], permiso: str = "Logística → Ruta GPS") -> Dict[str, Any]:
     if not settings.NEXACOL_URL or not settings.NEXACOL_USUARIO or not settings.NEXACOL_CLAVE:
         raise GpsNexacolError(503, "La integración con Nexacol no está configurada en este servidor.")
     url = settings.NEXACOL_URL.rstrip("/") + ruta
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75)) as ses:
-            for intento in (1, 2):
-                async with _lock:
-                    if not _cookie["valor"]:
-                        _cookie["valor"] = await _login(ses)
-                async with ses.get(url, params=params, headers={"Cookie": f"bi_session={_cookie['valor']}"}) as r:
-                    if r.status == 401 and intento == 1:
-                        _cookie["valor"] = ""   # la sesión venció: se entra de nuevo y se repite una vez
-                        continue
-                    try:
-                        data = await r.json(content_type=None)
-                    except Exception:
-                        data = {}
-                    if r.status == 403:
-                        raise GpsNexacolError(502, f"La cuenta de la integración no tiene permiso a {permiso} en Nexacol.")
-                    if r.status != 200 or not data.get("success"):
-                        msg = (data or {}).get("error") or f"Nexacol respondió {r.status}"
-                        raise GpsNexacolError(r.status if r.status in (400, 404) else 502, msg)
-                    return data
+        ses = _sesion()
+        for intento in (1, 2):
+            async with _lock:
+                if not _cookie["valor"]:
+                    _cookie["valor"] = await _login(ses)
+            async with ses.get(url, params=params, headers={"Cookie": f"bi_session={_cookie['valor']}"}) as r:
+                if r.status == 401 and intento == 1:
+                    _cookie["valor"] = ""   # la sesión venció: se entra de nuevo y se repite una vez
+                    continue
+                try:
+                    data = await r.json(content_type=None)
+                except Exception:
+                    data = {}
+                if r.status == 403:
+                    raise GpsNexacolError(502, f"La cuenta de la integración no tiene permiso a {permiso} en Nexacol.")
+                if r.status != 200 or not data.get("success"):
+                    msg = (data or {}).get("error") or f"Nexacol respondió {r.status}"
+                    raise GpsNexacolError(r.status if r.status in (400, 404) else 502, msg)
+                return data
         raise GpsNexacolError(502, "No se pudo iniciar sesión en Nexacol.")
     except GpsNexacolError:
         raise
     except Exception as e:
         raise GpsNexacolError(502, f"No se pudo consultar Nexacol: {e}")
+
+
+_resp_cache: Dict[Any, Any] = {}   # (ruta, parámetros) -> (vence, respuesta de Nexacol)
+_en_vuelo: Dict[Any, "asyncio.Future[Dict[str, Any]]"] = {}
+TTL_DIA_CERRADO = 600   # s: un día que ya pasó no cambia mientras la pantalla se usa
+TTL_HOY = 15            # s: hoy el camión sigue andando, pero la pantalla pide ruta y entregas casi juntas
+
+
+async def _get_cache(ruta: str, params: Dict[str, str]) -> Dict[str, Any]:
+    """`_get` con memoria corta: la pantalla de la libreta pide la ruta del mismo camión y día dos veces (recorrido y entregas), y quien
+    consulta lo mismo mientras otra consulta sigue en curso espera esa misma respuesta. Devuelve una copia: el llamador la modifica."""
+    k = (ruta, tuple(sorted(params.items())))
+    ahora = time.time()
+    hit = _resp_cache.get(k)
+    if hit and hit[0] > ahora:
+        return copy.deepcopy(hit[1])
+    tarea = _en_vuelo.get(k)
+    if tarea is None:
+        tarea = _en_vuelo[k] = asyncio.ensure_future(_get(ruta, params))
+        tarea.add_done_callback(lambda _t, _k=k: _en_vuelo.pop(_k, None))
+    datos = await asyncio.shield(tarea)
+    ttl = TTL_DIA_CERRADO if str(params.get("fecha") or "9999") < date.today().isoformat() else TTL_HOY
+    if len(_resp_cache) > 300:
+        for kk in [kk for kk, v in _resp_cache.items() if v[0] <= ahora]:
+            _resp_cache.pop(kk, None)
+    _resp_cache[k] = (time.time() + ttl, datos)
+    return copy.deepcopy(datos)
 
 
 async def vehiculos() -> List[Dict[str, str]]:
@@ -130,7 +171,7 @@ async def vehiculos() -> List[Dict[str, str]]:
 
 
 async def recorrido_dia(vehiculo_id: str, fecha: str) -> Dict[str, Any]:
-    data = await _get("/api/reports/camiones-gps-ruta", {"id": vehiculo_id, "fecha": fecha, "parada_min": str(PARADA_MIN_ASISTENCIA)})
+    data = await _get_cache("/api/reports/camiones-gps-ruta", {"id": vehiculo_id, "fecha": fecha, "parada_min": str(PARADA_MIN_ASISTENCIA)})
     puntos = data.get("puntos") or []
     res = data.get("resumen") or {}
     calc = calcular_slots(puntos)
@@ -485,10 +526,30 @@ def observaciones_de(items: List[Dict[str, Any]], fecha: str, patente: str) -> L
 
 
 async def entregas_dia(vehiculo_id: str, fecha: str, aprendidas_fn: Any = None, con_pasos: bool = True) -> Dict[str, Any]:
-    ruta = await _get("/api/reports/camiones-gps-ruta", {"id": vehiculo_id, "fecha": fecha, "parada_min": str(PARADA_MIN_ASISTENCIA)})
+    # Las tres consultas a Nexacol (ruta, facturas y calles recorridas) no dependen entre sí si ya se conoce la patente: van juntas.
+    p_ruta = {"id": vehiculo_id, "fecha": fecha, "parada_min": str(PARADA_MIN_ASISTENCIA)}
+    patente_previa = ""
+    try:
+        if time.time() - _veh_cache["t"] > 600:
+            _veh_cache["v"] = await vehiculos()
+            _veh_cache["t"] = time.time()
+        patente_previa = next((v["patente"] for v in _veh_cache["v"] if v["id"] == str(vehiculo_id)), "")
+    except GpsNexacolError:
+        pass   # sin la lista de camiones se pide la patente a la ruta, como antes
+    t_calles = asyncio.ensure_future(_get_cache("/api/reports/camiones-gps-calles-recorridas", {"id": vehiculo_id, "fecha": fecha})) if con_pasos else None
+    try:
+        if patente_previa:
+            ruta, fac = await asyncio.gather(_get_cache("/api/reports/camiones-gps-ruta", p_ruta),
+                                             _get_cache("/api/reports/camiones-gps-facturas", {"id": vehiculo_id, "patente": patente_previa, "fecha": fecha, "geo": "1"}))
+        else:
+            ruta = await _get_cache("/api/reports/camiones-gps-ruta", p_ruta)
+            fac = await _get_cache("/api/reports/camiones-gps-facturas", {"id": vehiculo_id, "patente": str((ruta.get("vehiculo") or {}).get("patente") or ""), "fecha": fecha, "geo": "1"})
+    except BaseException:
+        if t_calles:
+            t_calles.cancel()
+        raise
     patente = str((ruta.get("vehiculo") or {}).get("patente") or "")
     paradas = (ruta.get("resumen") or {}).get("paradas") or []
-    fac = await _get("/api/reports/camiones-gps-facturas", {"id": vehiculo_id, "patente": patente, "fecha": fecha, "geo": "1"})
     entregas = fac.get("entregas") or []
     # Direcciones cuya ubicación ya se aprendió de visitas anteriores: la entrega se mide en metros contra las paradas
     if aprendidas_fn:
@@ -503,9 +564,9 @@ async def entregas_dia(vehiculo_id: str, fecha: str, aprendidas_fn: Any = None, 
     cruce = cruzar_entregas(entregas, paradas)
     # ¿Pasó por la calle de cada factura? (si esta consulta falla, la pantalla simplemente no muestra esa línea)
     try:
-        if not con_pasos:
+        if t_calles is None:
             raise GpsNexacolError(0, "sin pasos")
-        calles = await _get("/api/reports/camiones-gps-calles-recorridas", {"id": vehiculo_id, "fecha": fecha})
+        calles = await t_calles
         for it, paso in zip(cruce["entregas"], pasos_por_direccion(cruce["entregas"], calles.get("pasos") or [])):
             it["paso"] = paso_coherente(it, paso)
     except GpsNexacolError:
