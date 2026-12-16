@@ -263,6 +263,24 @@
         });
     }
 
+    // Con un camión elegido, todo el panel (indicadores, gráficos y tabla por camión) se calcula solo con ese camión; el servidor entrega sus indicadores y las horas se cuentan acá
+    function resumenVista() {
+        var r = ST.datos.resumen;
+        if (!ST.camion || !r.camiones[ST.camion]) return r;
+        var sal = [], lle = [], i;
+        for (i = 0; i < 24; i++) { sal.push(0); lle.push(0); }
+        ST.datos.dias.forEach(function (d) {
+            if (d.patente !== ST.camion || !d.hay_datos || d.incierto || d.todo_el_dia) return;
+            d.visitas.forEach(function (v) {
+                if (v.sale_s != null) sal[Math.floor(v.sale_s / 3600) % 24]++;
+                if (v.llega_s != null) lle[Math.floor(v.llega_s / 3600) % 24]++;
+            });
+        });
+        var uno = {};
+        uno[ST.camion] = r.camiones[ST.camion];
+        return { total: r.camiones[ST.camion], camiones: uno, salidas_por_hora: sal, llegadas_por_hora: lle };
+    }
+
     function pintarResultados(animar) {
         var res = document.getElementById('pgp-res');
         if (!res) return;
@@ -271,7 +289,7 @@
         if (ST.estado === 'cargando' && !ST.datos) html += '<div class="pgp-card">Leyendo el GPS de los camiones… puede tardar unos segundos.</div>';
         if (ST.error) html += '<div class="pgp-error" role="alert">' + esc(ST.error) + '</div>';
         if (ST.datos) {
-            var r = ST.datos.resumen;
+            var r = resumenVista();
             html += resumenHtml(r) + '<div class="pgp-hist">' + histograma('Salidas de la planta', r.salidas_por_hora, '', 'salen', 'salidas') + histograma('Llegadas a la planta', r.llegadas_por_hora, 'l', 'llegan', 'llegadas') + '</div>' + porCamionHtml(r) + detalleHtml(ST.datos);
             if (ST.datos.errores && ST.datos.errores.length) html += '<div class="pgp-nota">No se pudieron leer algunos días: ' + esc(ST.datos.errores.join(' · ')) + '</div>';
         }
