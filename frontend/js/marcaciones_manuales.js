@@ -3913,7 +3913,26 @@ function m180GpsTabla(g) {
             const entre = [];
             if (par.length && puntos[0] != null && puntos[puntos.length - 1] != null) {
                 const lim = [[puntos[0], par[0][0]], ...par.slice(1).map((q, k) => [par[k][1], q[0]]), [par[par.length - 1][1], puntos[puntos.length - 1]]];
-                lim.forEach(([a, b]) => { if (b - a >= 120 && (!Array.isArray(g.tramos_mov) || g.tramos_mov.some(([x, y]) => x < b && y > a))) entre.push([a, b]); });
+                // Un tramo con movimiento se extiende hasta las paradas que lo rodean, pero NO cruza un hueco sin reportes de más de 15 min (p. ej. las horas adentro de la planta,
+                // de las que Nexacol no entrega puntos): antes se pintaba todo ese espacio como conducción (TCKT42, 26-11-2026: «COND 20:55» con 3 h 17 min reales).
+                const HUECO = 900;
+                lim.forEach(([a, b]) => {
+                    if (b - a < 120) return;
+                    if (!Array.isArray(g.tramos_mov)) { entre.push([a, b]); return; }
+                    const dentro = g.tramos_mov.filter(([x, y]) => x < b && y > a).sort((p, q) => p[0] - q[0]);
+                    let grupo = null;
+                    dentro.forEach(([x, y]) => {
+                        if (grupo && x - grupo[1] <= HUECO) grupo[1] = Math.max(grupo[1], y);
+                        else { if (grupo) entre.push(grupo); grupo = [x, y]; }
+                    });
+                    if (grupo) entre.push(grupo);
+                    // Los extremos llegan hasta la parada vecina solo si no hay un hueco grande de por medio.
+                    for (let k = entre.length - 1; k >= 0 && entre[k][1] > a; k--) {
+                        const u = entre[k]; if (u[0] < a) continue;
+                        if (u[0] - a <= HUECO) u[0] = a;
+                        if (b - u[1] <= HUECO) u[1] = b;
+                    }
+                });
             }
             const unidos = entre.length ? entre : tramos.reduce((o, [ini, fin]) => { const u = o[o.length - 1]; if (u && ini - u[1] < 300) u[1] = Math.max(u[1], fin); else o.push([ini, fin]); return o; }, []);
             unidos.forEach(([ini, fin]) => {
