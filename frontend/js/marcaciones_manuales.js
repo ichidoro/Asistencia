@@ -3894,6 +3894,28 @@ async function m180GpsReintentarLista() {
 const m180GpsEsShell = lugar => /^\s*shell\b/i.test(String(lugar || ''));
 const M180_GPS_ICONO_SHELL = '<span class="m180-gps-shell-tag" title="Bencinera Shell"><i class="bi bi-fuel-pump-fill"></i></span> ';
 
+const m180GpsHm = x => String(Math.floor(x / 3600)).padStart(2, '0') + ':' + String(Math.floor(x % 3600 / 60)).padStart(2, '0');
+// Hitos del día según el GPS: primer reporte, llegadas y salidas REALES de la planta y último reporte. El primer y el último reporte solo son la salida y el regreso si el camión empezó
+// y terminó el día adentro de la planta; si durmió afuera (o pasó el día adentro) son otra cosa. `estadias`: [desde, hasta] segundos de cada tramo adentro con llegada y salida.
+function m180GpsHitos(g) {
+    const rs = (g && g.resumen) || {}, vis = ((g && g.planta) || {}).visitas || [], hitos = [], estadias = [];
+    const pri = rs.primero ? m180GpsSeg(rs.primero) : null, ult = rs.ultimo ? m180GpsSeg(rs.ultimo) : null;
+    if (!vis.length) {
+        if (pri != null) hitos.push({ s: pri, nombre: 'Primer reporte', ic: 'bi-box-arrow-right' });
+        if (ult != null) hitos.push({ s: ult, nombre: 'Último reporte', ic: 'bi-box-arrow-in-left' });
+        return { hitos, estadias, salida: pri, llegada: ult };
+    }
+    if (vis[0].llega_s != null && pri != null) hitos.push({ s: pri, nombre: 'Primer reporte', ic: 'bi-geo-alt' });
+    vis.forEach(v => {
+        if (v.llega_s != null) hitos.push({ s: v.llega_s, nombre: 'Llegó a la planta', ic: 'bi-box-arrow-in-left' });
+        if (v.sale_s != null) hitos.push({ s: v.sale_s, nombre: 'Salió de la planta', ic: 'bi-box-arrow-right' });
+        if (v.llega_s != null && v.sale_s != null) estadias.push([v.llega_s, v.sale_s]);
+    });
+    if (vis[vis.length - 1].sale_s != null && ult != null) hitos.push({ s: ult, nombre: 'Último reporte', ic: 'bi-geo-alt' });
+    const sale = vis.find(v => v.sale_s != null), lleg = [...vis].reverse().find(v => v.llega_s != null);
+    return { hitos, estadias, salida: sale ? sale.sale_s : null, llegada: lleg ? lleg.llega_s : null };
+}
+
 // Tabla "GPS del camión" (tarjeta aparte, mismo formato de la línea de tiempo 24 h): una fila con lo que condujo y otra con lo que estuvo detenido. Sin datos de GPS queda oculta.
 function m180GpsTabla(g) {
     const card = document.getElementById('m180-gps-card');
@@ -3951,12 +3973,14 @@ function m180GpsTabla(g) {
             const ini = m180GpsSeg(p.desde), fin = Math.max(m180GpsSeg(p.hasta), ini + 60);
             html += `<div class="m180-gps-shell" style="left:${(((ini + fin) / 2) / 86400) * 100}%;" title="Detenido en Shell · ${p.desde.slice(0, 5)}–${p.hasta.slice(0, 5)} (${p.min} min) · ${m180GpsEsc(p.lugar)}"><i class="bi bi-fuel-pump-fill"></i></div>`;
         });
-        // Salida y regreso de la planta (primer y último reporte fuera de ella)
+        // Llegadas y salidas de la planta (reales) y el tiempo que el camión estuvo adentro (Nexacol no entrega puntos de lo que pasa adentro)
         if (v === 1) {
-            const salio = ((g.planta || {}).salidas || 0) > 0, rs = g.resumen || {};
-            [[rs.primero, salio ? 'Salió de la planta' : 'Primer reporte', 'bi-box-arrow-right'], [rs.ultimo, salio ? 'Volvió a la planta' : 'Último reporte', 'bi-box-arrow-in-left']].forEach(([hora, nombre, ic]) => {
-                if (hora) html += `<div class="m180-gps-hito" style="left:${(m180GpsSeg(hora) / 86400) * 100}%" title="${nombre} ${String(hora).slice(0, 5)}"><i class="bi ${ic}"></i></div>`;
+            const ev = m180GpsHitos(g);
+            ev.estadias.forEach(([ini, fin]) => {
+                const dur = formatMinToHHMM(Math.max(1, Math.round((fin - ini) / 60)));
+                html += `<div class="m180-block" style="left:${(ini / 86400) * 100}%; width:${((fin - ini) / 86400) * 100}%;background:#e2e8f0;color:#475569;box-shadow:none" title="${m180GpsHm(ini)} – ${m180GpsHm(fin)} · En la planta (${dur})"><b>PLANTA</b><i>${dur}</i></div>`;
             });
+            ev.hitos.forEach(h => { html += `<div class="m180-gps-hito" style="left:${(h.s / 86400) * 100}%" title="${h.nombre} ${m180GpsHm(h.s)}"><i class="bi ${h.ic}"></i></div>`; });
         }
         // Entregas que calzan con una parada (o están muy cerca): ícono de caja sobre la detención
         if (v === 2 && m180_gps_ent && m180_gps_ent.entregas) m180_gps_ent.entregas.filter(e => e.parada && (e.estado === 'calza' || e.estado === 'calle' || e.estado === 'cercana')).forEach(e => {
@@ -3967,9 +3991,7 @@ function m180GpsTabla(g) {
         document.getElementById('m180-gps-' + t).textContent = formatMinToHHMM(min || 0);
     });
     {
-        const pl = g.planta || {}, rs = g.resumen || {}, salio = (pl.salidas || 0) > 0, h5 = x => String(x || '').slice(0, 5), partes = [];
-        if (rs.primero) partes.push(`${salio ? 'Salió de la planta' : 'Primer reporte'} <b>${h5(rs.primero)}</b>`);
-        if (rs.ultimo) partes.push(`${salio ? 'Volvió a la planta' : 'Último reporte'} <b>${h5(rs.ultimo)}</b>`);
+        const partes = m180GpsHitos(g).hitos.map(h => `${h.nombre} <b>${m180GpsHm(h.s)}</b>`);
         const sub = document.getElementById('m180-gps-card-sub');
         if (sub) sub.innerHTML = partes.join(' · ') || 'Solo lectura · lo que hizo el camión según el GPS';
     }
@@ -4600,7 +4622,8 @@ function m180RevisionPintar() {
     const trabajo = sl.map((v, i) => (v === 1 || v === 2 || v === 3) ? i : -1).filter(i => i >= 0);
     const g = m180_gps && m180_gps.hay_datos ? m180_gps : null;
     const r = (g && g.resumen) || {};
-    const G = g ? { salida: r.primero ? m180GpsSeg(r.primero) / 60 : NaN, llegada: r.ultimo ? m180GpsSeg(r.ultimo) / 60 : NaN, mov: g.min_mov_gps, vel: r.velMax, km: r.km, patente: (g.vehiculo && g.vehiculo.patente) || '' } : null;
+    const ht = g ? m180GpsHitos(g) : null;
+    const G = g ? { salida: ht.salida != null ? ht.salida / 60 : NaN, llegada: ht.llegada != null ? ht.llegada / 60 : NaN, mov: g.min_mov_gps, vel: r.velMax, km: r.km, patente: (g.vehiculo && g.vehiculo.patente) || '' } : null;
     const horaOk = m => Number.isFinite(m) ? m180RevHora(m) : '—';
 
     // La banda de la tarjeta: patente, salida y regreso del camión, km y jornada efectiva (los totales por actividad ya están en la grilla)

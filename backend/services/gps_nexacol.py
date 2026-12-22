@@ -170,6 +170,15 @@ async def vehiculos() -> List[Dict[str, str]]:
     return sorted(({"id": str(v["id"]), "patente": str(v.get("patente") or v["id"]), "grupo": str(v.get("grupo") or "")} for v in data.get("vehiculos", [])), key=lambda v: v["patente"])
 
 
+def _visitas_planta(puntos: List[Dict[str, Any]], casa: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Llegadas y salidas reales de la planta del día ({llega_s, sale_s}, None si el día empezó o terminó adentro). El primer y el último reporte NO son la salida y el regreso:
+    un camión que duerme afuera empieza y termina el día fuera, y lo que pasa adentro no tiene puntos (TCKT42 26-11-2026: llegó 04:12, salió 21:48)."""
+    if "la" not in casa or "lo" not in casa or not puntos:
+        return []
+    from backend.services.planta_visitas import visitas_planta
+    return [{"llega_s": v["llega_s"], "sale_s": v["sale_s"]} for v in visitas_planta(puntos, casa)["visitas"]]
+
+
 async def recorrido_dia(vehiculo_id: str, fecha: str) -> Dict[str, Any]:
     data = await _get_cache("/api/reports/camiones-gps-ruta", {"id": vehiculo_id, "fecha": fecha, "parada_min": str(PARADA_MIN_ASISTENCIA)})
     puntos = data.get("puntos") or []
@@ -186,7 +195,7 @@ async def recorrido_dia(vehiculo_id: str, fecha: str) -> Dict[str, Any]:
         "paradas": res.get("paradas") or [],   # cada una trae ralentiMin: minutos con motor encendido y el camión detenido (lo calcula Nexacol)
         "parada_min": PARADA_MIN_ASISTENCIA,   # desde cuántos minutos Nexacol cuenta una parada (lo dice la tabla de paradas)
         "slots_gps": calc["slots"],
-        "planta": {k: (data.get("casaMatriz") or {}).get(src) for k, src in (("nombre", "nombre"), ("salidas", "salidas"))},
+        "planta": {**{k: (data.get("casaMatriz") or {}).get(src) for k, src in (("nombre", "nombre"), ("salidas", "salidas"))}, "visitas": _visitas_planta(puntos, data.get("casaMatriz") or {})},
         "tramos_mov": tramos_movimiento(puntos),
         "min_mov_gps": calc["min_mov"],
         "min_det_gps": calc["min_det"],
