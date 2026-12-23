@@ -4601,6 +4601,9 @@ tr:hover .emp-name-cell {
 .m180-ent-tag.es-calle { background: #ccfbf1; color: #0f766e; }
 #m180-gps-card-sub b { color: #fff; font-variant-numeric: tabular-nums; }
 .m180-gps-hito { position: absolute; top: 50%; z-index: 3; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #1e3a8a; color: #fff; font-size: .74rem; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(15, 23, 42, .35); pointer-events: auto; cursor: help; animation: mxChipIn .5s var(--mx-ease) .25s both; }
+.m180-gps-hueco { position: absolute; top: 4px; bottom: 4px; z-index: 1; display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: repeating-linear-gradient(135deg, #e2e8f0 0 6px, #f1f5f9 6px 12px); color: #64748b; font-size: .6rem; letter-spacing: .04em; pointer-events: auto; cursor: help; }
+.m180-gps-hueco b { font-weight: 700; white-space: nowrap; }
+.m180-gps-nota { margin-left: .25rem; font-weight: 500; color: #b45309; }
 @media (prefers-reduced-motion: reduce) { .m180-gps-hito { animation: none; } }
 
 /* Parada en la fila Detenido, con su hora exacta, numerada igual que en la tabla de paradas */

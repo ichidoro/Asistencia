@@ -3905,10 +3905,14 @@ function m180GpsHitos(g) {
         if (ult != null) hitos.push({ s: ult, nombre: 'Último reporte', ic: 'bi-box-arrow-in-left' });
         return { hitos, estadias, salida: pri, llegada: ult };
     }
+    // Un hueco sin reportes pegado a la llegada o a la salida: esa hora no es exacta (el camión pudo entrar antes o salir después).
+    const hu = (g && g.huecos) || [];
+    const notaLlega = s => { const h = hu.find(x => Math.abs(x.hasta_s - s) < 90); return h ? ' (sin señal del GPS desde ' + m180GpsHm(h.desde_s) + ': llegó después de esa hora, no se sabe cuándo)' : ''; };
+    const notaSale = s => { const h = hu.find(x => Math.abs(x.desde_s - s) < 90); return h ? ' (sin señal del GPS hasta ' + m180GpsHm(h.hasta_s) + ')' : ''; };
     if (vis[0].llega_s != null && pri != null) hitos.push({ s: pri, nombre: 'Primer reporte', ic: 'bi-geo-alt' });
     vis.forEach(v => {
-        if (v.llega_s != null) hitos.push({ s: v.llega_s, nombre: 'Llegó a la planta', ic: 'bi-box-arrow-in-left' });
-        if (v.sale_s != null) hitos.push({ s: v.sale_s, nombre: 'Salió de la planta', ic: 'bi-box-arrow-right' });
+        if (v.llega_s != null) hitos.push({ s: v.llega_s, nombre: 'Llegó a la planta', nota: notaLlega(v.llega_s), ic: 'bi-box-arrow-in-left' });
+        if (v.sale_s != null) hitos.push({ s: v.sale_s, nombre: 'Salió de la planta', nota: notaSale(v.sale_s), ic: 'bi-box-arrow-right' });
         if (v.llega_s != null && v.sale_s != null) estadias.push([v.llega_s, v.sale_s]);
     });
     if (vis[vis.length - 1].sale_s != null && ult != null) hitos.push({ s: ult, nombre: 'Último reporte', ic: 'bi-geo-alt' });
@@ -3980,7 +3984,9 @@ function m180GpsTabla(g) {
                 const dur = formatMinToHHMM(Math.max(1, Math.round((fin - ini) / 60)));
                 html += `<div class="m180-block" style="left:${(ini / 86400) * 100}%; width:${((fin - ini) / 86400) * 100}%;background:#e2e8f0;color:#475569;box-shadow:none" title="${m180GpsHm(ini)} – ${m180GpsHm(fin)} · En la planta (${dur})"><b>PLANTA</b><i>${dur}</i></div>`;
             });
-            ev.hitos.forEach(h => { html += `<div class="m180-gps-hito" style="left:${(h.s / 86400) * 100}%" title="${h.nombre} ${m180GpsHm(h.s)}"><i class="bi ${h.ic}"></i></div>`; });
+            // Tramos sin ningún reporte del GPS (más de 25 min fuera de la planta): se marcan para que no se lean como «no hizo nada»
+            (g.huecos || []).forEach(x => { html += `<div class="m180-gps-hueco" style="left:${(x.desde_s / 86400) * 100}%; width:${((x.hasta_s - x.desde_s) / 86400) * 100}%" title="Sin señal del GPS ${m180GpsHm(x.desde_s)} – ${m180GpsHm(x.hasta_s)} (${formatMinToHHMM(x.min)})"><b>SIN SEÑAL</b></div>`; });
+            ev.hitos.forEach(h => { html += `<div class="m180-gps-hito" style="left:${(h.s / 86400) * 100}%" title="${h.nombre} ${m180GpsHm(h.s)}${h.nota || ''}"><i class="bi ${h.ic}"></i></div>`; });
         }
         // Entregas que calzan con una parada (o están muy cerca): ícono de caja sobre la detención
         if (v === 2 && m180_gps_ent && m180_gps_ent.entregas) m180_gps_ent.entregas.filter(e => e.parada && (e.estado === 'calza' || e.estado === 'calle' || e.estado === 'cercana')).forEach(e => {
@@ -3991,7 +3997,7 @@ function m180GpsTabla(g) {
         document.getElementById('m180-gps-' + t).textContent = formatMinToHHMM(min || 0);
     });
     {
-        const partes = m180GpsHitos(g).hitos.map(h => `${h.nombre} <b>${m180GpsHm(h.s)}</b>`);
+        const partes = m180GpsHitos(g).hitos.map(h => `${h.nombre} <b>${m180GpsHm(h.s)}</b>${h.nota ? '<span class="m180-gps-nota">' + m180GpsEsc(h.nota) + '</span>' : ''}`);
         const sub = document.getElementById('m180-gps-card-sub');
         if (sub) sub.innerHTML = partes.join(' · ') || 'Solo lectura · lo que hizo el camión según el GPS';
     }

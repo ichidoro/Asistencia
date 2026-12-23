@@ -22,6 +22,25 @@ def _es_borde(p: Dict[str, Any], planta: Dict[str, Any]) -> bool:
     return abs(float(p["la"]) - float(planta["la"])) < TOL_GRADOS and abs(float(p["lo"]) - float(planta["lo"])) < TOL_GRADOS
 
 
+HUECO_SIN_SENAL = 25 * 60  # segundos sin ningún reporte del GPS fuera de la planta: se marca como «sin señal» (el 02-12-2026 toda la flota quedó sin reportes de 12:48 a 14:47)
+
+
+def huecos_sin_senal(puntos: List[Dict[str, Any]], planta: Dict[str, Any], minimo: int = HUECO_SIN_SENAL) -> List[Dict[str, Any]]:
+    """
+    Tramos del día sin ningún reporte del GPS por más de `minimo` segundos: [{desde_s, hasta_s, min}]. No cuenta el tiempo adentro de la planta (entre el punto de llegada y el de salida,
+    donde Nexacol no entrega puntos a propósito). Una llegada que viene después de un hueco no es la hora real: el camión pudo entrar mucho antes.
+    """
+    pts = sorted((p for p in puntos if isinstance(p.get("s"), (int, float))), key=lambda p: p["s"])
+    tiene_planta = "la" in planta and "lo" in planta
+    borde = [tiene_planta and _es_borde(p, planta) for p in pts]
+    out: List[Dict[str, Any]] = []
+    for i in range(1, len(pts)):
+        g = pts[i]["s"] - pts[i - 1]["s"]
+        if g > minimo and not (borde[i - 1] and borde[i]):
+            out.append({"desde_s": pts[i - 1]["s"], "hasta_s": pts[i]["s"], "min": round(g / 60)})
+    return out
+
+
 def visitas_planta(puntos: List[Dict[str, Any]], planta: Dict[str, Any], salidas_nexacol: Optional[int] = None) -> Dict[str, Any]:
     """
     Visitas a la planta de un camión en un día. `puntos`: los de Nexacol ({s, t, la, lo, v}), `planta`: {la, lo}, `salidas_nexacol`: cuántas salidas contó Nexacol (para detectar un día dudoso).
