@@ -25,19 +25,42 @@ def _es_borde(p: Dict[str, Any], planta: Dict[str, Any]) -> bool:
 HUECO_SIN_SENAL = 25 * 60  # segundos sin ningún reporte del GPS fuera de la planta: se marca como «sin señal» (el 02-12-2026 toda la flota quedó sin reportes de 12:48 a 14:47)
 
 
-def huecos_sin_senal(puntos: List[Dict[str, Any]], planta: Dict[str, Any], minimo: int = HUECO_SIN_SENAL) -> List[Dict[str, Any]]:
+def _seg(hms: Any) -> Optional[int]:
+    try:
+        h, m, *r = str(hms).split(":")
+        return int(h) * 3600 + int(m) * 60 + (int(r[0]) if r else 0)
+    except (ValueError, TypeError):
+        return None
+
+
+def huecos_sin_senal(puntos: List[Dict[str, Any]], planta: Dict[str, Any], minimo: int = HUECO_SIN_SENAL, paradas: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """
     Tramos del día sin ningún reporte del GPS por más de `minimo` segundos: [{desde_s, hasta_s, min}]. No cuenta el tiempo adentro de la planta (entre el punto de llegada y el de salida,
     donde Nexacol no entrega puntos a propósito). Una llegada que viene después de un hueco no es la hora real: el camión pudo entrar mucho antes.
+    `paradas` ({desde, hasta} "HH:MM:SS"): un camión detenido no reporta puntos, así que el tiempo cubierto por una parada NO es falta de señal (TCKT42 16-12-2026: paradas de 3 h 39 min
+    y 1 h 15 min salían como «sin señal»). Solo queda como hueco lo que sobra fuera de las paradas y supera `minimo`.
     """
     pts = sorted((p for p in puntos if isinstance(p.get("s"), (int, float))), key=lambda p: p["s"])
     tiene_planta = "la" in planta and "lo" in planta
     borde = [tiene_planta and _es_borde(p, planta) for p in pts]
+    stops = sorted((a, b) for a, b in ((_seg(x.get("desde")), _seg(x.get("hasta"))) for x in (paradas or [])) if a is not None and b is not None and b > a)
     out: List[Dict[str, Any]] = []
     for i in range(1, len(pts)):
-        g = pts[i]["s"] - pts[i - 1]["s"]
-        if g > minimo and not (borde[i - 1] and borde[i]):
-            out.append({"desde_s": pts[i - 1]["s"], "hasta_s": pts[i]["s"], "min": round(g / 60)})
+        d, h = pts[i - 1]["s"], pts[i]["s"]
+        if h - d <= minimo or (borde[i - 1] and borde[i]):
+            continue
+        trozos, ini = [], d
+        for a, b in stops:
+            if b <= ini or a >= h:
+                continue
+            if a > ini:
+                trozos.append((ini, a))
+            ini = max(ini, b)
+        if ini < h:
+            trozos.append((ini, h))
+        for a, b in trozos:
+            if b - a > minimo:
+                out.append({"desde_s": a, "hasta_s": b, "min": round((b - a) / 60)})
     return out
 
 

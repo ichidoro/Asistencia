@@ -179,9 +179,9 @@ def _visitas_planta(puntos: List[Dict[str, Any]], casa: Dict[str, Any]) -> List[
     return [{"llega_s": v["llega_s"], "sale_s": v["sale_s"]} for v in visitas_planta(puntos, casa)["visitas"]]
 
 
-def _huecos_sin_senal(puntos: List[Dict[str, Any]], casa: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _huecos_sin_senal(puntos: List[Dict[str, Any]], casa: Dict[str, Any], paradas: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     from backend.services.planta_visitas import huecos_sin_senal
-    return huecos_sin_senal(puntos, casa)
+    return huecos_sin_senal(puntos, casa, paradas=paradas)
 
 
 async def recorrido_dia(vehiculo_id: str, fecha: str) -> Dict[str, Any]:
@@ -202,7 +202,7 @@ async def recorrido_dia(vehiculo_id: str, fecha: str) -> Dict[str, Any]:
         "slots_gps": calc["slots"],
         "planta": {**{k: (data.get("casaMatriz") or {}).get(src) for k, src in (("nombre", "nombre"), ("salidas", "salidas"))}, "visitas": _visitas_planta(puntos, data.get("casaMatriz") or {})},
         "tramos_mov": tramos_movimiento(puntos),
-        "huecos": _huecos_sin_senal(puntos, data.get("casaMatriz") or {}),
+        "huecos": _huecos_sin_senal(puntos, data.get("casaMatriz") or {}, res.get("paradas") or []),
         "min_mov_gps": calc["min_mov"],
         "min_det_gps": calc["min_det"],
     }
