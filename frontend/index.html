@@ -2167,7 +2167,7 @@
             </div>
             <!-- Modal para Tramos de Cierre (Periodos RRHH) -->
             <div id="modal-periodo" class="modal">
-                <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-content" style="max-width: 560px;">
                     <div class="modal-header">
                         <h3 id="modal-periodo-title">Configurar Tramo de Cierre</h3>
                         <button aria-label="Cerrar" class="btn-close" onclick="closeModalPeriodo()"></button>
@@ -2203,14 +2203,17 @@
 
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
-                                    <label for="periodo-fecha-inicio" class="fw-bold small">Fecha Inicial *</label>
+                                    <label for="periodo-fecha-inicio" class="fw-bold small">Asistencia: fecha inicial *</label>
                                     <input type="date" id="periodo-fecha-inicio" class="form-control" required onchange="calculatePeriodDays()">
                                 </div>
                                 <div class="col-md-6">
-                                    <label for="periodo-fecha-fin" class="fw-bold small">Fecha Final *</label>
+                                    <label for="periodo-fecha-fin" class="fw-bold small">Asistencia: fecha final *</label>
                                     <input type="date" id="periodo-fecha-fin" class="form-control" required onchange="calculatePeriodDays()">
                                 </div>
                             </div>
+
+                            <!-- Fechas del Fill Rate, inicial y final, aparte de la asistencia (26-12-2026): las arma cargarFillRateTramo() en configuracion_ui.js -->
+                            <section id="periodo-fill-rate" class="frT" hidden></section>
 
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">

@@ -588,6 +588,13 @@ class ConfiguracionRepository:
             """)
             await self.db.execute("CREATE INDEX IF NOT EXISTS idx_bono_notas_fecha ON bono_notas_credito(bono_id, fecha)")
             logger.info("✨ Tabla bono_notas_credito creada")
+        # Fechas propias del Fill Rate en cada tramo de cierre, inicial y final (dueño, 26-12-2026); vacías: las automáticas
+        if get_cols:
+            cols = await get_cols("periodos_rrhh")
+            for col in ("fill_rate_desde", "fill_rate_hasta"):
+                if col not in cols:
+                    await self.db.execute(f"ALTER TABLE periodos_rrhh ADD COLUMN {col} TEXT")
+                    logger.info(f"✨ Migración: columna '{col}' agregada a periodos_rrhh (vacía: sin cambios)")
         # Detalle de la nota traído de Nexacol al registrarla (cliente, factura, productos), tal como estaba ese día
         if get_cols and "detalle" not in await get_cols("bono_notas_credito"):
             await self.db.execute("ALTER TABLE bono_notas_credito ADD COLUMN detalle TEXT")
@@ -643,6 +650,27 @@ class ConfiguracionRepository:
                 (bono_id, empleado_id, fecha, n["numero"], r["id"], r["nombre"], 1 if r.get("culpa_chofer") else 0,
                  1 if descuenta else 0, float(n.get("monto") or 0) if descuenta else 0, peon, usuario,
                  json.dumps(n["detalle"], ensure_ascii=False) if n.get("detalle") else None))
+
+    async def bono_semanal_activo(self) -> Optional[Dict]:
+        """El bono de evaluación semanal en uso (Fill Rate), o None."""
+        return next((b for b in await self.get_all_bonos() if b.get("activo") and b.get("periodicidad") == "semanal"), None)
+
+    async def descanso_sin_libreta(self, empleado_id: int, fecha: str) -> Optional[str]:
+        """«feriado» o «libre» si ese día lo es para la persona y no tiene libreta: ahí no se ingresa el Fill Rate (dueño,
+        26-12-2026: la libreta es la que dice que trabajó). None si el día se puede evaluar."""
+        from backend.services.quantum_matrix_engine import libreta_es_inasistencia
+        lib = await self.db.fetch_one("SELECT observaciones FROM libreta_art25bis_dias WHERE empleado_id = ? AND fecha = ? LIMIT 1",
+                                      (empleado_id, fecha))
+        if lib and not libreta_es_inasistencia(dict(lib)):
+            return None
+        if await self.db.fetch_one("SELECT 1 AS x FROM feriados WHERE fecha = ? LIMIT 1", (fecha,)):
+            return "feriado"
+        dia = date.fromisoformat(fecha).weekday()
+        filas = await self.db.fetch_all(
+            "SELECT td.es_libre FROM asignacion_turnos a JOIN turno_dias td ON td.turno_id = a.turno_id AND td.dia_semana = ? "
+            "WHERE a.empleado_id = ? AND a.fecha_inicio <= ? AND (a.fecha_fin IS NULL OR a.fecha_fin = '' OR a.fecha_fin >= ?)",
+            (dia, empleado_id, fecha, fecha))
+        return "libre" if filas and all(f["es_libre"] for f in filas) else None
 
     async def justificacion_del_dia(self, empleado_id: int, fecha: str) -> Optional[Dict]:
         """La justificación que cubre ese día de la persona (su nombre), o None."""
@@ -1507,23 +1535,25 @@ class ConfiguracionRepository:
         await self._auto_heal_periodos()
         return await self.db.fetch_one("SELECT * FROM periodos_rrhh WHERE id = ?", (id,))
 
-    async def create_periodo_rrhh(self, mes_cierre: str, fecha_inicio: str, fecha_fin: str, activo: int, estado: str) -> int:
+    async def create_periodo_rrhh(self, mes_cierre: str, fecha_inicio: str, fecha_fin: str, activo: int, estado: str,
+                                  fill_rate_desde: Optional[str] = None, fill_rate_hasta: Optional[str] = None) -> int:
         ConfiguracionRepository._last_auto_heal_time = 0.0
         if activo == 1:
             await self.db.execute("UPDATE periodos_rrhh SET activo = 0")
         res = await self.db.execute(
-            "INSERT INTO periodos_rrhh (mes_cierre, fecha_inicio, fecha_fin, activo, estado) VALUES (?, ?, ?, ?, ?)",
-            (mes_cierre, fecha_inicio, fecha_fin, activo, estado)
+            "INSERT INTO periodos_rrhh (mes_cierre, fecha_inicio, fecha_fin, activo, estado, fill_rate_desde, fill_rate_hasta) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (mes_cierre, fecha_inicio, fecha_fin, activo, estado, fill_rate_desde, fill_rate_hasta)
         )
         return res.lastrowid
 
-    async def update_periodo_rrhh(self, id: int, mes_cierre: str, fecha_inicio: str, fecha_fin: str, activo: int, estado: str) -> bool:
+    async def update_periodo_rrhh(self, id: int, mes_cierre: str, fecha_inicio: str, fecha_fin: str, activo: int, estado: str,
+                                  fill_rate_desde: Optional[str] = None, fill_rate_hasta: Optional[str] = None) -> bool:
         ConfiguracionRepository._last_auto_heal_time = 0.0
         if activo == 1:
             await self.db.execute("UPDATE periodos_rrhh SET activo = 0 WHERE id != ?", (id,))
         res = await self.db.execute(
-            "UPDATE periodos_rrhh SET mes_cierre = ?, fecha_inicio = ?, fecha_fin = ?, activo = ?, estado = ? WHERE id = ?",
-            (mes_cierre, fecha_inicio, fecha_fin, activo, estado, id)
+            "UPDATE periodos_rrhh SET mes_cierre = ?, fecha_inicio = ?, fecha_fin = ?, activo = ?, estado = ?, fill_rate_desde = ?, fill_rate_hasta = ? WHERE id = ?",
+            (mes_cierre, fecha_inicio, fecha_fin, activo, estado, fill_rate_desde, fill_rate_hasta, id)
         )
         return res.rowcount > 0
 

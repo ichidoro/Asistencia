@@ -1,8 +1,11 @@
+import json
 import re
+from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Body, BackgroundTasks, Query
 from typing import List, Dict, Any
 from backend.services.configuracion_service import ConfiguracionService
 from backend.repositories.configuracion import ConfiguracionRepository
+from backend.repositories.seguridad import SeguridadRepository
 from backend.core.database import get_db, Database
 from backend.schemas.bono import BonoCreate, BonoResponse
 from backend.schemas.justificacion import JustificacionTipoCreate, JustificacionTipoResponse, JustificacionCreate, JustificacionResponse
@@ -1186,6 +1189,41 @@ async def get_periodos_rrhh(
     """Listar todos los tramos de cierre configurados"""
     return await service.get_all_periodos_rrhh()
 
+@router.get("/periodos/fill-rate/", response_model=Dict[str, Any])
+async def get_fill_rate_del_tramo(
+    fecha_inicio: str,
+    fecha_fin: str,
+    periodo_id: Optional[int] = None,
+    desde: Optional[str] = None,
+    hasta: Optional[str] = None,
+    service: ConfiguracionService = Depends(get_config_service),
+    current_user: SecurityContext = Depends(RequirePermission("configuracion.editar"))
+):
+    """Las fechas del Fill Rate de un tramo, inicial y final, y qué pasó cada día entre ellas (dueño, 26-12-2026)"""
+    try:
+        dias = (date.fromisoformat(fecha_fin) - date.fromisoformat(fecha_inicio)).days + 1
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Las fechas del tramo no son válidas.")
+    if not 1 <= dias <= 35:
+        raise HTTPException(status_code=400, detail="El tramo debe tener entre 1 y 35 días.")
+    return await service.fill_rate_del_tramo(fecha_inicio, fecha_fin, periodo_id, desde, hasta)
+
+
+async def _auditar_fill_rate(service, user: SecurityContext, periodo_id: int, antes: Optional[Dict[str, Any]]) -> None:
+    """Deja en la auditoría el cambio de las fechas propias del Fill Rate de un tramo."""
+    from backend.services.fill_rate_tramo import propias
+    ahora = dict(await service.get_periodo_rrhh_by_id(periodo_id) or {})
+    if propias(antes or {}) == propias(ahora):
+        return
+    try:
+        await SeguridadRepository(service.repository.db).log_auditoria(
+            user.user_id, user.username, "TRAMO_FECHAS_FILL_RATE", "Configuracion",
+            json.dumps({"tramo": ahora.get("mes_cierre"), "fecha_inicio": ahora.get("fecha_inicio"), "fecha_fin": ahora.get("fecha_fin"),
+                        "antes": propias(antes or {}), "ahora": propias(ahora)}, ensure_ascii=False))
+    except Exception as e:
+        logger.warning(f"[Tramos] Auditoría del Fill Rate no registrada: {e}")
+
+
 @router.get("/periodos/activo/", response_model=Optional[PeriodoRRHHResponse])
 async def get_periodo_rrhh_activo(
     service: ConfiguracionService = Depends(get_config_service),
@@ -1210,7 +1248,11 @@ async def create_periodo_rrhh(
     current_user: SecurityContext = Depends(RequirePermission("configuracion.editar"))
 ):
     """Crear un nuevo tramo de cierre"""
-    new_id = await service.create_periodo_rrhh(periodo)
+    try:
+        new_id = await service.create_periodo_rrhh(periodo)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    await _auditar_fill_rate(service, current_user, new_id, None)
     return {"id": new_id, "message": "Tramo de cierre creado exitosamente"}
 
 @router.put("/periodos/{periodo_id}/", response_model=Dict[str, Any])
@@ -1221,9 +1263,14 @@ async def update_periodo_rrhh(
     current_user: SecurityContext = Depends(RequirePermission("configuracion.editar"))
 ):
     """Actualizar un tramo de cierre"""
-    updated = await service.update_periodo_rrhh(periodo_id, periodo)
+    antes = dict(await service.get_periodo_rrhh_by_id(periodo_id) or {})
+    try:
+        updated = await service.update_periodo_rrhh(periodo_id, periodo)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not updated:
         raise HTTPException(status_code=404, detail="Tramo de cierre no encontrado")
+    await _auditar_fill_rate(service, current_user, periodo_id, antes)
     return {"id": periodo_id, "message": "Tramo de cierre actualizado exitosamente"}
 
 @router.delete("/periodos/{periodo_id}/", status_code=204)

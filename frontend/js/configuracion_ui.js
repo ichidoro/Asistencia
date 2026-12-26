@@ -2245,7 +2245,8 @@ window.renderPeriodosRRHH = function(periodos) {
         const pendientes = new Set(p.areas_pendientes || []);
         html += '<tr class="' + (p.activo ? 'vig' : '') + '"><td><div class="mes">' + esc(p.mes_cierre)
             + (p.activo ? ' <span class="tA-vig"><i class="bi bi-star-fill" aria-hidden="true"></i>Vigente</span>' : '') + '</div>'
-            + '<div class="rango">' + formatDateDMY(p.fecha_inicio) + ' al ' + formatDateDMY(p.fecha_fin) + ' · ' + dias + ' días</div></td>';
+            + '<div class="rango">' + formatDateDMY(p.fecha_inicio) + ' al ' + formatDateDMY(p.fecha_fin) + ' · ' + dias + ' días</div>'
+            + filaFillRate(p.fill_rate) + '</td>';
         areas.forEach((a) => {
             if (cerradas.has(a)) {
                 const c = cierres[a] || {};
@@ -2284,6 +2285,129 @@ window.renderPeriodosRRHH = function(periodos) {
     container.innerHTML = html;
 };
 
+// Las fechas del Fill Rate del tramo, bajo las de asistencia; «Fechas propias» si las configuró alguien (dueño, 26-12-2026)
+function filaFillRate(fr) {
+    if (!fr || !fr.semanas) return '';
+    const corta = (f) => String(f).slice(8, 10) + '-' + String(f).slice(5, 7);
+    return '<div class="rango tA-fr">' + window.Ayuda.esc(fr.bono) + ': ' + corta(fr.desde) + ' al ' + corta(fr.hasta) + ' · '
+        + fr.semanas + (fr.semanas === 1 ? ' semana' : ' semanas')
+        + (fr.propia ? ' <span class="tA-propia" title="Este tramo tiene sus propias fechas de ' + window.Ayuda.esc(fr.bono) + '">Fechas propias</span>' : '') + '</div>';
+}
+
+// ── Fechas del Fill Rate del tramo (dueño, 26-12-2026) ──
+// Van aparte de la asistencia: quien configura elige la inicial y la final. Como se paga por semanas completas, la inicial se
+// ajusta al lunes y la final al domingo. Antes de guardar se ve cada día de esas semanas (trabajados, feriados, libres y
+// descansos). Sin tocarlas, van las automáticas. El servidor revisa que ninguna semana se pague dos veces.
+const frTramo = { propia: false, desde: '', hasta: '', datos: null, pedido: 0, ajuste: '' };
+
+window.cargarFillRateTramo = async function () {
+    const caja = document.getElementById('periodo-fill-rate');
+    if (!caja) return;
+    const ini = document.getElementById('periodo-fecha-inicio').value;
+    const fin = document.getElementById('periodo-fecha-fin').value;
+    const pedido = ++frTramo.pedido;
+    const dias = ini && fin ? calculateDaysBetween(ini, fin) : 0;
+    if (dias < 1 || dias > 35) { frTramo.datos = null; caja.hidden = true; return; }
+    const id = document.getElementById('periodo-id').value;
+    let url = '/api/configuracion/periodos/fill-rate/?fecha_inicio=' + ini + '&fecha_fin=' + fin + (id ? '&periodo_id=' + id : '');
+    if (frTramo.propia) url += '&desde=' + frTramo.desde + '&hasta=' + frTramo.hasta;
+    try {
+        const r = await fetch(url, { headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` } });
+        if (!r.ok) throw new Error('No se pudo leer');
+        const d = await r.json();
+        if (pedido !== frTramo.pedido) return;   // las fechas cambiaron mientras tanto
+        frTramo.datos = d.bono ? d : null;
+        if (!d.bono) { caja.hidden = true; return; }
+        frTramo.desde = d.desde;
+        frTramo.hasta = d.hasta;
+        frTramo.propia = d.propia;
+        pintarFillRateTramo();
+    } catch (e) {
+        if (pedido !== frTramo.pedido) return;
+        frTramo.datos = null;
+        caja.hidden = false;
+        caja.innerHTML = '<p class="frT-nota">No se pudieron leer las fechas del Fill Rate. Si guarda así, quedan como están.</p>';
+    }
+};
+
+// Cambió la fecha inicial o la final: se ajusta a la semana completa y se vuelve a revisar
+window.cambiarFillRateTramo = function (cual, valor) {
+    if (!valor || Number(valor.slice(0, 4)) < 2020) return;   // la fecha está a medio escribir
+    const x = new Date(valor + 'T12:00:00');
+    const dia = (x.getDay() + 6) % 7;   // 0: lunes … 6: domingo
+    x.setDate(x.getDate() + (cual === 'desde' ? -dia : 6 - dia));
+    const f = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+    frTramo.ajuste = f === valor ? '' : 'Se paga por semanas completas: la fecha ' + (cual === 'desde' ? 'inicial quedó en el lunes ' : 'final quedó en el domingo ') + formatDateDMY(f) + '.';
+    frTramo[cual] = f;
+    frTramo.propia = true;
+    document.getElementById('periodo-fr-' + cual).value = f;
+    window.cargarFillRateTramo();
+};
+
+window.fillRateAutomatico = function () {
+    Object.assign(frTramo, { propia: false, ajuste: '' });
+    window.cargarFillRateTramo();
+};
+
+function pintarFillRateTramo() {
+    const caja = document.getElementById('periodo-fill-rate');
+    const d = frTramo.datos;
+    if (!caja || !d) return;
+    const esc = (t) => window.Ayuda.esc(t);
+    const corta = (f) => String(f).slice(8, 10) + '-' + String(f).slice(5, 7);
+    const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
+    const fijo = (d.fijan || []).length > 0;
+    const foco = document.activeElement && caja.contains(document.activeElement) ? document.activeElement.id : '';
+    const campo = (cual, rotulo) => '<div><label for="periodo-fr-' + cual + '" class="fw-bold small">' + rotulo + '</label>'
+        + '<input type="date" id="periodo-fr-' + cual + '" class="form-control" value="' + frTramo[cual] + '"' + (fijo ? ' disabled' : '')
+        + ' onchange="cambiarFillRateTramo(\'' + cual + '\', this.value)"></div>';
+    let html = '<div class="frT-tit">' + esc(d.bono) + ' <span>sus fechas van aparte de la asistencia</span></div>'
+        + '<div class="frT-fechas">' + campo('desde', 'Fecha inicial (lunes)') + campo('hasta', 'Fecha final (domingo)') + '</div>';
+    if (frTramo.ajuste) html += '<p class="frT-nota">' + esc(frTramo.ajuste) + '</p>';
+    const volver = d.propia && !fijo ? '<button type="button" class="frT-auto" onclick="fillRateAutomatico()">Volver a las automáticas (' + corta(d.auto.desde) + ' al ' + corta(d.auto.hasta) + ')</button>' : '';
+    if (d.error) {
+        html += '<p class="frT-aviso mal" role="alert">' + esc(d.error) + '</p><div class="frT-res">' + volver + '</div>';
+    } else {
+        html += '<div class="frT-res"><b>' + plural(d.semanas, 'semana', 'semanas') + '</b> · ' + (d.propia ? 'fechas propias' : 'fechas automáticas: cada semana va donde cae su domingo') + volver + '</div>';
+    }
+    // Las semanas, día por día
+    let porEvaluar = 0, hayOtros = false;
+    if (d.dias.length) {
+        html += '<div class="frT-sem" role="table" aria-label="Días de las semanas del ' + esc(d.bono) + '"><div class="frT-fila cab" role="row"><span role="columnheader">Semana</span>'
+            + ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map((x) => '<span role="columnheader">' + x + '</span>').join('') + '<span role="columnheader">Por evaluar</span></div>';
+        for (let i = 0; i < d.dias.length; i += 7) {
+            const sem = d.dias.slice(i, i + 7);
+            const faltan = sem.reduce((s, x) => s + x.por_evaluar, 0);
+            porEvaluar += faltan;
+            html += '<div class="frT-fila" role="row"><span class="frT-rot" role="rowheader">' + corta(sem[0].fecha) + '<i> al ' + corta(sem[6].fecha) + '</i></span>' + sem.map((x) => {
+                const otros = Object.values(x.otros || {}).reduce((s, n) => s + n, 0);
+                let clase = '', texto = '–';
+                if (x.feriado) { clase = ' fer'; texto = x.trabajaron ? 'Fer ' + x.trabajaron : 'Fer'; }
+                else if (x.libres > x.trabajaron + x.por_llegar) { clase = ' lib'; texto = x.trabajaron ? 'Lib ' + x.trabajaron : 'Lib'; }
+                else if (x.trabajaron) { clase = ' tra'; texto = x.trabajaron; }
+                else if (x.por_llegar) { clase = ' lle'; texto = '·'; }
+                if (otros && clase === ' tra') hayOtros = true;
+                const tit = [formatDateDMY(x.fecha), x.feriado ? 'Feriado: ' + x.feriado : '', x.trabajaron ? 'Trabajaron: ' + x.trabajaron : '', x.libres ? 'Libres: ' + x.libres : '', x.por_llegar ? 'Por llegar: ' + x.por_llegar : '']
+                    .concat(Object.entries(x.otros || {}).map(([k, n]) => k + ': ' + n)).filter(Boolean).join(' · ');
+                return '<span class="frT-dia' + clase + '" role="cell" title="' + esc(tit) + '">' + texto + (otros && clase === ' tra' ? '<sup>+' + otros + '</sup>' : '') + '</span>';
+            }).join('') + '<span class="frT-falta' + (faltan ? ' hay' : '') + '" role="cell">' + (faltan || (sem.some((x) => x.por_llegar) ? 'por llegar' : '0')) + '</span></div>';
+        }
+        html += '</div><p class="frT-ley">El número es cuántas personas trabajaron' + (hayOtros ? '; <b>+</b>, cuántas tuvieron licencia, vacaciones o descanso operativo' : '') + '. <b>Fer</b> feriado · <b>Lib</b> libre: no se evalúan.</p>';
+    }
+    if (d.aviso) html += '<p class="frT-aviso">' + esc(d.aviso) + '</p>';
+    if (fijo) {
+        html += '<p class="frT-aviso">Ya no se pueden cambiar: cerró ' + esc(d.fijan.join(', ')) + '. Para cambiarlas hay que reabrir ese cierre.</p>';
+    } else if (d.propia && !d.error) {
+        html += '<ul class="frT-ef"><li>Las áreas con ' + esc(d.bono) + ' se pueden cerrar desde el lunes <b>' + formatDateDMY(d.cierra_desde) + '</b>.</li>'
+            + (porEvaluar ? '<li>Antes de cerrar hay que evaluar <b>' + plural(porEvaluar, 'día trabajado', 'días trabajados') + '</b>.</li>' : '')
+            + '<li>El tramo que sigue parte el ' + corta(d.cierra_desde) + ', salvo que le ponga sus propias fechas.</li>'
+            + '<li>La asistencia, las horas y los demás bonos no cambian.</li></ul>';
+    }
+    caja.innerHTML = html;
+    caja.hidden = false;
+    if (foco && document.getElementById(foco)) document.getElementById(foco).focus();
+}
+
 function calculateDaysBetween(start, end) {
     if (!start || !end) return 0;
     const s = new Date(start + 'T00:00:00');
@@ -2302,6 +2426,10 @@ window.openModalPeriodo = function(periodo = null) {
     const form = document.getElementById('form-periodo');
 
     form.reset();
+    const propias = !!(periodo && periodo.fill_rate_desde && periodo.fill_rate_hasta);
+    Object.assign(frTramo, { propia: propias, desde: propias ? periodo.fill_rate_desde : '', hasta: propias ? periodo.fill_rate_hasta : '', datos: null, ajuste: '' });
+    const cajaFr = document.getElementById('periodo-fill-rate');
+    if (cajaFr) { cajaFr.hidden = true; cajaFr.innerHTML = ''; }
 
     // Populate Year dropdown dynamically
     const yearSelect = document.getElementById('periodo-anio-cierre');
@@ -2416,6 +2544,7 @@ window.calculatePeriodDays = function() {
     } else {
         countInput.value = '0';
     }
+    window.cargarFillRateTramo();
 };
 
 window.savePeriodoRRHH = async function() {
@@ -2454,6 +2583,12 @@ window.savePeriodoRRHH = async function() {
         activo,
         estado
     };
+    // Sin las fechas del Fill Rate a la vista no se mandan, y el servidor conserva las que tenía
+    if (frTramo.datos && !(frTramo.datos.fijan || []).length) {
+        if (frTramo.datos.error) { Avisos.falta(frTramo.datos.error); return; }
+        payload.fill_rate_desde = frTramo.propia ? frTramo.desde : null;
+        payload.fill_rate_hasta = frTramo.propia ? frTramo.hasta : null;
+    }
 
     const url = id ? `/api/configuracion/periodos/${id}/` : `/api/configuracion/periodos/`;
     const method = id ? 'PUT' : 'POST';

@@ -573,7 +573,7 @@ def leyenda(inf: Dict[str, Any], justif: List[Dict[str, Any]], cols: List[Dict[s
         out = list(out) + ['<b>Jornadas extra</b>: jornadas especiales validadas como jornada extra; se pagan con un monto fijo por jornada y sus horas no van en las horas extra. Los días están en «Jornadas extra (monto fijo)».']
     semanales = sorted({b for p in inf['personas'] for b, d in (p.get('bonos_det') or {}).items() if d.get('semanas') is not None})
     if semanales:
-        out = list(out) + [f'<b>{_y(semanales)}</b>: bono semanal, de lunes a domingo; cada semana se paga en el período donde cae su domingo y un día que no cumple hace perder la semana completa. Las semanas que no se pagan o se pagan en parte están en el detalle de bonos.']
+        out = list(out) + [f'<b>{_y(semanales)}</b>: bono semanal, de lunes a domingo; cada semana se paga en el período donde cae su domingo (o en el tramo cuyas fechas de Fill Rate la incluyen) y un día que no cumple hace perder la semana completa. Las semanas que no se pagan o se pagan en parte están en el detalle de bonos.']
     if hay_bonos:
         out = list(out) + ['<b>Bonos</b> en pesos: el monto a pagar; <b>—</b> no se paga (el motivo va en el detalle de bonos); en blanco, no le corresponde.']
     return out
@@ -1272,8 +1272,14 @@ def render_pdf(area: str, fecha_inicio: str, fecha_fin: str, cerro: str, inf: Di
             if k % 2 == 0:
                 est_fr.append(('BACKGROUND', (0, k), (-1, k), H(C_ZEBRA)))
         t_fr.setStyle(TableStyle(est_fr))
-        sub = (f'Período {fmt_f(fecha_inicio)} al {fmt_f(fecha_fin)} · cada semana va de lunes a domingo y se paga en el período '
-               f'donde cae su domingo. El valor a descontar por productos va aparte: no se resta del bono.')
+        # Con fechas propias de Fill Rate en el tramo, la hoja dice cuáles son (dueño, 26-12-2026)
+        from backend.services.bono_semanal import semanas_del_periodo
+        siempre = [(a.isoformat(), b.isoformat()) for a, b in semanas_del_periodo(fecha_inicio, fecha_fin)]
+        propia = bool(semanas_h) and [tuple(x) for x in semanas_h] != siempre
+        sub = (f'Período {fmt_f(fecha_inicio)} al {fmt_f(fecha_fin)} · '
+               + (f'el {hoja["bono"]} de este tramo va del {fmt_f(semanas_h[0][0])} al {fmt_f(semanas_h[-1][1])}, por semanas de lunes a domingo. ' if propia
+                  else 'cada semana va de lunes a domingo y se paga en el período donde cae su domingo. ')
+               + f'El valor a descontar por productos va aparte: no se resta del bono.')
         historia += [PageBreak(), Paragraph(f'{hoja["bono"]} · {(area or "Todas").title()} · {inf["titulo_horas"]}', st_fr_t),
                      Spacer(1, 2), Paragraph(sub, st_fr_s), Spacer(1, 8), t_fr]
         resumen_fr = (f'Bono a pagar: <b>{pesos(hoja["total_bono"])}</b> · A descontar por productos: '

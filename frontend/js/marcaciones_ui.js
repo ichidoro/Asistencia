@@ -5327,7 +5327,12 @@ function renderWizardStep(step) {
         // Días del Fill Rate sin evaluar (dueño, 23-11-2026): cada día trabajado se marca «Cumple» o «No cumple»; sin marcar
         // no se puede cerrar. «Evaluar» abre la ventana del día (vista Fill Rate de la grilla).
         const frN = ev.fill_rate_sin_evaluar || 0;
-        const frHtml = frN > 0 ? `
+        // El tramo tiene sus propias fechas de Fill Rate y todavía no termina: se cierra desde el día siguiente (dueño, 26-12-2026)
+        const frEsp = ev.fill_rate_espera || null;
+        const frEspHtml = frEsp ? `
+                <h5 class="text-danger fw-bold mt-3"><i class="bi bi-calendar-week"></i> Se puede cerrar desde el lunes ${window.formatFechaDDMMYYYY(frEsp.desde)}</h5>
+                <p class="mb-2">El ${window.escHtml ? window.escHtml(frEsp.bono) : frEsp.bono} de este tramo va hasta el domingo <strong>${window.formatFechaDDMMYYYY(frEsp.hasta)}</strong>. Sus fechas se configuran en Configuración → Tramos de cierre.</p>` : '';
+        const frHtml = frEspHtml + (frN > 0 ? `
                 <h5 class="text-danger fw-bold mt-3"><i class="bi bi-truck"></i> Días del Fill Rate sin evaluar</h5>
                 <p class="mb-2">Hay <strong>${frN} ${frN === 1 ? 'día' : 'días'}</strong> trabajados sin marcar «Cumple» o «No cumple». Márquelos en la vista Fill Rate de la grilla antes de cerrar.</p>
                 <div class="border rounded-3 shadow-sm bg-white mb-3" style="max-height:220px; overflow-y:auto;">
@@ -5338,10 +5343,10 @@ function renderWizardStep(step) {
                             ${typeof window.mxBsMarcar === 'function' ? `<button class="btn btn-sm btn-outline-primary fw-bold py-1 px-3" onclick="window.mxBsMarcar(${Number(x.empleado_id)}, '${x.fechas[0]}')">
                                 <i class="bi bi-check2-square me-1"></i> Evaluar</button>` : ''}
                         </li>`).join('')}</ul>
-                </div>` : '';
-        if ((porRevisar > 0 || jeN > 0 || frN > 0) && !(ev.anomalias > 0)) {
+                </div>` : '');
+        if ((porRevisar > 0 || jeN > 0 || frN > 0 || frEsp) && !(ev.anomalias > 0)) {
             content.innerHTML = `
-                <h4 class="text-danger fw-bold"><i class="bi bi-shield-x"></i> HARD STOP: ${porRevisar > 0 ? 'Días por revisar' : jeN > 0 ? 'Jornadas especiales por validar' : 'Días del Fill Rate sin evaluar'}</h4>
+                <h4 class="text-danger fw-bold"><i class="bi bi-shield-x"></i> HARD STOP: ${porRevisar > 0 ? 'Días por revisar' : jeN > 0 ? 'Jornadas especiales por validar' : frN > 0 ? 'Días del Fill Rate sin evaluar' : 'El Fill Rate todavía no termina'}</h4>
                 ${porRevisarHtml}
                 ${jeHtml}
                 ${frHtml}
@@ -7147,7 +7152,7 @@ window.renderEmployeeRowHtml = function(r, dates, feriadosArray, getFeriadoDesc,
                 : `<td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:40; background:#faf5ff;border-left:3px solid #8b5cf6;left:${getStickyLeftLocal('bolsa')}px;${getStickyWidthStyleLocal('bolsa')}"></td>
                    <td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:40; background:#fffbeb;border-left:3px solid #d97706;left:${getStickyLeftLocal('espera')}px;${getStickyWidthStyleLocal('espera')}"></td>`
         ) : ''}
-        ${(stateMarcacionesApp.viewMode === 'fillrate' && window.mxBsCeldaPrevia ? (window._mxFrPrevios || []) : []).map(d => window.mxBsCeldaPrevia(emp, d)).join('')}${dayCells}
+        ${(stateMarcacionesApp.viewMode === 'fillrate' && window.mxBsCeldaFuera ? (window._mxFrPrevios || []) : []).map(d => window.mxBsCeldaFuera(emp, d, false)).join('')}${dayCells}${(stateMarcacionesApp.viewMode === 'fillrate' && window.mxBsCeldaFuera ? (window._mxFrPosteriores || []) : []).map(d => window.mxBsCeldaFuera(emp, d, true)).join('')}
     </tr>` + bandaRev;
 };
 
@@ -7755,7 +7760,6 @@ function renderVistaAnalitica(respData, container) {
     const monthNamesShort = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
     // Vista Fill Rate: una columna más tras cada domingo con el total de la semana (23-11-2026)
     const _vistaFr = stateMarcacionesApp.viewMode === 'fillrate' && !!window.mxBsSemanaCelda && !!(window.mxBsHay && window.mxBsHay(respData));
-    const _nSemanasFr = _vistaFr ? dates.filter(d => new Date(d + 'T00:00:00').getDay() === 0).length : 0;
     // Vista Fill Rate (29-11-2026): los días del período anterior que son de la primera semana van al inicio, para marcar
     // esa semana completa aquí, donde cae su domingo y se paga. Solo en esta vista; las filas los toman de aquí
     const _prevFr = (_vistaFr && window.mxBsDiasPrevios) ? window.mxBsDiasPrevios(dates) : [];
@@ -7763,7 +7767,14 @@ function renderVistaAnalitica(respData, container) {
     // …y los de la semana cortada al final no se ven en esta vista: esa semana se paga en el período siguiente
     const _sigFr = new Set((_vistaFr && window.mxBsDiasSiguientes) ? window.mxBsDiasSiguientes(dates) : []);
     window._mxFrSiguientes = _sigFr;
-    const dayHeaders = _prevFr.map(d => window.mxBsCabeceraPrevia(d)).join('') + dates.map(d => {
+    // …y si el tramo tiene sus propias fechas de Fill Rate, los días de después del período que paga van al final (26-12-2026)
+    const _postFr = (_vistaFr && window.mxBsDiasPosteriores) ? window.mxBsDiasPosteriores(dates) : [];
+    window._mxFrPosteriores = _postFr;
+    const _esDom = d => new Date(d + 'T00:00:00').getDay() === 0;
+    const _nSemanasFr = _vistaFr ? dates.filter(d => !_sigFr.has(d) && _esDom(d)).length : 0;
+    const _nPostFr = _postFr.length + _postFr.filter(_esDom).length;
+    const _nPrevFr = _prevFr.length + _prevFr.filter(_esDom).length;
+    const dayHeaders = _prevFr.map(d => window.mxBsCabeceraFuera(d, false)).join('') + dates.map(d => {
         if (_sigFr.has(d)) return '';
         const dt = new Date(d+'T00:00:00');
         const isFer = feriadosArray.includes(d);
@@ -7790,7 +7801,7 @@ function renderVistaAnalitica(respData, container) {
                     <div class="dh-dn">${dt.getDate().toString().padStart(2, '0')}</div>
                     ${window._perdonazoState?.activo ? '<div style="font-size: 0.75rem;color:#10b981;font-weight:600;"><i class="bi bi-gift" aria-hidden="true"></i></div>' : ''}
                 </th>${(_vistaFr && dt.getDay() === 0) ? '<th class="col-day bs-sem-th text-center p-1" title="Total de la semana del bono"><div class="dh-wd">Total</div><div class="dh-wd">semana</div></th>' : ''}`;
-    }).join('');
+    }).join('') + _postFr.map(d => window.mxBsCabeceraFuera(d, true)).join('');
 
 
     // ── 7. Filas de empleados ────────────────────────────────────────────────
@@ -7843,7 +7854,7 @@ function renderVistaAnalitica(respData, container) {
                 : `<td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:60; background:#faf5ff;border-left:3px solid #8b5cf6;left:${getStickyLeft('bolsa')}px;${getStickyWidthStyle('bolsa')}"></td>
                    <td class="sticky-premium-col sticky-saldo-col" style="position:sticky; z-index:60; background:#fffbeb;border-left:3px solid #d97706;left:${getStickyLeft('espera')}px;${getStickyWidthStyle('espera')}"></td>`
         ) : ''}
-        <td colspan="${_prevFr.length + dates.length - _sigFr.size + _nSemanasFr}"></td>
+        <td colspan="${_nPrevFr + dates.length - _sigFr.size + _nSemanasFr + _nPostFr}"></td>
     </tr>`;
 
     // ── 8. Switches ──────────────────────────────────────────────────────────
@@ -7992,7 +8003,8 @@ function renderVistaAnalitica(respData, container) {
                 const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
                 const grupos = [];
                 dates.forEach(d => { if (_sigFr.has(d)) return; const k = d.slice(0, 7); const g = grupos[grupos.length - 1]; const extra = (_vistaFr && new Date(d + 'T00:00:00').getDay() === 0) ? 1 : 0; if (g && g.k === k) g.n += 1 + extra; else grupos.push({ k, n: 1 + extra, t: meses[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4) }); });
-                return (_prevFr.length ? `<th colspan="${_prevFr.length}" class="text-start px-2 dh-mes bs-prev-th">Período anterior</th>` : '') + grupos.map(g => `<th colspan="${g.n}" class="text-start px-2 dh-mes">${g.t}</th>`).join('');
+                return (_prevFr.length ? `<th colspan="${_nPrevFr}" class="text-start px-2 dh-mes bs-prev-th">Período anterior</th>` : '') + grupos.map(g => `<th colspan="${g.n}" class="text-start px-2 dh-mes">${g.t}</th>`).join('')
+                    + (_nPostFr ? `<th colspan="${_nPostFr}" class="text-start px-2 dh-mes bs-prev-th">${window.mxBsTituloPosteriores(_postFr)}</th>` : '');
             })()}
         </tr>
         <tr class="text-center" style="background:#f8f9fa;font-size: 0.75rem">

@@ -1,7 +1,7 @@
 {
- "archivos_revisados": 204,
+ "archivos_revisados": 207,
  "repetidas": {
-  "total": 191,
+  "total": 201,
   "top": [
    {
     "nombre": "esc",
@@ -20,6 +20,7 @@
      "frontend/js/llaves_ui.js",
      "frontend/js/main.js",
      "frontend/js/marcaciones_ui.js",
+     "frontend/js/planta_gps_ui.js",
      "frontend/js/porteria_panel.js",
      "frontend/js/productos_4_calendario.js",
      "frontend/js/reglas_marcas_ui.js",
@@ -40,6 +41,7 @@
      "frontend/js/ficha_persona.js",
      "frontend/js/llaves_ui.js",
      "frontend/js/personas_hd.js",
+     "frontend/js/planta_gps_ui.js",
      "frontend/js/porteria_panel.js",
      "frontend/js/productos_4_calendario.js",
      "frontend/js/tarjeta_dia.js",
@@ -55,6 +57,7 @@
      "frontend/js/ficha_persona.js",
      "frontend/js/marcaciones_manuales.js",
      "frontend/js/organigrama.js",
+     "frontend/js/planta_gps_ui.js",
      "frontend/js/porteria_panel.js",
      "frontend/js/productos_4_calendario.js",
      "frontend/js/velocidades_ui.js",
@@ -68,6 +71,7 @@
      "frontend/js/configuracion_ui.js",
      "frontend/js/organigrama.js",
      "frontend/js/personas_hd.js",
+     "frontend/js/planta_gps_ui.js",
      "frontend/js/porteria_panel.js",
      "frontend/js/porteria_ui.js",
      "frontend/js/reglas_marcas_ui.js",
@@ -147,7 +151,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1819,
+  "total": 1867,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -170,14 +174,14 @@
     "lineas": 485
    },
    {
+    "funcion": "render_pdf",
+    "archivo": "backend/services/informe_cierre_pdf.py",
+    "lineas": 477
+   },
+   {
     "funcion": "get_matrix_data_with_projections",
     "archivo": "backend/services/asistencia_service.py",
     "lineas": 472
-   },
-   {
-    "funcion": "render_pdf",
-    "archivo": "backend/services/informe_cierre_pdf.py",
-    "lineas": 471
    },
    {
     "funcion": "_calcular_filas",
@@ -204,27 +208,27 @@
  "archivos_grandes": [
   {
    "archivo": "frontend/js/marcaciones_ui.js",
-   "lineas": 10213
+   "lineas": 10225
   },
   {
    "archivo": "frontend/js/marcaciones_manuales.js",
-   "lineas": 5506
+   "lineas": 5554
   },
   {
    "archivo": "backend/services/asistencia_service.py",
    "lineas": 3453
   },
   {
+   "archivo": "frontend/js/configuracion_ui.js",
+   "lineas": 3260
+  },
+  {
    "archivo": "frontend/js/sync_wizard.js",
    "lineas": 3239
   },
   {
-   "archivo": "frontend/js/configuracion_ui.js",
-   "lineas": 3125
-  },
-  {
    "archivo": "frontend/js/main.js",
-   "lineas": 3034
+   "lineas": 3047
   },
   {
    "archivo": "backend/services/quantum_matrix_engine.py",
@@ -232,7 +236,7 @@
   },
   {
    "archivo": "frontend/js/productos_4.js",
-   "lineas": 2137
+   "lineas": 2157
   },
   {
    "archivo": "backend/services/sync_service.py",

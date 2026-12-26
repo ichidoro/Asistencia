@@ -651,7 +651,66 @@ class ConfiguracionService:
 
     # --- PERIODOS RRHH ---
     async def get_all_periodos_rrhh(self) -> List[Dict[str, Any]]:
-        return await self.repository.get_all_periodos_rrhh()
+        from backend.services.fill_rate_tramo import rango_efectivo
+        tramos = await self.repository.get_all_periodos_rrhh()
+        bono = await self.repository.bono_semanal_activo()
+        if bono:
+            # Solo los tramos que terminaron con el bono ya creado
+            creado = str(bono.get("created_at") or "")[:10]
+            for t in tramos:
+                if str(t["fecha_fin"])[:10] >= creado:
+                    t["fill_rate"] = {"bono": bono["nombre"], **rango_efectivo(t, tramos)}
+        return tramos
+
+    async def fill_rate_del_tramo(self, fecha_inicio: str, fecha_fin: str, periodo_id: Optional[int] = None,
+                                  desde: Optional[str] = None, hasta: Optional[str] = None) -> Dict[str, Any]:
+        """Lo que muestra la ventana del tramo para configurar las fechas del Fill Rate: las automáticas, las pedidas (sin
+        pedir, las automáticas) con su revisión, cada día de esas semanas y, si ya no se pueden cambiar, qué áreas cerradas las fijan."""
+        from datetime import datetime
+        from backend.services import fill_rate_tramo as fr
+        bono = await self.repository.bono_semanal_activo()
+        if not bono or str(fecha_fin)[:10] < str(bono.get("created_at") or "")[:10]:
+            return {"bono": None}
+        db = self.repository.db
+        tramos = await fr.cargar_tramos(db)
+        guardado = next((t for t in tramos if periodo_id and t["id"] == periodo_id), None)
+        tramo = {"id": periodo_id, "fecha_inicio": fecha_inicio, "fecha_fin": fecha_fin}
+        otros = [t for t in tramos if t is not guardado]
+        auto = fr.automaticas(tramo, otros)
+        if not (desde and hasta):
+            desde, hasta = auto
+        rev = fr.revisar(desde, hasta, tramo, otros)
+        ok = not rev["error"]
+        return {"bono": bono["nombre"], "auto": {"desde": auto[0], "hasta": auto[1]}, "desde": desde, "hasta": hasta,
+                "propia": (desde, hasta) != auto, "semanas": fr.rango_efectivo({**tramo, "fill_rate_desde": desde, "fill_rate_hasta": hasta}, otros)["semanas"] if ok else 0,
+                "cierra_desde": fr.dia_siguiente(hasta) if ok else None, **rev,
+                "dias": await fr.dias_del_rango(db, bono, desde, hasta, datetime.now().strftime("%Y-%m-%d")) if ok else [],
+                "fijan": await fr.areas_que_lo_fijan(db, (guardado or tramo)["fecha_inicio"], (guardado or tramo)["fecha_fin"])}
+
+    async def _fill_rate_a_guardar(self, p: PeriodoRRHHCreate, actual: Optional[Dict[str, Any]]) -> Dict[str, Optional[str]]:
+        """Las fechas propias del Fill Rate que quedan en el tramo (las dos vacías: las automáticas). ValueError si no son
+        válidas o si un área ya cerrada las fija."""
+        from backend.services import fill_rate_tramo as fr
+        antes = fr.propias(actual or {})
+        nuevas = antes
+        if {"fill_rate_desde", "fill_rate_hasta"} & p.model_fields_set:
+            nuevas = None
+            if p.fill_rate_desde or p.fill_rate_hasta:
+                tramo = {"id": (actual or {}).get("id"), "fecha_inicio": p.fecha_inicio, "fecha_fin": p.fecha_fin}
+                otros = [t for t in await fr.cargar_tramos(self.repository.db) if t["id"] != tramo["id"]]
+                nuevas = (str(p.fill_rate_desde or "")[:10], str(p.fill_rate_hasta or "")[:10])
+                error = fr.revisar(*nuevas, tramo, otros)["error"]
+                if error:
+                    raise ValueError(error)
+                if nuevas == fr.automaticas(tramo, otros):
+                    nuevas = None
+        if nuevas != antes:
+            de = actual or {"fecha_inicio": p.fecha_inicio, "fecha_fin": p.fecha_fin}
+            areas = await fr.areas_que_lo_fijan(self.repository.db, de["fecha_inicio"], de["fecha_fin"])
+            if areas:
+                raise ValueError("No se pueden cambiar las fechas del Fill Rate: ya cerró " + ", ".join(areas)
+                                 + ". Reabra ese cierre primero.")
+        return {"fill_rate_desde": nuevas[0] if nuevas else None, "fill_rate_hasta": nuevas[1] if nuevas else None}
 
     async def get_periodo_rrhh_activo(self) -> Optional[Dict[str, Any]]:
         return await self.repository.get_periodo_rrhh_activo()
@@ -668,17 +727,23 @@ class ConfiguracionService:
             fecha_inicio=p.fecha_inicio,
             fecha_fin=p.fecha_fin,
             activo=p.activo or 0,
-            estado=p.estado or "abierto"
+            estado=p.estado or "abierto",
+            **await self._fill_rate_a_guardar(p, None)
         )
 
     async def update_periodo_rrhh(self, id: int, p: PeriodoRRHHCreate) -> bool:
+        actual = await self.repository.get_periodo_rrhh_by_id(id)
+        if not actual:
+            return False
+        fill_rate = await self._fill_rate_a_guardar(p, dict(actual))
         return await self.repository.update_periodo_rrhh(
             id=id,
             mes_cierre=p.mes_cierre,
             fecha_inicio=p.fecha_inicio,
             fecha_fin=p.fecha_fin,
             activo=p.activo or 0,
-            estado=p.estado or "abierto"
+            estado=p.estado or "abierto",
+            **fill_rate
         )
 
     async def delete_periodo_rrhh(self, id: int) -> bool:

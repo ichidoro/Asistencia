@@ -142,14 +142,20 @@ async def marcar_no_cumple(
     turnos = set(bono.get("turnos_ids") or [])   # vacío: todos los horarios
     # Lo bloquea el cierre del período que paga la semana, donde cae su domingo (dueño, 23-11-2026: del 23 al 25 de
     # noviembre son de la semana que se paga en diciembre; cerrar noviembre no los bloquea)
-    from backend.services.bono_semanal import domingo_de
+    # Si la paga un tramo que ya terminó, con sus propias fechas de Fill Rate, lo bloquea el cierre de ese tramo (26-12-2026)
+    from backend.services.fill_rate_tramo import fecha_que_bloquea
     for pid in personas:
-        if await AsistenciaRepository(db).check_fecha_cerrada(domingo_de(fecha), pid):
+        if await AsistenciaRepository(db).check_fecha_cerrada(await fecha_que_bloquea(db, bono, pid, fecha), pid):
             raise HTTPException(status_code=403, detail="La semana de ese día se paga en un período cerrado: no se puede cambiar.")
         asignaciones = await TurnoRepository(db).get_asignaciones_entre(pid, fecha, fecha)
         if not asignaciones or (turnos and not any(a["turno_id"] in turnos for a in asignaciones)):
             raise HTTPException(status_code=400, detail="Ese día " + ("la persona" if pid == req.empleado_id else "un peoneta elegido")
                                 + " no tiene un horario con este bono.")
+        # Un feriado o libre se puede evaluar solo si tiene libreta: es la que dice que trabajó (dueño, 26-12-2026)
+        descanso = None if req.eliminar else await repo.descanso_sin_libreta(pid, fecha)
+        if descanso:
+            raise HTTPException(status_code=400, detail=f"Ese día es {descanso} y " + ("la persona" if pid == req.empleado_id
+                                else "un peoneta elegido") + " no tiene libreta: no se puede ingresar el Fill Rate.")
     if req.eliminar:
         borradas = await repo.quitar_marca_dia(req.bono_id, req.empleado_id, fecha)
         try:

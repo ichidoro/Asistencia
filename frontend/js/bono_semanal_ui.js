@@ -2,7 +2,8 @@
  * Vista «Fill Rate» de la grilla de Marcaciones (bono semanal, pedido de la persona dueña, 23-11-2026).
  * Cada día de turno de quien tiene el bono parte en «cumple» (✓); con un clic se marca «no cumple» (N/C), con un
  * comentario, y se pierde la semana completa. Los días con justificación muestran su sigla con el efecto configurado en
- * el bono (proporcional o pierde). En el domingo va el resultado de la semana. El cálculo lo hace el servidor
+ * el bono (proporcional o pierde). Un feriado o libre se ve siempre como tal y nunca queda en «?»; si tiene libreta se
+ * puede ingresar, y solo entonces cuenta (26-12-2026). En el domingo va el resultado de la semana. El cálculo lo hace el servidor
  * (bono_semanal.py) y llega en bonos_evaluacion de la grilla; este archivo solo lo dibuja y manda las marcas.
  * Todo vive en window.mxBs*; marcaciones_ui.js solo lo llama (botón de la vista, celda y leyenda).
  */
@@ -44,6 +45,12 @@
     function deSemanaSiguiente(r, fecha) {
         const s = r && r.semana_siguiente;
         return !!(s && fecha >= s.desde && fecha <= s.hasta);
+    }
+
+    // Un día que la persona no cobra en este tramo: su semana es de otro, que tiene sus propias fechas (dueño, 26-12-2026)
+    function deOtroTramo(r, fecha) {
+        const t = r && r.tramo_fr;
+        return !!(t && (fecha < t.desde || fecha > t.hasta));
     }
 
     // La semana que sigue se marca en el período siguiente, donde cae su domingo y se ve completa (dueño, 29-11-2026):
@@ -97,8 +104,12 @@
     window.mxBsCelda = function (emp, fecha, di, normal) {
         const r = evalDe(emp);
         if (!r) return '<span class="bs-na">·</span>';
+        if (deOtroTramo(r, fecha)) return '<span class="bs-na" title="Esta semana se paga en otro tramo">·</span>';
         const cod = (r.dias || {})[fecha];
         const editable = puedeEditar(r, fecha);
+        // Feriado o libre con libreta: se ve como feriado o libre aunque se haya trabajado (dueño, 26-12-2026)
+        const descanso = (r.descansos || {})[fecha];
+        const pastilla = (estado) => (typeof window._analiticaCellBadge === 'function' ? window._analiticaCellBadge({ estado }) : '');
         // En la semana que sigue, el aviso al pasar el mouse dice dónde se evalúa y se paga
         const esSig = deSemanaSiguiente(r, fecha);
         const sig = esSig ? ' · semana del ' + ddmm(r.semana_siguiente.desde) + ' al ' + ddmm(r.semana_siguiente.hasta)
@@ -113,6 +124,11 @@
             const n = typeof normal === 'function' ? normal() : '';
             if (n) return n;
             const sigla = (r.justif || {})[fecha];
+            // Días fuera del período (la primera semana, o las que suman las fechas propias del Fill Rate)
+            const fuera = (r.estados_fuera || {})[fecha];
+            if (fuera && typeof window._analiticaCellBadge === 'function') {
+                return window._analiticaCellBadge(sigla ? { estado: fuera, justificacion_id: 1, nomenclatura: sigla } : { estado: fuera });
+            }
             if (!sigla || typeof window._analiticaCellBadge !== 'function') return '';
             const e = Object.entries(window._estadosAsistencia || {}).find(([, x]) => String(x.short_label || '').toUpperCase() === String(sigla).toUpperCase());
             return e ? window._analiticaCellBadge({ estado: e[0] }) : '';
@@ -127,6 +143,10 @@
             const color = cod === 'nc' ? ' bs-x' : (cod === 'cumple' || cod === 'ok') ? ' bs-ok' : (ncs.some(n => n.culpa) ? ' bs-x' : ' bs-ok');
             return '<span class="bs-ncn' + color + '" title="' + esc(tit) + '">' + ncs.length + ' NC</span>';
         };
+        if (cod === 'libre_libreta') {
+            const mas = editable ? '<span class="bs-mas" title="' + esc((descanso === 'FERIADO' ? 'Feriado' : 'Libre') + ' con libreta: no se evalúa. Si quiere, ingrese aquí el Fill Rate y entonces cuenta' + sig) + '">+</span>' : '';
+            return '<div class="bs-cel' + (editable ? ' bs-click' : '') + '">' + pastilla(descanso) + marcaNc() + mas + flecha + '</div>';
+        }
         if (!['cumple', 'ok', 'nc', 'pendiente', 'sin_evaluar'].includes(cod)) {
             if (cod === 'fuera') return '<span class="bs-na" title="Sin turno ese día">·</span>';
             const est = estadoNormal() || (cod === 'libre' ? '<span class="bs-na" title="Libre o feriado">·</span>' : '');
@@ -140,15 +160,33 @@
             html = boton('bs-x', '✗', (p ? p.causa : 'No cumple') + (editable ? ' · clic para cambiar' : ''));
         } else if (cod === 'sin_evaluar') html = boton('bs-sin', '?', 'Falta evaluar: marque «Cumple» o «No cumple»' + (editable ? ' · clic para evaluar' : ''));
         else html = '<span class="bs-vacio' + (editable ? ' bs-click' : '') + '" title="' + esc('Día por llegar' + (editable ? ' · clic para cambiar' : '') + sig) + '"></span>';
-        return '<div class="bs-cel">' + html + marcaNc() + flecha + '</div>';
+        return '<div class="bs-cel">' + (descanso ? pastilla(descanso) : '') + html + marcaNc() + flecha + '</div>';
     };
 
     // Días del período anterior que son de la primera semana: la semana empieza antes del período y se paga en este,
     // donde cae su domingo. En la vista Fill Rate van como columnas al inicio, para marcar la semana completa aquí
     // (dueño, 29-11-2026). Solo se ven en esta vista: las horas y el resto del período no cambian.
     const isoDe = (dt) => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    // El servidor dice qué semanas paga este período (tramo_fr): un tramo puede tener sus propias fechas de Fill Rate, inicial
+    // y final, aparte de la asistencia (dueño, 26-12-2026). Sin ese dato (cierres guardados antes), la regla de siempre: donde cae el domingo.
+    function rangoDelTramo() {
+        const b = bonoSemanal();
+        const ev = (datos() || {}).bonos_evaluacion || {};
+        const t = b ? Object.keys(ev).map(k => (ev[k] || {})[b.nombre]).filter(r => r && r.aplica !== false && r.tramo_fr).map(r => r.tramo_fr) : [];
+        if (!t.length) return null;
+        return { desde: t.map(x => x.desde).sort()[0], hasta: t.map(x => x.hasta).sort().pop(), propia: t.some(x => x.propia) };
+    }
+    // Los días entre dos fechas, sin incluir ninguna de las dos
+    function entre(a, b) {
+        const out = [];
+        const x = new Date(a + 'T12:00:00');
+        for (x.setDate(x.getDate() + 1); isoDe(x) < b; x.setDate(x.getDate() + 1)) out.push(isoDe(x));
+        return out;
+    }
     window.mxBsDiasPrevios = function (dates) {
         if (!dates || !dates.length) return [];
+        const t = rangoDelTramo();
+        if (t) return t.desde < dates[0] ? [t.desde].concat(entre(t.desde, dates[0])) : [];
         const d0 = new Date(dates[0] + 'T12:00:00');
         const out = [];
         for (let i = (d0.getDay() + 6) % 7; i >= 1; i--) { const x = new Date(d0); x.setDate(d0.getDate() - i); out.push(isoDe(x)); }
@@ -158,26 +196,40 @@
     // ven, porque esa semana no se paga en este período; se ven y se marcan completos en el siguiente (dueño, 29-11-2026)
     window.mxBsDiasSiguientes = function (dates) {
         if (!dates || !dates.length) return [];
+        // Tampoco se ven los primeros días si su semana ya la pagó el tramo anterior
+        const t = rangoDelTramo();
+        if (t) return dates.filter(d => d < t.desde || d > t.hasta);
         const fin = new Date(dates[dates.length - 1] + 'T12:00:00');
         if (fin.getDay() === 0) return [];
         const lunes = new Date(fin); lunes.setDate(fin.getDate() - ((fin.getDay() + 6) % 7));
         const desde = isoDe(lunes);
         return dates.filter(d => d >= desde);
     };
+    // Días después del período que suman las fechas propias del Fill Rate (diciembre: 26 y 27), con su «Total semana»
+    window.mxBsDiasPosteriores = function (dates) {
+        const t = dates && dates.length ? rangoDelTramo() : null;
+        const ult = t ? dates[dates.length - 1] : '';
+        return t && t.hasta > ult ? entre(ult, t.hasta).concat(t.hasta) : [];
+    };
+    const esDomingo = f => new Date(f + 'T12:00:00').getDay() === 0;
+    window.mxBsTituloPosteriores = dias => 'Hasta el ' + ddmm(dias[dias.length - 1]);
+    window.mxBsCabeceraFuera = (f, despues) => window.mxBsCabeceraPrevia(f, despues ? 'Después del período: este tramo paga el Fill Rate de esta semana' : '')
+        + (esDomingo(f) ? '<th class="col-day bs-sem-th text-center p-1" title="Total de la semana del bono"><div class="dh-wd">Total</div><div class="dh-wd">semana</div></th>' : '');
+    window.mxBsCeldaFuera = (emp, f, despues) => window.mxBsCeldaPrevia(emp, f, despues ? 'posterior al período' : '') + (esDomingo(f) ? window.mxBsSemanaCelda(emp, f) : '');
     const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const DIAS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
-    window.mxBsCabeceraPrevia = function (fecha) {
+    window.mxBsCabeceraPrevia = function (fecha, titulo) {
         const dt = new Date(fecha + 'T12:00:00');
         return '<th class="col-day bs-prev-th text-center p-1" style="min-width:48px;font-size:0.75rem;white-space:nowrap;"'
-            + ' title="' + esc('Del período anterior: se marca aquí porque su semana se paga en este período') + '">'
+            + ' title="' + esc(titulo || 'Del período anterior: se marca aquí porque su semana se paga en este período') + '">'
             + '<div class="dh-wd">' + DIAS[dt.getDay()] + '</div><div class="dh-dn">' + String(dt.getDate()).padStart(2, '0') + '</div>'
             + '<div class="bs-prev-mes">' + MESES[dt.getMonth()] + '</div></th>';
     };
-    window.mxBsCeldaPrevia = function (emp, fecha) {
+    window.mxBsCeldaPrevia = function (emp, fecha, cual) {
         const r = evalDe(emp);
         const cont = r ? window.mxBsCelda(emp, fecha, null, () => '') : '';
         return '<td class="col-day bs-prev-td text-center p-0 align-middle cell-clickable" tabindex="0" role="button" data-fecha="' + fecha + '"'
-            + ' aria-label="' + esc('Fill Rate del ' + ddmm(fecha) + ', del período anterior') + '"'
+            + ' aria-label="' + esc('Fill Rate del ' + ddmm(fecha) + ', ' + (cual || 'del período anterior')) + '"'
             + ' style="min-width:48px;height:28px;cursor:pointer;" onclick="window.mxBsMarcar(' + Number(emp.id) + ',\'' + fecha + '\')">'
             + (cont || '<span class="bs-na">·</span>') + '</td>';
     };
@@ -198,10 +250,12 @@
             + '<span><span class="bs-dia bs-ok">✓</span> cumple</span>'
             + '<span><span class="bs-dia bs-x">✗</span> no cumple: pierde la semana</span>'
             + '<span><span class="bs-dia bs-sin">?</span> falta evaluar: no se puede cerrar el período</span>'
-            + '<span>Días justificados, libres y feriados: con su estado de siempre (al pasar el mouse dice si cuenta como cumplido, en proporción o hace perder la semana)</span>'
+            + '<span>Días justificados: con su estado de siempre</span>'
+            + '<span>Feriados y libres: no se evalúan; con libreta llevan <span class="bs-mas">+</span> y cuentan solo si se ingresa el Fill Rate</span>'
             + '<span><span class="bs-ncn bs-ok">1 NC</span><span class="bs-ncn bs-x" style="margin-left:4px">2 NC</span> cuántas notas de crédito tiene el día, del color del día</span>'
             + '<span>«Total semana»: el resultado de cada semana</span>'
-            + '<span>Cada semana se ve en el período que la paga, donde cae su domingo: si empezó en el período anterior, sus primeros días van al inicio, en gris; si termina en el siguiente, no se ve aquí</span>'
+            + '<span>Se ven las semanas que paga este período, completas: los días de otro período van en gris</span>'
+            + (((t) => t && t.propia ? '<span><b>Fechas propias de este tramo: ' + window.formatFechaDDMMYYYY(t.desde) + ' al ' + window.formatFechaDDMMYYYY(t.hasta) + '</b> (Configuración › Tramos de cierre)</span>' : '')(rangoDelTramo()))
             + (puedeEditar() ? '<span class="text-muted">Clic en un día: «Cumple» o «No cumple»</span>' : '');
     };
 
@@ -234,10 +288,15 @@
         const emp = (d.empleados || []).find(e => Number(e.id) === Number(empId)) || { id: empId };
         const r = evalDe(emp);
         if (!r) return;
+        if (deOtroTramo(r, fecha)) {
+            if (window.Avisos) window.Avisos.info('Esta semana se paga en otro tramo: se marca allá.');
+            return;
+        }
         const cod = (r.dias || {})[fecha];
         const sigla = (r.justif || {})[fecha];
-        if (!['ok', 'nc', 'pendiente', 'cumple', 'sin_evaluar'].includes(cod)) {
-            if (window.Avisos) window.Avisos.info(cod === 'libre' ? 'Día libre o feriado: no se evalúa.'
+        const descanso = (r.descansos || {})[fecha];
+        if (!['ok', 'nc', 'pendiente', 'cumple', 'sin_evaluar', 'libre_libreta'].includes(cod)) {
+            if (window.Avisos) window.Avisos.info(cod === 'libre' ? 'Feriado o libre sin libreta: no se evalúa ni se puede ingresar el Fill Rate.'
                 : sigla ? 'Ese día tiene «' + sigla + '»: no trabajó, así que no se evalúa ni puede tener nota de crédito.'
                     : cod === 'justificado' || cod === 'proporcion' || cod === 'pierde' ? 'Día justificado o con inasistencia: lo decide la configuración del bono.'
                         : 'Este día no se evalúa en este período.');
@@ -274,7 +333,8 @@
         const html = '<div class="av-quien">' + esc(b.nombre + ' · ' + window.formatFechaDDMMYYYY(fecha) + (yaMarcado ? ' · editar evaluación' : '')) + '</div>'
             + '<div class="av-tx">' + (yaMarcado ? 'Hoy está marcado <b>«' + (previa.marca === 'cumple' ? 'Cumple' : 'No cumple') + '»</b>' + (previa.usuario ? ' por ' + esc(previa.usuario) : '')
                 + (notasPrevias.length ? ', con ' + (notasPrevias.length === 1 ? '1 nota de crédito' : notasPrevias.length + ' notas de crédito') : '') + '. Cambie lo que necesite y guarde, o elimine la marca.'
-                : 'Marque «Cumple» o «No cumple». Si un día no cumple, la semana no se paga.') + '</div>'
+                : (descanso ? 'Es ' + (descanso === 'FERIADO' ? 'feriado' : 'día libre') + ' y tiene libreta: no es obligatorio evaluarlo. Si lo ingresa, cuenta en la semana. ' : '')
+                    + 'Marque «Cumple» o «No cumple». Si un día no cumple, la semana no se paga.') + '</div>'
             + '<div class="av-campos bs-campos">'
             + '<section class="bs-seccion"><div class="bs-seccion-cab"><span class="bs-notas-tit">Notas de crédito del día</span>'
             + '<button type="button" id="bs-nota-mas" class="bs-nota-mas"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar nota de crédito</button></div>'
@@ -380,7 +440,7 @@
         });
         if (eliminar) {
             const ok = await window.uiConfirm('¿Eliminar la marca del ' + window.formatFechaDDMMYYYY(fecha) + '?',
-                { quien, items: ['El día queda sin marcar: cuenta como cumplido.', 'Sus notas de crédito de ese día también se borran.', 'Las marcas de sus peonetas se corrigen en la fila de cada uno.'], confirmText: 'Eliminar marca', danger: true });
+                { quien, items: [descanso ? 'El día vuelve a quedar como ' + (descanso === 'FERIADO' ? 'feriado' : 'libre') + ': no cuenta en la semana.' : 'El día queda por evaluar («?»): su semana no se paga hasta marcarlo.', 'Sus notas de crédito de ese día también se borran.', 'Las marcas de sus peonetas se corrigen en la fila de cada uno.'], confirmText: 'Eliminar marca', danger: true });
             if (!ok) return;
             try {
                 const resp = await fetch('/api/asistencia/bono-semanal/no-cumple/', { method: 'POST', headers: authHead(),

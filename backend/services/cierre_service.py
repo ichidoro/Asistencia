@@ -467,19 +467,33 @@ class CierreService:
     async def fill_rate_sin_evaluar(self, fecha_inicio: str, fecha_fin: str, area: str) -> List[Dict[str, Any]]:
         """Por persona, los días trabajados que nadie marcó «Cumple» o «No cumple» en un bono semanal (Fill Rate), en las
         semanas que paga este período. Los días de la semana que termina en el período siguiente se evalúan allá."""
+        return (await self.fill_rate_del_area(fecha_inicio, fecha_fin, area))["sin_evaluar"]
+
+    async def fill_rate_del_area(self, fecha_inicio: str, fecha_fin: str, area: str) -> Dict[str, Any]:
+        """{'sin_evaluar': ver fill_rate_sin_evaluar, 'espera': None o {'bono', 'hasta', 'desde'}}. «espera»: el tramo tiene
+        sus propias fechas de Fill Rate y todavía no terminan; el área se cierra desde el día siguiente (dueño, 26-12-2026).
+        Las áreas sin Fill Rate cierran como siempre."""
         if not await self.db.fetch_one("SELECT 1 FROM bonos WHERE activo = 1 AND periodicidad = 'semanal' LIMIT 1"):
-            return []
+            return {"sin_evaluar": [], "espera": None}
         from backend.repositories.asistencia import AsistenciaRepository
         from backend.services.asistencia_service import AsistenciaService
         from backend.services.report_service import ReportService
         datos = await ReportService(AsistenciaService(AsistenciaRepository(self.db))).datos_periodo(fecha_inicio, fecha_fin, area)
-        out = []
+        from backend.services.asistencia_service import _get_now_local
+        from backend.services.fill_rate_tramo import dia_siguiente
+        hoy = _get_now_local().strftime("%Y-%m-%d")
+        out, espera = [], None
         for f in datos.get("filas") or []:
             for nombre, r in (f.get("bonos") or {}).items():
-                if isinstance(r, dict) and r.get("semanal") and r.get("aplica") is not False and r.get("sin_evaluar"):
+                if not (isinstance(r, dict) and r.get("semanal") and r.get("aplica") is not False):
+                    continue
+                tramo = r.get("tramo_fr") or {}
+                if tramo.get("propia") and hoy <= tramo["hasta"]:
+                    espera = {"bono": nombre, "hasta": tramo["hasta"], "desde": dia_siguiente(tramo["hasta"])}
+                if r.get("sin_evaluar"):
                     out.append({"empleado_id": f["emp_id"], "nombre_completo": f.get("nombre"), "bono": nombre,
                                 "fechas": list(r["sin_evaluar"])})
-        return out
+        return {"sin_evaluar": out, "espera": espera}
 
     async def evaluar_cierre(self, fecha_inicio: str, fecha_fin: str, area: str):
         """
@@ -552,7 +566,8 @@ class CierreService:
 
         # ── HARD STOP 6: días del Fill Rate sin evaluar (dueño, 23-11-2026) ──
         # Cada día trabajado se marca «Cumple» o «No cumple»: sin marcar no se puede cerrar
-        fill_rate = await self.fill_rate_sin_evaluar(fecha_inicio, fecha_fin, area)
+        fr_area = await self.fill_rate_del_area(fecha_inicio, fecha_fin, area)
+        fill_rate, fill_rate_espera = fr_area["sin_evaluar"], fr_area["espera"]
 
         # Determinar si puede cerrar
         puede_cerrar = (
@@ -562,6 +577,7 @@ class CierreService:
             and len(por_revisar) == 0
             and len(je_por_validar) == 0
             and len(fill_rate) == 0
+            and fill_rate_espera is None
         )
 
         return {
@@ -572,6 +588,8 @@ class CierreService:
             "detalle_je": [dict(r) for r in je_por_validar],
             "fill_rate_sin_evaluar": sum(len(x["fechas"]) for x in fill_rate),
             "detalle_fill_rate": fill_rate,
+            # Con fechas propias de Fill Rate en el tramo: desde qué día se puede cerrar, si todavía no llega
+            "fill_rate_espera": fill_rate_espera,
             # Hard Stops
             "he_pendientes": len(he_pendientes),
             "detalle_he": [dict(r) for r in he_pendientes],
@@ -619,6 +637,13 @@ class CierreService:
             raise ValueError(
                 f"No se puede cerrar el periodo. Hay {evaluacion['fill_rate_sin_evaluar']} días del Fill Rate sin evaluar: "
                 f"márquelos «Cumple» o «No cumple» en la vista Fill Rate de la grilla antes de cerrar."
+            )
+        if evaluacion.get("fill_rate_espera"):
+            e = evaluacion["fill_rate_espera"]
+            f = lambda x: f"{x[8:10]}-{x[5:7]}-{x[:4]}"
+            raise ValueError(
+                f"No se puede cerrar el periodo todavía. El {e['bono']} de este tramo termina el domingo {f(e['hasta'])}: "
+                f"se puede cerrar desde el lunes {f(e['desde'])}."
             )
         if evaluacion.get("je_por_validar", 0) > 0:
             raise ValueError(
