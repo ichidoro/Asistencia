@@ -236,3 +236,15 @@ def test_el_paso_de_horas_extra_las_lista_y_la_ventana_deja_confirmar():
     cq = (RAIZ / "frontend" / "js" / "cuadre_ui.js").read_text(encoding="utf-8")
     assert "const p = data && !data.por_confirmar && data.politica;" in cq      # hay que elegir a sabiendas
     assert "if (estado.data.por_confirmar) return false;" in cq[cq.index("function esLaVigente()"):cq.index("function textoPolitica")]
+
+
+def test_la_cantidad_a_pagar_se_puede_escribir_con_segundos_y_si_no_se_entiende_no_elige_nada():
+    """26-12-2026: «28:00:00», puesto de una vez por la sugerencia del navegador, no marcaba «Pagar» ni avisaba."""
+    import re
+    cq = (RAIZ / "frontend" / "js" / "cuadre_ui.js").read_text(encoding="utf-8")
+    otra = cq[cq.index("window.cuadreOtra = function"):cq.index("window.cuadreConfirmar = ")]
+    patron = re.compile(re.search(r"const m = /(.+)/\.exec\(t\)", otra).group(1))
+    assert patron.match("28:00:00").groups() == ("28", "00", "00") and patron.match("28:00").group(2) == "00" and patron.match("28")
+    assert not any(patron.match(x) for x in ("", "28:75", "28.5", "28:00:99", "hola"))
+    assert "estado.eleccion = m ? 'PAGAR' : null;" in otra and "+ Number(m[3] || 0) / 60 : null;" in otra
+    assert 'id="cq-otra" autocomplete="off"' in cq

@@ -225,12 +225,12 @@
         if (ya > 0 && ya !== b30 && ya !== b60) botones += boton(ya, fmt(ya));
         // Un tope que no es ninguno de los botones (el que ya estaba decidido) se ve escrito en «Otra»
         const m = estado.minutos;
-        const otra = (sel && m != null && m !== b30 && m !== b60 && m !== ya) ? Math.floor(m / 60) + ':' + String(Math.round(m % 60)).padStart(2, '0') : '';
-        botones += '<label class="cq-otra' + (otra ? ' cq-otra-act' : '') + '"><span class="visually-hidden">Otra cantidad de horas extra a pagar</span><input type="text" id="cq-otra" value="' + otra + '" placeholder="Otra H:MM" oninput="window.cuadreOtra(this.value)" onclick="event.stopPropagation()"></label>';
+        const otra = (sel && m != null && m !== b30 && m !== b60 && m !== ya) ? fmt(m) : '';
+        botones += '<label class="cq-otra' + (otra ? ' cq-otra-act' : '') + '"><span class="visually-hidden">Otra cantidad de horas extra a pagar</span><input type="text" id="cq-otra" autocomplete="off" value="' + otra + '" placeholder="Otra H:MM" oninput="window.cuadreOtra(this.value)" onclick="event.stopPropagation()"></label>';
         return '<div role="radio" aria-checked="' + sel + '" tabindex="0" class="cq-opt' + (sel ? ' cq-sel' : '') + '" onclick="window.cuadreElegir(\'PAGAR\', true)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.cuadreElegir(\'PAGAR\', true);}">'
             + radio(sel) + '<span class="cq-opt-t">Pagar</span><span></span>'
             + '<div class="cq-seg">' + botones + '</div><span></span>'
-            + '<span class="cq-opt-s">Todas son ' + fmt(sobran) + '. ' + (ya > 0 ? 'Con ' + fmt(ya) + ' queda como hoy.' : 'También puedes escribir otra cantidad.') + '</span></div>';
+            + '<span class="cq-opt-s" id="cq-otra-nota">Todas son ' + fmt(sobran) + '. ' + (ya > 0 ? 'Con ' + fmt(ya) + ' queda como hoy.' : 'También puedes escribir otra cantidad.') + '</span></div>';
     }
     function boton(min, txt) {
         const act = (estado.eleccion === 'PAGAR' && ((min == null && estado.minutos == null) || (min != null && estado.minutos === min)));
@@ -374,14 +374,26 @@
     window.cuadreMinutos = function (min) { estado.eleccion = 'PAGAR'; estado.minutos = min; render(); };
     window.cuadreMotivo = function (v) { estado.motivo = String(v || ''); };
     window.cuadreOtra = function (txt) {
-        const t = String(txt || '').trim();
-        const m = /^(\d{1,3})(?::(\d{1,2}))?$/.exec(t);
-        if (!m) return;
-        estado.eleccion = 'PAGAR';
-        estado.minutos = parseInt(m[1], 10) * 60 + (m[2] ? parseInt(m[2], 10) : 0);
+        // Vale 28, 28:00 y 28:00:00 (como se ven las horas en toda la app). Si no se entiende o se borra, no queda nada
+        // elegido: así nunca se confirma una cantidad distinta de la que se ve (dueño, 26-12-2026)
+        const t = String(txt || '').trim().replace(/:$/, '');
+        const m = /^(\d{1,3})(?::([0-5]?\d))?(?::([0-5]?\d))?$/.exec(t);
+        estado.eleccion = m ? 'PAGAR' : null;
+        estado.minutos = m ? Number(m[1]) * 60 + Number(m[2] || 0) + Number(m[3] || 0) / 60 : null;
         actualizarCuenta();
-        document.querySelectorAll('#cq-cuerpo .cq-bloque').forEach(function (x) { x.classList.remove('cq-bloque-act'); x.setAttribute('aria-pressed', 'false'); });
-        document.querySelector('#cq-cuerpo .cq-otra')?.classList.add('cq-otra-act');
+        // Se marca sin volver a dibujar, para no sacar el cursor del casillero
+        const cuerpo = document.getElementById('cq-cuerpo'), caja = cuerpo.querySelector('.cq-otra');
+        cuerpo.querySelectorAll('.cq-bloque').forEach(function (x) { x.classList.remove('cq-bloque-act'); x.setAttribute('aria-pressed', 'false'); });
+        cuerpo.querySelectorAll('.cq-opt').forEach(function (x) {
+            const sel = !!m && x.contains(caja);
+            x.classList.toggle('cq-sel', sel); x.setAttribute('aria-checked', String(sel));
+            x.querySelector('.cq-radio').classList.toggle('cq-radio-on', sel);
+        });
+        caja.classList.toggle('cq-otra-act', !!m);
+        const nota = document.getElementById('cq-otra-nota');
+        if (nota.dataset.nota == null) nota.dataset.nota = nota.textContent;
+        nota.textContent = t && !m ? 'Escribe la cantidad así: 28:00' : nota.dataset.nota;
+        nota.classList.toggle('cq-otra-mal', !!t && !m);
     };
 
     window.cuadreConfirmar = async function () {
@@ -513,6 +525,7 @@
             + '.cq-bloque-act,.cq-bloque-act:hover{background:#1B2F8F;color:#FFFFFF;font-weight:600}'
             + '.cq-otra{display:flex;margin:0}'
             + '.cq-otra input{width:100%;border:0;outline:0;text-align:center;font-family:inherit;font-size:13px;color:#0F1A3A;background:transparent;padding:0 6px}'
+            + '.cq-otra-mal{color:#B42318!important;font-weight:600}'
             + '.cq-otra.cq-otra-act input{background:#1B2F8F!important;color:#FFFFFF!important;font-weight:600}'
             + '.cq-motivo{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#2B3658;margin:2px 0 0}'
             + '.cq-motivo input{flex:1;height:32px;border:1px solid #D6DCE8;border-radius:8px;padding:0 10px;font-family:inherit;font-size:13px;color:#0F1A3A;background:#FFFFFF}'
