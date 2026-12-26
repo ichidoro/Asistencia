@@ -163,6 +163,26 @@ def bloque_resumen(r: Dict[str, Any]) -> str:
     return caja(c)
 
 
+def tabla_cambios(gente: Sequence[Dict[str, Any]]) -> str:
+    """Quién cambió en un cierre corregido (cierre_corregido.comparar): cada dato con su antes y su ahora."""
+    if not gente:
+        return caja(f'<div style="font:700 16px {FONT};color:{NAVY}">Qué cambió</div>'
+                    f'<div style="font:400 14px/1.5 {FONT};color:{INK};padding-top:6px">Ninguna de las cifras que se cargan cambió.</div>')
+    cab = lambda t, al: (f'<td align="{al}" style="padding:4px 0 6px {"10px" if al == "right" else "0"};border-bottom:1px solid {INK};'
+                         f'font:600 12px {FONT};color:{INK2}">{t}</td>')
+    tr = f'<tr>{cab("Persona y dato", "left")}{cab("Antes", "right")}{cab("Ahora", "right")}</tr>'
+    for x in gente:
+        nota = f' <span style="font:400 12px {FONT};color:{INK2}">· {e(x["nota"])}</span>' if x.get('nota') else ''
+        tr += (f'<tr><td colspan="3" style="padding:10px 0 2px;font:700 14px {FONT};color:{INK}">{e(x["nombre"])}{nota}</td></tr>')
+        for c in x['cambios']:
+            tr += (f'<tr><td style="padding:3px 0 5px;border-bottom:1px solid {LINE2};font:400 13px/1.4 {FONT};color:{INK2}">{e(c["t"])}</td>'
+                   f'<td align="right" style="padding:3px 0 5px 10px;border-bottom:1px solid {LINE2};font:400 13px {FONT};color:{GRIS};white-space:nowrap">{e(c["antes"])}</td>'
+                   f'<td align="right" style="padding:3px 0 5px 10px;border-bottom:1px solid {LINE2};font:700 14px {FONT};color:{INK};white-space:nowrap">{e(c["ahora"])}</td></tr>')
+    n = len(gente)
+    return caja(f'<div style="font:700 16px {FONT};color:{NAVY};padding-bottom:6px">Qué cambió · {n} {"persona" if n == 1 else "personas"}</div>'
+                f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{tr}</table>')
+
+
 def adjuntos_html(nombres: Sequence[str]) -> str:
     if not nombres:
         return ''

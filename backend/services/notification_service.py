@@ -197,9 +197,12 @@ class NotificationService:
                                   resumen: dict,
                                   adjuntos: List[dict],
                                   recipients: List[str],
-                                  resumen_tipos: Optional[List[dict]] = None):
+                                  resumen_tipos: Optional[List[dict]] = None,
+                                  correccion: Optional[dict] = None):
         """Avisa a RR.HH. el cierre de un área: balance de horas por tipo de horario y lo que se carga; los PDF del
-        informe van adjuntos (el Excel con el detalle día a día se descarga desde la app)."""
+        informe van adjuntos (el Excel con el detalle día a día se descarga desde la app).
+        correccion (cierre_corregido.armar_correccion): el área se había reabierto y este cierre reemplaza al anterior; el
+        correo lo dice en el asunto y parte por quién cambió, con el antes y el ahora (dueño, 26-12-2026)."""
         from backend.services import correo_plantilla as cp
         meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
         try:
@@ -213,7 +216,12 @@ class NotificationService:
         personas = sum(int(t.get('personas') or 0) for t in tipos) or (resumen or {}).get('total_empleados', '')
         datos = [('Área', area_t), ('Tramo', f'{cp.fecha(fecha_inicio)} al {cp.fecha(fecha_fin)}'), ('Cerró', user_name),
                  ('Fecha del cierre', datetime.now().strftime('%d-%m-%Y %H:%M')), ('Personas', str(personas))]
-        cuerpo = cp.filas(datos, '42%', tam=13) + ''.join(cp.bloque_resumen(t) for t in tipos)
+        if correccion:
+            datos.append(('Reemplaza al cierre del', correccion['reemplaza']))
+        cuerpo = cp.filas(datos, '42%', tam=13)
+        if correccion and correccion.get('cambios') is not None:
+            cuerpo += cp.tabla_cambios(correccion['cambios'])
+        cuerpo += ''.join(cp.bloque_resumen(t) for t in tipos)
         cuerpo += '<div style="height:16px"></div>' + cp.adjuntos_html(nombres)
         son_pdf = bool(nombres) and all(n.lower().endswith('.pdf') for n in nombres)
         if son_pdf:
@@ -227,6 +235,13 @@ class NotificationService:
         previa = f'Se cerró {mes} ({cp.fecha(fecha_inicio)} al {cp.fecha(fecha_fin)}) para {area_t}.'
         if son_pdf and titulos:
             previa += f' Van {len(nombres)} PDF: {titulos}.'
+        if correccion:
+            previa = f'El informe anterior, del {correccion["reemplaza"]}, ya no vale. ' + previa
+            html = cp.correo('Cierre corregido', 'al', f'Cierre corregido de {mes} de {area_t}',
+                             f'Use este informe. El anterior, del {correccion["reemplaza"]}, ya no vale.',
+                             cuerpo, previa=previa)
+            subject = f'CORREGIDO · Cierre de {mes} · {area_t} · reemplaza al informe anterior'
+            return await self._send_email(recipients, subject, html, cp.imagenes(), list(adjuntos or []))
         html = cp.correo('Cierre de período', 'navy', f'Se cerró {mes} de {area_t}',
                          'El período quedó cerrado y ya no admite cambios. Este es el balance de horas de cada tipo de horario y lo que se '
                          'carga en remuneraciones; el detalle por persona va en los PDF adjuntos.', cuerpo, previa=previa)

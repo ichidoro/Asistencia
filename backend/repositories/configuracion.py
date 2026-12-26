@@ -1604,16 +1604,19 @@ class ConfiguracionRepository:
 
     async def get_otro_periodo_reabierto(self, fecha_inicio: str, fecha_fin: str, hoy: str) -> Optional[Dict[str, Any]]:
         """Otro período abierto que no es el del día de hoy ni el que se quiere reabrir: un período ya reabierto (o uno
-        que terminó y todavía no se cierra). Decisión de la persona dueña (18-11-2026): se reabre un período a la vez."""
+        que terminó y todavía no se cierra). Decisión de la persona dueña (18-11-2026): se reabre un período a la vez.
+        Un período que todavía no empieza no cuenta: el 26-12-2026, un día entre dos períodos, Enero 2027 impedía
+        reabrir Diciembre."""
         return await self.db.fetch_one(
             """
             SELECT mes_cierre, fecha_inicio, fecha_fin FROM periodos_rrhh
             WHERE estado = 'abierto'
               AND NOT (fecha_inicio = ? AND fecha_fin = ?)
               AND NOT (? BETWEEN fecha_inicio AND fecha_fin)
+              AND fecha_inicio <= ?
             ORDER BY fecha_inicio LIMIT 1
             """,
-            (fecha_inicio, fecha_fin, hoy)
+            (fecha_inicio, fecha_fin, hoy, hoy)
         )
 
     async def reabrir_periodo_rrhh(self, fecha_inicio: str, fecha_fin: str) -> None:

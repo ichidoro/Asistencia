@@ -253,6 +253,8 @@ async def lifespan(app: FastAPI):
                 # Cuadre del tramo: política por persona, excepciones por día y tolerancia (25-10-2026)
                 from backend.repositories.cuadre import CuadreRepository
                 await CuadreRepository(db).init_tables()
+                from backend.repositories.cierres_reabiertos import CierresReabiertosRepository
+                await CierresReabiertosRepository(db).init_tables()
 
                 # Organigrama (02-12-2026): sus tablas y, solo si están vacías, la carga inicial del ejemplo
                 try:

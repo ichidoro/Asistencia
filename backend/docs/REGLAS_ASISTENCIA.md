@@ -208,6 +208,18 @@ Pruebas: `test_dashboard_pendientes.py`, `test_dashboard_indicadores.py` y `test
 - **Cómo se guarda:** las horas extra del día (`minutos_extra_bruto`) incluyen todo; `minutos_extra_mas2`, `minutos_extra_llamado` y `minutos_extra_esp` dicen cuánto viene de un +2, de un llamado o de la jornada especial pasada a horas extra. Si el día suma un +2, un llamado o una ESP después de que se decidieron sus horas extra, o la decisión venía de la validación antigua, el día vuelve a quedar por aprobar. El Excel trae la columna «DE +2 Y EME».
 - **Al desplegar el cambio:** hay que recalcular (Reprocesar) los períodos abiertos para que lo guardado con la regla antigua pase a la nueva.
 
+**Decidir de a poco y confirmar al cerrar** (dueño, 26-12-2026). Las horas extra se pueden decidir y cambiar cualquier día del mes, para adelantar trabajo o por control; durante el mes nada se bloquea. El cierre (paso «Horas extra») se detiene en «Falta decidir si se pagan» si quedan horas que nadie vio al decidir, hasta elegir si se pagan o no. La lista muestra la cuenta de cada persona: trabajó de más = cubre lo que debe + se le paga + sin pagar. Entran:
+
+- **Un cuadre** con más horas extra sin pagar que cuando se decidió (1 minuto o más). Se comparan los **minutos sin pagar** (`cuadre_politicas.minutos_no_pagados` contra lo de hoy), no las fechas: también crece si se corrige un día anterior o se perdona un atraso que esas horas cubrían. Lo que se dejó sin pagar a sabiendas no se vuelve a preguntar.
+- **Un cuadre que se quitó** («Quitar política») y dejó horas extra sin pagar: siguen repartidas como estaban, así que hay que decidir de nuevo.
+- **Un día aprobado o rechazado a mano** que después sumó horas extra sin pagar (`horas_extras.bruto_decidido`).
+- **Caso real que originó la regla** (sin datos de personas): Diciembre 2026, Producción. El quinto día del período se decidió pagar hasta 03:30:00, cuando sobraban 00:23:50; ese tope se siguió aplicando y el área se cerró con 27:32:59 sin pagar, sin aviso.
+- Código: `CuadreRepository.por_confirmar` y `CierreService.bloqueos_cierre`. El Dashboard lo cuenta en «Lo que falta hacer».
+
+**Cierre corregido** (dueño, 26-12-2026). Al reabrir un área se guarda lo que decía el informe de cada persona (`cierres_reabiertos`); si no se puede guardar, no se reabre. Al cerrar de nuevo, el informe completo va a los mismos destinatarios del cierre como **«Corregido»**: dice a cuál reemplaza y quién cambió, con el antes y el ahora de lo que se carga (horas a descontar y a pagar, ausencias, jornadas extra y bonos). Si nada cambió, también lo dice. Las descargas posteriores salen igual. Código: `services/cierre_corregido.py`.
+
+**Reabrir un mes:** un mes que todavía no empieza no cuenta como «ya reabierto» (dueño, 26-12-2026).
+
 ## 10. Bono semanal Fill Rate: notas de crédito (decisiones del dueño, 23-11-2026)
 
 - **Cada día trabajado se evalúa** (decisión del dueño, 23-11-2026): se marca «Cumple» (✓) o «No cumple» (✗); un día sin marcar ya no cuenta como cumplido, queda «sin evaluar» («?»). Su semana dice «Faltan N días» y queda en $0 hasta que se marquen todos; el preinforme la muestra «Pendiente» y **el cierre no se puede hacer con días sin evaluar** (`CierreService.fill_rate_sin_evaluar`). No se evalúan los días libres, feriados, justificados ni los que aún no llegan (en un feriado o libre con libreta es opcional: ver más abajo). No hay marca en bloque: cada día lo marca una persona. Bajo la marca, «1 NC», «2 NC»… dicen cuántas notas de crédito tiene el día, del color del día.

@@ -54,6 +54,7 @@ function lecturaArea(a, tramo, hoy) {
   if (a.libreta_dias) partes.push(`${plural(a.libreta_dias, 'día', 'días')} de libreta sin registrar (${plural(a.libreta_personas, 'chofer', 'choferes')})`);
   if (a.por_revisar) partes.push(`${plural(a.por_revisar, 'día', 'días')} por revisar (${a.fechas_por_revisar.map(ddmm).join(', ')})`);
   if (a.he_pendientes) partes.push(`${plural(a.he_pendientes, 'solicitud', 'solicitudes')} de horas extra por decidir (${fmt(a.he_horas, 1)} h)`);
+  if (a.he_por_confirmar) partes.push(`${plural(a.he_por_confirmar, 'caso', 'casos')} de horas extra sin decidir si se pagan`);
   if (a.anomalias) partes.push(`${plural(a.anomalias, 'día', 'días')} con anomalía`);
   if (a.otros_pendientes) partes.push(`${plural(a.otros_pendientes, 'día', 'días')} sin calcular`);
   if (a.en_curso) partes.push(`${plural(a.en_curso, 'jornada', 'jornadas')} en curso`);
@@ -64,6 +65,8 @@ function lecturaArea(a, tramo, hoy) {
   if (a.libreta_dias) { chip = `Faltan ${plural(a.libreta_dias, 'día', 'días')} de libreta`; accion = { label: 'Ir a libretas', op: 'libreta' }; }
   else if (a.por_revisar) { chip = `Falta revisar ${plural(a.por_revisar, 'día', 'días')}`; accion = { label: 'Revisar días', op: 'revisar' }; }
   else if (a.he_pendientes) { chip = 'Faltan horas extra por decidir'; accion = { label: 'Decidir horas extra', op: 'he' }; }
+  // Decisiones por confirmar (dueño, 26-12-2026): el paso «Horas extra» del asistente las lista con su botón «Decidir»
+  else if (a.he_por_confirmar) { chip = 'Horas extra sin decidir'; accion = { label: 'Ver en el cierre', op: 'cierre' }; }
   else if (a.anomalias) { chip = `${plural(a.anomalias, 'día', 'días')} con anomalía`; }
   // Jornadas especiales por validar (dueño, 15-11-2026): frenan el cierre; el asistente las lista con su botón «Abrir»
   else if (a.je_por_validar) { chip = 'Faltan jornadas por validar'; accion = { label: 'Ver en el cierre', op: 'cierre' }; }

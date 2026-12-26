@@ -789,6 +789,47 @@ span.tw-mt { display: block; }
 
 
 /* ── Resumen antes de sellar (paso 5 del cierre, propuesta A, 09-11-2026) ───────────────────────────────── */
+/* Horas extra sin pagar que faltan decidir (paso «Horas extra» del cierre) */
+.cz-sp { border: 1px solid var(--ov-line-strong, #d9dde8); border-radius: 12px; background: var(--bs-body-bg, #fff); max-height: 340px; overflow: auto; }
+.cz-sp table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cz-sp th, .cz-sp td { padding: 12px 16px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--ov-line-2, #eff1f6); color: var(--ov-ink-2, #3c4767); font-size: 15px; }
+.cz-sp tr:last-child th, .cz-sp tr:last-child td { border-bottom: 0; }
+.cz-sp th:first-child { text-align: left; white-space: normal; }
+.cz-sp thead th { position: sticky; top: 0; z-index: 1; background: var(--bs-body-bg, #fff); font: 600 13px 'Barlow', sans-serif; color: var(--ov-ink-3, #69738f); border-bottom: 1px solid var(--ov-line-strong, #d9dde8); }
+.cz-sp tbody th { font-weight: 700; color: var(--ov-ink, #101a3d); }
+.cz-sp tbody th small { display: block; font-weight: 500; font-size: 13px; color: var(--ov-ink-3, #69738f); }
+.cz-sp td.cz-sp-falta { font-weight: 700; font-size: 17px; color: #c53030; }
+.cz-sp-acc { display: inline-flex; gap: 8px; justify-content: flex-end; }
+/* En el celular cada persona es una ficha: con la tabla, «Sin pagar» y el botón quedaban fuera de la pantalla */
+@media (max-width: 767.98px) {
+  .cz-sp { max-height: none; }
+  .cz-sp thead { display: none; }
+  .cz-sp table, .cz-sp tbody, .cz-sp tr, .cz-sp th, .cz-sp td { display: block; }
+  .cz-sp tr { padding: 14px 16px; border-bottom: 1px solid var(--ov-line-strong, #d9dde8); }
+  .cz-sp tr:last-child { border-bottom: 0; }
+  .cz-sp tbody th, .cz-sp tbody td { padding: 0; border: 0; }
+  .cz-sp tbody th { margin-bottom: 8px; }
+  .cz-sp tbody td { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; }
+  .cz-sp tbody td[data-t]::before { content: attr(data-t); font-weight: 400; font-size: 14px; color: var(--ov-ink-3, #69738f); }
+  .cz-sp tbody td:empty { display: none; }
+  .cz-sp-acc { width: 100%; margin-top: 8px; }
+  .cz-sp-acc .btn { flex: 1 1 0; min-height: 44px; }
+}
+/* Cierre corregido: quién cambia respecto del cierre que se reabrió (paso 5 y ventana Resumen) */
+.cz-c { border: 1px solid var(--ov-line-strong, #d9dde8); border-radius: 12px; padding: 14px 16px 8px; margin: 0 0 16px; background: var(--bs-body-bg, #fff); }
+.cz-c header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.cz-c h5 { font: 700 18px 'Barlow Semi Condensed', 'Barlow', sans-serif; color: var(--vn-navy, #1b2f8f); margin: 0; }
+.cz-c header span, .cz-c p { color: var(--ov-ink-3, #69738f); font-size: 13px; }
+.cz-c p { margin: 6px 0; }
+.cz-c-tabla { max-height: 300px; overflow: auto; margin-top: 8px; }
+.cz-c table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cz-c thead th { position: sticky; top: 0; background: var(--bs-body-bg, #fff); font: 600 12.5px 'Barlow', sans-serif; color: var(--ov-ink-3, #69738f); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--ov-ink, #101a3d); }
+.cz-c tbody th { font-weight: 600; color: var(--ov-ink, #101a3d); vertical-align: top; border-bottom: 1px solid var(--ov-line-2, #eff1f6); }
+.cz-c tbody th, .cz-c td { padding: 6px 12px 6px 0; }
+.cz-c td { color: var(--ov-ink-2, #3c4767); }
+.cz-c td:nth-last-child(-n+2), .cz-c thead th:nth-child(n+3) { text-align: right; white-space: nowrap; padding-right: 0; padding-left: 16px; }
+.cz-c td b { color: var(--ov-ink, #101a3d); font-weight: 700; }
+.cz-c-fin td { border-bottom: 1px solid var(--ov-line-2, #eff1f6); }
 .cz-r-sub { color: var(--ov-ink-3, #69738f); font-size: 13px; margin: 0 0 14px; }
 .cz-r-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
 .cz-r-col { border: 1px solid var(--ov-line-strong, #d9dde8); border-radius: 12px; padding: 14px 16px; background: var(--bs-body-bg, #fff); }

@@ -5479,6 +5479,7 @@ function renderWizardStep(step) {
         content.innerHTML = `
             <h4 class="fw-bold mb-1"><i class="bi bi-file-text"></i> Lo que se va a cargar en remuneraciones</h4>
             <p class="cz-r-sub">Una columna por tipo de horario: la cuenta parte de las horas totales y termina en lo que se descuenta y lo que se paga.</p>
+            <div id="cz-correccion"></div>
             <div id="cz-resumen" class="cz-r-cols"><div class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2" role="status"></div>Calculando el resumen del área…</div></div>
 
             <div class="d-flex flex-wrap gap-2 my-3" id="cz-resumen-bts">
@@ -5556,7 +5557,13 @@ window.cierrePaso3 = async function (content, btnNext, ev) {
         const p = personas[idx[k]];
         p.dias.push(a); p.minutos += Number(a.minutos_bruto) || 0;
     });
-    const cuadradas = (libro.filas || []).filter(f => f.politica && !(String(f.empleado_id) in idx));
+    // Decisiones por confirmar (dueño, 26-12-2026). Se puede decidir de a poco durante el mes; el cierre pide confirmar lo que ya
+    // no calza con las horas de hoy: un cuadre con más horas extra sin pagar que al decidirlo (POLITICA), uno que se quitó
+    // (QUITADA) y un día aprobado o rechazado a mano que después sumó horas (DIA). Quien está en «Faltan cuadrar» se resuelve ahí.
+    const porConfirmar = (ev.detalle_he_por_confirmar || []).filter(c => c.tipo === 'DIA' || !(String(c.empleado_id) in idx));
+    const enConfirmar = {};
+    porConfirmar.forEach(c => { if (c.tipo !== 'DIA') enConfirmar[String(c.empleado_id)] = true; });
+    const cuadradas = (libro.filas || []).filter(f => f.politica && !(String(f.empleado_id) in idx) && !enConfirmar[String(f.empleado_id)]);
     const etiquetaPol = f => f.politica === 'CERO' ? 'Llevar a cero'
         : (f.minutos_a_pagar == null ? 'Pagar todas las que sobren' : 'Pagar hasta ' + hhmmss(f.minutos_a_pagar));
 
@@ -5576,6 +5583,8 @@ window.cierrePaso3 = async function (content, btnNext, ev) {
             + '</span>' : '')
         + '</li>';
 
+    // Días que alguien devolvió a «por decidir» a mano: quedan fijos para el cuadre, así que se resuelven uno por uno
+    const soloPorDia = p => p.dias.every(a => Number(a.excepcion) === 1);
     const filaPendiente = p => {
         const f = porId[String(p.id)];
         const cifras = f
@@ -5586,10 +5595,10 @@ window.cierrePaso3 = async function (content, btnNext, ev) {
         // feriado pasado a horas extra). Desde el 21-11-2026 el cuadre también las reparte: se confirma de nuevo en «Ver cuadre».
         const yaCuadrada = !!(f && f.politica);
         const accion = !f || !puedeHE ? ''
-            : (yaCuadrada ? botonCuadrar(p.id, p.nombre, 'Ver cuadre', 'btn-outline-primary') : botonCuadrar(p.id, p.nombre, 'Cuadrar', 'btn-primary'));
-        const nota = yaCuadrada ? '<li class="px-3 py-2 small text-secondary border-top">Cuadre ya decidido (' + etiquetaPol(f) + '). '
+            : (yaCuadrada || soloPorDia(p) ? botonCuadrar(p.id, p.nombre, 'Ver cuadre', 'btn-outline-primary') : botonCuadrar(p.id, p.nombre, 'Cuadrar', 'btn-primary'));
+        const nota = yaCuadrada && !soloPorDia(p) ? '<li class="px-3 py-2 small text-secondary border-top">Cuadre ya decidido (' + etiquetaPol(f) + '). '
             + 'Estas horas extra quedaron después de decidir: abre «Ver cuadre» y confirma de nuevo para que el cuadre las reparta, o decídelas aquí día por día.</li>' : '';
-        return '<li class="border-bottom"><details' + (f && !yaCuadrada ? '' : ' open') + '>'
+        return '<li class="border-bottom"><details' + (f && !yaCuadrada && !soloPorDia(p) ? '' : ' open') + '>'
             + '<summary class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3" style="cursor:pointer;list-style:none">'
             + '<span class="fw-bold text-dark text-nowrap">' + cierreEsc(nombreP(p.nombre)) + '</span>'
             + '<span class="d-flex flex-wrap align-items-center gap-3 small">'
@@ -5611,12 +5620,35 @@ window.cierrePaso3 = async function (content, btnNext, ev) {
     const bloqueCuadradas = cuadradas.length ? '<details class="mt-3"><summary class="fw-bold small text-secondary" style="cursor:pointer">Ya cuadradas (' + cuadradas.length + ')</summary>'
         + '<div class="border rounded-3 bg-white mt-2" style="max-height:220px;overflow-y:auto"><ul class="list-unstyled mb-0">' + cuadradas.map(filaCuadrada).join('') + '</ul></div></details>' : '';
 
-    if (personas.length) {
-        content.innerHTML = '<h4 class="text-primary fw-bold mb-2"><i class="bi bi-exclamation-circle-fill"></i> Faltan cuadrar (' + personas.length + ')</h4>'
+    // Una tabla con la cuenta de cada persona (la persona dueña pidió menos texto, 26-12-2026):
+    // lo que trabajó de más = lo que cubre su deuda + lo que se le paga + lo que queda sin pagar.
+    const filaConfirmar = c => {
+        const f = porId[String(c.empleado_id)];
+        const dia = c.tipo === 'DIA';
+        const trabajo = dia ? c.hoy : (f ? f.he_trabajadas : null);
+        const paga = dia ? c.autorizado : (f ? f.he_a_pagar : null);
+        const cubre = dia || !f ? null : Number(f.he_usadas_deuda || 0) + Number(f.he_usadas_inasistencia || 0);
+        const sinPagar = dia ? c.hoy - c.autorizado : (f ? f.he_no_pagadas : c.hoy);
+        const celda = (v, titulo) => '<td data-t="' + titulo + '">' + (v == null ? '' : hhmmss(v)) + '</td>';
+        const botonDia = (estado, texto, clase, minutos) => '<button type="button" class="btn btn-sm ' + clase + ' fw-bold px-3 text-nowrap" onclick="cierreResolverHE('
+            + Number(c.empleado_id) + ', \'' + c.fecha + '\', ' + Number(minutos) + ', \'' + estado + '\')">' + texto + '</button>';
+        const accion = !dia ? botonCuadrar(c.empleado_id, c.nombre_completo, 'Decidir', 'btn-primary')
+            : botonDia('APROBADO', 'Pagar', 'btn-primary', c.hoy)
+              + (c.autorizado > 0 ? botonDia('APROBADO', 'Dejar en ' + hhmmss(c.autorizado), 'btn-outline-secondary', c.autorizado) : botonDia('RECHAZADO', 'No pagar', 'btn-outline-secondary', 0));
+        return '<tr><th scope="row">' + cierreEsc(nombreP(c.nombre_completo)) + (dia ? '<small>Solo el ' + window.formatFechaDDMMYYYY(c.fecha) + '</small>' : '') + '</th>'
+            + celda(trabajo, 'Trabajó de más') + celda(cubre, 'Cubre lo que debe') + celda(paga, 'Se le paga') + '<td class="cz-sp-falta" data-t="Sin pagar">' + hhmmss(sinPagar) + '</td>'
+            + '<td>' + (puedeHE ? '<span class="cz-sp-acc">' + accion + '</span>' : '') + '</td></tr>';
+    };
+    const bloqueConfirmar = porConfirmar.length ? '<div class="mb-4"><h4 class="text-danger fw-bold mb-2"><i class="bi bi-exclamation-triangle-fill"></i> Falta decidir si se pagan (' + porConfirmar.length + ')</h4>'
+        + '<p class="text-muted mb-3">' + (puedeHE ? 'Decida cada una para poder cerrar.' : 'Alguien con permiso de horas extra debe decidir si se pagan o no.') + '</p>'
+        + '<div class="cz-sp"><table><thead><tr><th scope="col">Persona</th><th scope="col">Trabajó de más</th><th scope="col">Cubre lo que debe</th><th scope="col">Se le paga</th><th scope="col">Sin pagar</th><th></th></tr></thead><tbody>'
+        + porConfirmar.map(filaConfirmar).join('') + '</tbody></table></div></div>' : '';
+
+    if (personas.length || porConfirmar.length) {
+        content.innerHTML = bloqueConfirmar + (personas.length ? '<h4 class="text-primary fw-bold mb-2"><i class="bi bi-exclamation-circle-fill"></i> Faltan cuadrar (' + personas.length + ')</h4>'
             + '<p class="small text-muted mb-3">' + (personas.length === 1 ? 'Esta persona tiene' : 'Estas personas tienen') + ' <b>' + ev.he_pendientes + ' días</b> con horas extra por decidir. '
-            + '«Cuadrar» abre su ventana con este período: las horas extra pagan primero lo que debe y se elige si lo que sobra se paga o se lleva a cero. '
-            + 'Abre la fila para aprobar o rechazar un día suelto (queda fijo y el cuadre no lo reparte).</p>'
-            + '<div class="border rounded-3 shadow-sm bg-white" style="max-height:320px;overflow-y:auto"><ul class="list-unstyled mb-0">' + personas.map(filaPendiente).join('') + '</ul></div>'
+            + (personas.some(p => !soloPorDia(p)) ? 'Con «Cuadrar» decide todo el mes de una vez. Al abrir la fila, decide día por día.' : 'Apruebe o rechace cada día en la fila.') + '</p>'
+            + '<div class="border rounded-3 shadow-sm bg-white" style="max-height:320px;overflow-y:auto"><ul class="list-unstyled mb-0">' + personas.map(filaPendiente).join('') + '</ul></div>' : '')
             + bloqueCuadradas;
         btnNext.style.display = 'none';
     } else {
@@ -5800,7 +5832,8 @@ async function confirmarCierreRRHH() {
                     + '</div><b class="cz-que">' + e(queMes) + ' cerrado · ' + e(s.area) + '</b></div>'
                     // Lo que pasó de verdad con el correo (dueño, 15-11-2026: decía «se envió» aunque no había destinatarios)
                     + '<p class="cz-tx">' + ({
-                        enviado: 'El informe de cierre, un PDF por tipo de horario, se envió a Recursos Humanos.',
+                        enviado: res.corregido ? 'El informe corregido se envió a Recursos Humanos.'
+                            : 'El informe de cierre, un PDF por tipo de horario, se envió a Recursos Humanos.',
                         sin_destinatarios: 'El informe no se envió por correo: no hay destinatarios configurados para el cierre.',
                     }[res.correo] || 'El informe no se pudo enviar por correo.')
                     + ' También queda en Configuración → Tramos de cierre.</p>',
@@ -5937,6 +5970,8 @@ window.cargarResumenCierre = async function (st, idCaja) {
         const d = await resp.json();
         if (!resp.ok) throw new Error(d.detail || 'No se pudo preparar el resumen del cierre.');
         const tipos = d.tipos || [];
+        const cajaCorr = document.getElementById(idCaja === 'cz-resumen-vista' ? 'cz-correccion-vista' : 'cz-correccion');
+        if (cajaCorr) cajaCorr.innerHTML = window.cierreCorreccionHtml(d.correccion, st.que === 'preinforme');
         if (!tipos.length) {
             caja.innerHTML = '<p class="text-muted py-3">El área no tiene personas en este tramo.</p>';
             return;
@@ -5971,6 +6006,23 @@ window.cargarResumenCierre = async function (st, idCaja) {
     }
 };
 
+// Cierre corregido (dueño, 26-12-2026): el área se reabrió, así que este cierre reemplaza a uno anterior. Muestra quién cambia,
+// con el antes y el ahora: lo mismo que lleva el correo y el PDF.
+window.cierreCorreccionHtml = function (c, porCerrar) {
+    if (!c) return '';
+    const e = window.Ayuda.esc, gente = c.cambios || [];
+    const filas = gente.map(x => {
+        const n = x.cambios.length + (x.nota ? 1 : 0);
+        const datos = (x.nota ? [{ t: x.nota, antes: '', ahora: '' }] : []).concat(x.cambios);
+        return datos.map((k, i) => '<tr' + (i === n - 1 ? ' class="cz-c-fin"' : '') + '>' + (i ? '' : '<th scope="rowgroup" rowspan="' + n + '">' + e(x.nombre) + '</th>')
+            + '<td>' + e(k.t) + '</td><td>' + e(k.antes) + '</td><td><b>' + e(k.ahora) + '</b></td></tr>').join('');
+    }).join('');
+    return '<section class="cz-c"><header><h5>Qué cambia</h5><span>' + (porCerrar ? 'Este informe va a reemplazar' : 'Este informe reemplaza') + ' al del ' + e(c.reemplaza) + '</span></header>'
+        + (gente.length ? '<div class="cz-c-tabla"><table><thead><tr><th scope="col">Persona</th><th scope="col">Dato</th><th scope="col">Antes</th><th scope="col">Ahora</th></tr></thead><tbody>' + filas + '</tbody></table></div>'
+            : '<p>Nada: las cifras son las mismas.</p>')
+        + '</section>';
+};
+
 // Ventana «Resumen» de un área ya cerrada (botón de Configuración → Tramos de cierre, dueño 09-11-2026): la misma
 // vista del paso 5. Un período cerrado ya no se recalcula, así que muestra las cifras del cierre.
 window.verResumenCierre = function (fIni, fFin, area, cerro) {
@@ -5993,6 +6045,7 @@ window.verResumenCierre = function (fIni, fFin, area, cerro) {
                   <span>Área <b>${e(area)}</b></span><span>Tramo <b>${e(f(fIni))} al ${e(f(fFin))}</b></span>${cerro ? `<span>Cerró <b>${e(cerro)}</b></span>` : ''}</div>
                 <h4 class="fw-bold mb-1 mt-3"><i class="bi bi-file-text"></i> Lo que se cargó en remuneraciones</h4>
                 <p class="cz-r-sub">Una columna por tipo de horario: la cuenta parte de las horas totales y termina en lo que se descuenta y lo que se paga.</p>
+                <div id="cz-correccion-vista"></div>
                 <div id="cz-resumen-vista" class="cz-r-cols"><div class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2" role="status"></div>Preparando el resumen del área…</div></div>
                 <div class="d-flex flex-wrap gap-2 mt-3" id="cz-resumen-vista-bts">
                   <button class="btn btn-outline-success fw-bold px-3 py-2.5 flex-fill shadow-sm text-nowrap" onclick="window.descargarExcelCierre(window._resumenCierreVista)">
@@ -6147,7 +6200,7 @@ async function openHistorialCierresModal() {
 }
 
 window.reabrirPeriodo = async function(id, fechaInicio, fechaFin, area, mes) {
-    if (!await uiConfirm(`¿Reabrir ${mes ? mes + ', ' : ''}el período del ${(window.formatFechaDDMMYYYY ? window.formatFechaDDMMYYYY(fechaInicio) : fechaInicio)} al ${(window.formatFechaDDMMYYYY ? window.formatFechaDDMMYYYY(fechaFin) : fechaFin)}?`, { quien: area, items: ['Se quita el cierre: los días se pueden cambiar y recalcular.', 'Queda registrado quién lo reabrió.'], confirmText: 'Reabrir período', danger: true })) {
+    if (!await uiConfirm(`¿Reabrir ${mes ? mes + ', ' : ''}el período del ${(window.formatFechaDDMMYYYY ? window.formatFechaDDMMYYYY(fechaInicio) : fechaInicio)} al ${(window.formatFechaDDMMYYYY ? window.formatFechaDDMMYYYY(fechaFin) : fechaFin)}?`, { quien: area, items: ['Se quita el cierre: los días se pueden cambiar y recalcular.', 'Al cerrar de nuevo se envía otro informe, que dice «Corregido» y muestra qué cambió.', 'Queda registrado quién lo reabrió.'], confirmText: 'Reabrir período', danger: true })) {
         return;
     }
     

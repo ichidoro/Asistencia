@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, HTTPException, Body
 from backend.core.security import SecurityContext, RequirePermission
 from backend.core.database import get_db, Database
+from backend.services.cierre_corregido import guardar_antes_de_reabrir
 from backend.services.cierre_service import CierreService
 from backend.repositories.asistencia import AsistenciaRepository
 from backend.repositories.configuracion import ConfiguracionRepository
@@ -136,6 +137,17 @@ async def reabrir_cierre(
                 status_code=409,
                 detail=f"El período {otro['mes_cierre']} ya está abierto. Ciérralo antes de reabrir otro período.")
 
+        # Antes de borrarlo se guarda cómo quedó: el próximo cierre sale como «Corregido», con el antes y el ahora de cada
+        # persona (dueño, 26-12-2026). Sin eso no se reabre, porque después ya no se puede recuperar.
+        if cierre.get('area'):
+            try:
+                await guardar_antes_de_reabrir(db, cierre, current_user.username)
+            except Exception as e_foto:
+                logger.error(f"❌ Reapertura del cierre {cierre_id} detenida: no se pudo guardar cómo estaba: {e_foto}")
+                raise HTTPException(
+                    status_code=500,
+                    detail="No se pudo guardar cómo quedó el cierre anterior, así que no se reabrió. No cambió nada: inténtelo de nuevo.")
+
         # Registrar en auditoría
         await SeguridadRepository(db).log_auditoria(
             current_user.user_id,
@@ -255,11 +267,11 @@ async def resumen_cierre(
     """Las mismas cifras del informe PDF, en un balance que parte de las horas totales y termina en lo que se carga."""
     from backend.repositories.asistencia import AsistenciaRepository
     from backend.services.asistencia_service import AsistenciaService
-    from backend.services.informe_cierre_pdf import resumen_del_area
+    from backend.services.informe_cierre_pdf import resumen_y_correccion
     try:
         fecha_inicio, fecha_fin = await fechas_del_periodo(db, fecha_inicio, fecha_fin)
         _validar_informe(fecha_inicio, fecha_fin, area, current_user)
-        return {"tipos": await resumen_del_area(db, AsistenciaService(AsistenciaRepository(db)), fecha_inicio, fecha_fin, area)}
+        return await resumen_y_correccion(db, AsistenciaService(AsistenciaRepository(db)), fecha_inicio, fecha_fin, area)
     except HTTPException:
         raise
     except Exception as e:

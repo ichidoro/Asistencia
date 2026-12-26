@@ -97,3 +97,16 @@ def test_el_excel_de_cierre_usa_el_logo_de_la_aplicacion():
     assert logo.exists()
     img = Image(str(logo))
     assert img.width > 0 and img.height > 0
+
+
+def test_un_mes_que_todavia_no_empieza_no_impide_reabrir():
+    # 26-12-2026: Diciembre terminó el 25 y Enero empieza el 27. Ese día no estaba en ningún período y Enero, abierto para
+    # adelante, contaba como «ya reabierto»: no dejaba reabrir Diciembre.
+    diciembre = (10, "Diciembre 2026", "2026-11-26", "2026-12-25", 1, "abierto")
+    enero = (11, "Enero 2027", "2026-12-27", "2027-01-25", 0, "abierto")
+    repo = ConfiguracionRepository(_base(NOVIEMBRE[:4] + (0, "cerrado"), diciembre, enero))
+    for hoy in ("2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"):
+        assert asyncio.run(repo.get_otro_periodo_reabierto("2026-11-26", "2026-12-25", hoy)) is None, hoy
+    # Ya empezado y terminado sin cerrar, Diciembre sí impide reabrir Noviembre
+    otro = asyncio.run(repo.get_otro_periodo_reabierto("2026-10-26", "2026-11-25", "2026-12-26"))
+    assert otro and otro["mes_cierre"] == "Diciembre 2026"

@@ -321,7 +321,7 @@ class CierreService:
         query_he = f"""
             SELECT he.id, he.fecha, he.empleado_id,
                    e.apellido_paterno || ' ' || e.apellido_materno || ', ' || e.nombre AS nombre_completo,
-                   he.minutos_bruto, he.minutos_autorizados, he.origen,
+                   he.minutos_bruto, he.minutos_autorizados, he.origen, COALESCE(he.excepcion, 0) AS excepcion,
                    asi.hora_entrada_real, asi.hora_salida_real,
                    asi.hora_entrada_teorica, asi.hora_salida_teorica,
                    asi.minutos_colacion_real, asi.minutos_colacion_auto, asi.minutos_colacion,
@@ -457,10 +457,18 @@ class CierreService:
         """
         je_por_validar = await self.db.fetch_all(query_je, tuple([fecha_inicio, fecha_fin] + params_area))
 
+        # ── HARD STOP 7: decisiones de horas extra por confirmar (dueño, 26-12-2026) ───
+        # El cuadre se puede decidir antes de que termine el período y se vuelve a aplicar solo a lo que llega después. Si
+        # hoy quedan más horas extra sin pagar que al decidir, hay que confirmar la decisión o cambiarla: en Diciembre 2026
+        # Producción se cerró con 27:32:59 sin pagar por un tope de 03:30:00 decidido el quinto día del período.
+        from backend.repositories.cuadre import CuadreRepository
+        he_por_confirmar = await CuadreRepository(self.db).por_confirmar(fecha_inicio, fecha_fin, area)
+
         return {
             "params_area": params_area, "filtro_area": filtro_area,
             "he_pendientes": he_pendientes, "anomalias": anomalias, "en_curso": en_curso,
             "inasistencias": inasistencias, "por_revisar": por_revisar, "je_por_validar": je_por_validar,
+            "he_por_confirmar": he_por_confirmar,
             "ultimo_fin_estimado": ultimo_fin_estimado,
         }
 
@@ -520,7 +528,7 @@ class CierreService:
         params_area, filtro_area = b['params_area'], b['filtro_area']
         he_pendientes, anomalias, en_curso = b['he_pendientes'], b['anomalias'], b['en_curso']
         inasistencias, por_revisar = b['inasistencias'], b['por_revisar']
-        je_por_validar = b['je_por_validar']
+        je_por_validar, he_por_confirmar = b['je_por_validar'], b['he_por_confirmar']
         ultimo_fin_estimado = b['ultimo_fin_estimado']
 
         # ── Resumen ejecutivo siempre visible ─────────────────────────────────
@@ -576,6 +584,7 @@ class CierreService:
             and len(en_curso) == 0
             and len(por_revisar) == 0
             and len(je_por_validar) == 0
+            and len(he_por_confirmar) == 0
             and len(fill_rate) == 0
             and fill_rate_espera is None
         )
@@ -593,6 +602,8 @@ class CierreService:
             # Hard Stops
             "he_pendientes": len(he_pendientes),
             "detalle_he": [dict(r) for r in he_pendientes],
+            "he_por_confirmar": len(he_por_confirmar),
+            "detalle_he_por_confirmar": he_por_confirmar,
             "anomalias": len(anomalias),
             "detalle_anomalias": [dict(r) for r in anomalias],
             "en_curso": len(en_curso),
@@ -614,6 +625,12 @@ class CierreService:
             raise ValueError(
                 f"No se puede cerrar el periodo. Hay {evaluacion['he_pendientes']} "
                 f"horas extras pendientes de validación."
+            )
+        if evaluacion.get("he_por_confirmar", 0) > 0:
+            n = evaluacion["he_por_confirmar"]
+            raise ValueError(
+                f"No se puede cerrar: {'queda 1 caso' if n == 1 else f'quedan {n} casos'} de horas extra sin decidir si se pagan. "
+                f"Decida en el paso «Horas extra»."
             )
         if evaluacion["anomalias"] > 0:
             raise ValueError(
@@ -693,6 +710,16 @@ class CierreService:
             area,
             comentarios
         ))
+
+        # Si el área se había reabierto, este cierre corrige al anterior: el informe sale como «Corregido» (dueño, 26-12-2026)
+        anterior = None
+        try:
+            from backend.repositories.cierres_reabiertos import CierresReabiertosRepository
+            anterior = await CierresReabiertosRepository(self.db).pendiente(area, fecha_inicio)
+            if anterior:
+                await CierresReabiertosRepository(self.db).enlazar(anterior["id"], res_cierre.lastrowid)
+        except Exception as e_ant:
+            logger.error(f"❌ No se pudo leer el cierre anterior de '{area}' (el informe puede salir sin «Corregido»): {e_ant}")
 
         # Bonos guardados al cerrar (etapa B5 del plan de bonos): el mismo cálculo del informe, por persona y bono
         try:
@@ -785,6 +812,7 @@ class CierreService:
             from backend.repositories.asistencia import AsistenciaRepository
             from backend.services.asistencia_service import AsistenciaService
             from backend.services.report_service import ReportService
+            from backend.services.cierre_corregido import hora_local
             from backend.services.informe_cierre_pdf import cierre_completo
             from backend.repositories.configuracion import ConfiguracionRepository
             from backend.services.configuracion_service import ConfiguracionService
@@ -800,9 +828,12 @@ class CierreService:
                 pass
 
             adjuntos, resumen_tipos = [], []
+            correccion = {"reemplaza": hora_local(anterior.get("cerrado_en")), "cerro": anterior.get("cerrado_por") or "",
+                          "cambios": None} if anterior else None
             try:
                 logger.info(f"📬 Generando informe PDF de cierre para '{area}' ({fecha_inicio} a {fecha_fin})...")
-                cc = await cierre_completo(self.db, asistencia_service, fecha_inicio, fecha_fin, area, cerro)
+                cc = await cierre_completo(self.db, asistencia_service, fecha_inicio, fecha_fin, area, cerro, anterior)
+                correccion = cc.get("correccion") or correccion
                 adjuntos = [{"filename": a["filename"], "content": a["content"]} for a in cc["archivos"]]
                 resumen_tipos = cc["resumen"]
             except Exception as e_pdf:
@@ -829,7 +860,8 @@ class CierreService:
                     resumen=evaluacion.get("resumen", {}),
                     adjuntos=adjuntos,
                     recipients=recipients,
-                    resumen_tipos=resumen_tipos
+                    resumen_tipos=resumen_tipos,
+                    correccion=correccion
                 )
                 correo = "enviado" if enviado else "no_enviado"
             else:
@@ -837,5 +869,6 @@ class CierreService:
         except Exception as e_email:
             logger.error(f"❌ Error al generar o enviar el correo de cierre: {e_email}")
 
-        return {"success": True, "message": "Periodo cerrado exitosamente.", "tipo_cierre": tipo_cierre, "correo": correo}
+        return {"success": True, "message": "Periodo cerrado exitosamente.", "tipo_cierre": tipo_cierre,
+                "corregido": bool(anterior), "correo": correo}
 

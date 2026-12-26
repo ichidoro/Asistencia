@@ -88,7 +88,8 @@
         return Math.abs((propuesta(d).total || 0) - actual) > 0.0083;
     }
     function tomarPolitica(data) {
-        const p = data && data.politica;
+        // Con horas extra sin pagar que nadie vio no se marca nada: hay que elegir a sabiendas (dueño, 26-12-2026)
+        const p = data && !data.por_confirmar && data.politica;
         estado.eleccion = p ? p.politica : null;
         estado.minutos = (p && p.politica === 'PAGAR' && p.minutos_a_pagar != null) ? Number(p.minutos_a_pagar) : null;
     }
@@ -100,6 +101,8 @@
         // decidir), la misma decisión se puede confirmar otra vez para que el cuadre las reparta (dueño, 21-11-2026).
         const L = estado.data && estado.data.libro;
         if (L && Number(L.he_por_decidir) >= 1) return false;
+        // Lo mismo si hoy quedan más horas extra sin pagar que cuando se decidió: el cierre pide confirmarlo (dueño, 26-12-2026)
+        if (estado.data.por_confirmar) return false;
         if (p.politica === 'CERO') return !guiaCambio(estado.data);
         if (p.politica !== 'PAGAR') return true;
         const pm = (p.minutos_a_pagar == null) ? null : Number(p.minutos_a_pagar);
@@ -205,6 +208,11 @@
         return '<button type="button" role="radio" aria-checked="' + sel + '" class="cq-opt' + (sel ? ' cq-sel' : '') + '" onclick="window.cuadreElegir(\'' + codigo + '\')">'
             + radio(sel) + '<span class="cq-opt-t">' + titulo + '</span><span></span><span class="cq-opt-s">' + texto + '</span></button>';
     }
+    // El tope ya decidido, si el cierre pide mirarlo de nuevo
+    function topePorConfirmar() {
+        const d = estado.data, p = d && d.por_confirmar && d.politica;
+        return p && p.politica === 'PAGAR' && p.minutos_a_pagar != null ? Number(p.minutos_a_pagar) : 0;
+    }
     function opcionPagar(sobran) {
         const sel = estado.eleccion === 'PAGAR';
         const b30 = Math.floor(sobran / 30) * 30, b60 = Math.floor(sobran / 60) * 60;
@@ -212,11 +220,17 @@
         let botones = boton(null, 'Todas');
         if (b30 > 0 && b30 !== b60 && b30 < sobran - 0.0083) botones += boton(b30, fmt(b30));
         if (b60 > 0 && b60 < sobran - 0.0083) botones += boton(b60, fmt(b60));
-        botones += '<label class="cq-otra"><span class="visually-hidden">Otra cantidad de horas extra a pagar</span><input type="text" id="cq-otra" placeholder="Otra H:MM" oninput="window.cuadreOtra(this.value)" onclick="event.stopPropagation()"></label>';
+        // Con horas extra que nadie vio, lo decidido antes es una opción más: dejarlo como está
+        const ya = topePorConfirmar();
+        if (ya > 0 && ya !== b30 && ya !== b60) botones += boton(ya, fmt(ya));
+        // Un tope que no es ninguno de los botones (el que ya estaba decidido) se ve escrito en «Otra»
+        const m = estado.minutos;
+        const otra = (sel && m != null && m !== b30 && m !== b60 && m !== ya) ? Math.floor(m / 60) + ':' + String(Math.round(m % 60)).padStart(2, '0') : '';
+        botones += '<label class="cq-otra' + (otra ? ' cq-otra-act' : '') + '"><span class="visually-hidden">Otra cantidad de horas extra a pagar</span><input type="text" id="cq-otra" value="' + otra + '" placeholder="Otra H:MM" oninput="window.cuadreOtra(this.value)" onclick="event.stopPropagation()"></label>';
         return '<div role="radio" aria-checked="' + sel + '" tabindex="0" class="cq-opt' + (sel ? ' cq-sel' : '') + '" onclick="window.cuadreElegir(\'PAGAR\', true)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.cuadreElegir(\'PAGAR\', true);}">'
-            + radio(sel) + '<span class="cq-opt-t">Pagar horas extra</span><span></span>'
+            + radio(sel) + '<span class="cq-opt-t">Pagar</span><span></span>'
             + '<div class="cq-seg">' + botones + '</div><span></span>'
-            + '<span class="cq-opt-s">«Todas» son las ' + fmt(sobran) + '. Lo que no se pague queda escrito como no pagado.</span></div>';
+            + '<span class="cq-opt-s">Todas son ' + fmt(sobran) + '. ' + (ya > 0 ? 'Con ' + fmt(ya) + ' queda como hoy.' : 'También puedes escribir otra cantidad.') + '</span></div>';
     }
     function boton(min, txt) {
         const act = (estado.eleccion === 'PAGAR' && ((min == null && estado.minutos == null) || (min != null && estado.minutos === min)));
@@ -226,9 +240,9 @@
         const puede = puedeDecidir();
         let h = '<section class="cq-decision">';
         if (b.sobran > 0.0083) {
-            h += '<h3 class="cq-h3 cq-h3-g">¿Qué hacemos con las ' + fmt(b.sobran) + ' que sobran?</h3>'
-                + '<p class="cq-p">Las horas extra cubren primero la deuda: ' + fmt(b.cubre) + ' de ' + fmt(b.disp) + '. Eso es automático.</p>'
-                + '<div class="cq-opciones" role="radiogroup">' + opcion('CERO', 'No pagar las que sobran', 'Las ' + fmt(b.sobran) + ' que sobran quedan sin pagar. Saldo 00:00:00.') + opcionPagar(b.sobran) + '</div>';
+            h += '<h3 class="cq-h3 cq-h3-g">¿Se pagan ' + fmt(b.sobran) + ' de horas extra?</h3>'
+                + (hay(b.cubre) ? '<p class="cq-p">Trabajó ' + fmt(b.disp) + ' de más y ' + fmt(b.cubre) + ' cubren lo que debe.</p>' : '')
+                + '<div class="cq-opciones" role="radiogroup">' + opcion('CERO', 'No pagar', topePorConfirmar() > 0 ? 'No se paga nada, tampoco las ' + fmt(topePorConfirmar()) + ' ya aprobadas.' : 'Quedan ' + fmt(b.sobran) + ' sin pagar.') + opcionPagar(b.sobran) + '</div>';
         } else if (b.falta > 0.0083) {
             const prop = propuesta(d);
             h += '<h3 class="cq-h3 cq-h3-g">Falta cubrir ' + fmt(b.falta) + ', ¿qué hacemos?</h3>'
@@ -259,7 +273,7 @@
         }
         if (d.politica) {
             const cuando = d.politica.decidido_en ? (' el ' + fechaDMA(d.politica.decidido_en) + ' ' + String(d.politica.decidido_en).substring(11, 16)) : '';
-            h += '<p class="cq-nota">Decidido' + cuando + ': ' + textoPolitica(d.politica) + '. Elige otra opción para cambiarlo, o «Quitar política» para volver a empezar. Al cambiarlo, los perdonazos de esta decisión se deshacen solos.</p>';
+            h += '<p class="cq-nota">Decidido' + cuando + ': ' + textoPolitica(d.politica) + '. Para cambiarlo, elige otra opción y confirma.' + (d.guia_activa ? ' Los atrasos y salidas que perdonó esta decisión se vuelven a contar.' : '') + '</p>';
             if (guiaCambio(d)) h += '<p class="cq-aviso">La cuenta cambió desde que se decidió: llegaron marcas nuevas o corregidas. Revisa la lista y confirma de nuevo.</p>';
         }
         if (!puede) h += '<p class="cq-nota">Solo puedes ver el cuadre; decidirlo requiere el permiso de horas extra.</p>';
@@ -318,7 +332,7 @@
         const cs = function (v) { return v < -0.0083 ? ' cq-t-rojo' : (v > 0.0083 ? ' cq-t-verde' : ''); };
         h += '<div class="cq-cuenta-saldo"><span><b>Saldo del tramo</b><small>a pagar ' + MENOS + ' pendiente</small></span><span class="' + cs(sh) + '">' + signo(sh) + fmt(sh) + '</span>'
             + '<span class="cq-col-si"><b class="' + (si && !vigente && Math.abs(sh - ss) > 0.0083 ? 'cq-cambia' : '') + (si ? cs(ss) : '') + '">' + (si ? (signo(ss) + fmt(ss)) : '—') + '</b></span></div>';
-        h += '<p class="cq-nota">' + (si ? 'Las marcas nuevas se recalculan con esta misma decisión. Si aparece deuda nueva, vuelve a preguntar.' : 'Elige una opción para ver cómo queda la cuenta.') + '</p>';
+        h += '<p class="cq-nota">' + (si ? 'Si después cambian las horas y queda algo por decidir, vuelve a preguntar.' : 'Elige una opción para ver cómo queda la cuenta.') + '</p>';
         return h;
     }
     function actualizarCuenta() {
@@ -333,7 +347,10 @@
         const d = estado.data, L = d.libro, b = base(d);
         const el = document.getElementById('cq-cuerpo');
         if (!el) return;
-        el.innerHTML = lineaTramo(d, L)
+        // Arriba de todo, para que se lea antes de confirmar: es lo que faltó ver en el cierre de Diciembre 2026
+        const c = d.por_confirmar;
+        const porConfirmar = c ? '<p class="cq-aviso cq-aviso-g">' + (hay(L.he_a_pagar) ? 'Hoy se le pagan <b>' + fmt(L.he_a_pagar) + '</b> y quedan <b>' : 'Quedan <b>') + fmt(c.hoy) + '</b> sin pagar. Elige abajo.</p>' : '';
+        el.innerHTML = porConfirmar + lineaTramo(d, L)
             + '<div class="cq-abajo-grid">' + decision(d, L, b) + '<section class="cq-cuenta" id="cq-cuenta" aria-live="polite"></section></div>';
         actualizarCuenta();
         const est = document.getElementById('cq-estado');
@@ -364,6 +381,7 @@
         estado.minutos = parseInt(m[1], 10) * 60 + (m[2] ? parseInt(m[2], 10) : 0);
         actualizarCuenta();
         document.querySelectorAll('#cq-cuerpo .cq-bloque').forEach(function (x) { x.classList.remove('cq-bloque-act'); x.setAttribute('aria-pressed', 'false'); });
+        document.querySelector('#cq-cuerpo .cq-otra')?.classList.add('cq-otra-act');
     };
 
     window.cuadreConfirmar = async function () {
@@ -451,6 +469,7 @@
             + '.cq-dia-sel,.cq-dia-sel:hover{background:#E3E9FA;box-shadow:inset 0 0 0 1.5px #1B2F8F}'
             + '.cq-dia-plan{box-shadow:inset 0 0 0 1.5px #1B2F8F;background:repeating-linear-gradient(135deg,#F2F5FC,#F2F5FC 4px,#E6ECFA 4px,#E6ECFA 8px)}'
             + '.cq-dia-plan.cq-dia-sel{background:#E3E9FA}'
+            + '.cq-aviso.cq-aviso-g{font-size:15px;margin-bottom:16px}'
             + '.cq-aviso{margin:0;font-size:12.5px;color:#7A4B05;background:#FDF5E6;border-radius:8px;padding:8px 12px}'
             + '.cq-perdon{display:flex;flex-direction:column;gap:8px;margin-top:4px}'
             + '.cq-perdon-cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px}.cq-perdon-cab b{font-weight:600}'
@@ -494,6 +513,7 @@
             + '.cq-bloque-act,.cq-bloque-act:hover{background:#1B2F8F;color:#FFFFFF;font-weight:600}'
             + '.cq-otra{display:flex;margin:0}'
             + '.cq-otra input{width:100%;border:0;outline:0;text-align:center;font-family:inherit;font-size:13px;color:#0F1A3A;background:transparent;padding:0 6px}'
+            + '.cq-otra.cq-otra-act input{background:#1B2F8F!important;color:#FFFFFF!important;font-weight:600}'
             + '.cq-motivo{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#2B3658;margin:2px 0 0}'
             + '.cq-motivo input{flex:1;height:32px;border:1px solid #D6DCE8;border-radius:8px;padding:0 10px;font-family:inherit;font-size:13px;color:#0F1A3A;background:#FFFFFF}'
             + '.cq-motivo input:focus{border-color:#1B2F8F;outline:2px solid #D9E1FA;outline-offset:0}'

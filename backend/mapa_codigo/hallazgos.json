@@ -1,7 +1,7 @@
 {
- "archivos_revisados": 207,
+ "archivos_revisados": 209,
  "repetidas": {
-  "total": 201,
+  "total": 203,
   "top": [
    {
     "nombre": "esc",
@@ -151,7 +151,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1867,
+  "total": 1888,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -176,7 +176,7 @@
    {
     "funcion": "render_pdf",
     "archivo": "backend/services/informe_cierre_pdf.py",
-    "lineas": 477
+    "lineas": 481
    },
    {
     "funcion": "get_matrix_data_with_projections",
@@ -196,7 +196,7 @@
    {
     "funcion": "lifespan",
     "archivo": "backend/core/events.py",
-    "lineas": 293
+    "lineas": 295
    },
    {
     "funcion": "save_libreta_180h",
@@ -208,7 +208,7 @@
  "archivos_grandes": [
   {
    "archivo": "frontend/js/marcaciones_ui.js",
-   "lineas": 10225
+   "lineas": 10278
   },
   {
    "archivo": "frontend/js/marcaciones_manuales.js",

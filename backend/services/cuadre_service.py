@@ -604,7 +604,16 @@ class CuadreService:
                 'tramo': {'inicio': fecha_inicio, 'fin': fecha_fin}, 'politica': politica, 'tolerancia_minutos': tolerancia,
                 'libro': libro, 'dias': detalle, 'calendario': calendario_tramo(dias, detalle, fecha_inicio, fecha_fin),
                 'perdonazos_guiados': guiados_filas, 'guia_activa': guia_activa, 'propuesta': propuesta,
-                'aviso_inasistencia': aviso, 'sin_guia': sin_guia}
+                'aviso_inasistencia': aviso, 'sin_guia': sin_guia,
+                'por_confirmar': await self._por_confirmar(empleado_id, fecha_inicio, fecha_fin) if politica else None}
+
+    async def _por_confirmar(self, empleado_id: int, fecha_inicio: str, fecha_fin: str) -> Optional[Dict[str, float]]:
+        """{'al_decidir', 'hoy'} si hoy quedan más horas extra sin pagar que cuando se decidió (dueño, 26-12-2026): la
+        ventana lo dice y deja confirmar la misma decisión. Con el tramo ya cerrado no hay nada que confirmar."""
+        if await self.asistencia_service.repository.check_rango_cerrado(fecha_inicio, fecha_fin, empleado_id):
+            return None
+        filas = await self.repo.decisiones_por_confirmar(fecha_inicio, fecha_fin, empleado_id=empleado_id)
+        return {'al_decidir': filas[0]['al_decidir'], 'hoy': filas[0]['hoy']} if filas else None
 
     # ── política del tramo ────────────────────────────────────────────────
     async def _base_para_reparto(self, empleado_id: int, fecha_inicio: str, fecha_fin: str) -> Tuple[float, float, List[Dict[str, Any]]]:
@@ -648,7 +657,8 @@ class CuadreService:
                 perdonados = await self._aplicar_plan(empleado_id, fecha_inicio, fecha_fin, plan, usuario)
             deuda, fijas, filas = await self._base_para_reparto(empleado_id, fecha_inicio, fecha_fin)
             _, resumen = asignar_minutos(filas, deuda, politica, minutos_a_pagar, fijas)
-            await self.repo.guardar_politica(empleado_id, fecha_inicio, fecha_fin, politica, minutos_a_pagar, perdonados, usuario, motivo)
+            await self.repo.guardar_politica(empleado_id, fecha_inicio, fecha_fin, politica, minutos_a_pagar, perdonados, usuario, motivo,
+                                             round(resumen['no_pagadas'], 4))
             await self.aplicar_politica(empleado_id, fecha_inicio, fecha_fin)
         finally:
             _REAPLICANDO.discard(int(empleado_id))

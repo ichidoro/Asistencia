@@ -843,7 +843,8 @@ def _check_flowable(size: float = 8.5):
 
 
 def render_pdf(area: str, fecha_inicio: str, fecha_fin: str, cerro: str, inf: Dict[str, Any],
-               justif: List[Dict[str, Any]], bonos: List[str], preinforme: bool = False) -> bytes:
+               justif: List[Dict[str, Any]], bonos: List[str], preinforme: bool = False,
+               correccion: Optional[Dict[str, Any]] = None) -> bytes:
     """Un informe (área × tipo de horario) en A4 horizontal. Con preinforme=True es el del período aún sin cerrar:
     lo dice el título y un aviso, «Cerró» queda «Sin cerrar» y no lleva firmas."""
     from reportlab.lib import colors
@@ -1044,7 +1045,7 @@ def render_pdf(area: str, fecha_inicio: str, fecha_fin: str, cerro: str, inf: Di
 
     # ── encabezado
     logo_path = os.path.join(str(settings.BASE_DIR), 'frontend', 'assets', 'img', 'logo-aguacol.png')
-    nombre_doc = 'Preinforme de cierre' if preinforme else 'Informe de cierre'
+    nombre_doc = 'Preinforme de cierre' if preinforme else ('Informe de cierre corregido' if correccion else 'Informe de cierre')
     if preinforme:
         cerro = 'Sin cerrar'
     titulo = Paragraph(f'{nombre_doc} · {(area or "Todas").title()} · {inf["titulo_horas"]}',
@@ -1068,6 +1069,8 @@ def render_pdf(area: str, fecha_inicio: str, fecha_fin: str, cerro: str, inf: Di
     lista_resumen = resumen(inf)
     if preinforme:
         lista_resumen = [('', 'Sin cerrar', ' · preinforme, las cifras pueden cambiar hasta el cierre', True)] + lista_resumen
+    if correccion:
+        lista_resumen = [('', 'Corregido', f' · reemplaza al informe del cierre del {correccion["reemplaza"]}', True)] + lista_resumen
     for i, (a, num, b, alerta) in enumerate(lista_resumen):
         color = C_PINK if alerta else C_INK
         chips.append(Paragraph(f'<font color="{color}">{a}<font name="{_f("Barlow-Bold")}">{num}</font>{b}</font>', st_chip))
@@ -1113,7 +1116,8 @@ def render_pdf(area: str, fecha_inicio: str, fecha_fin: str, cerro: str, inf: Di
                                 ('LINEABOVE', (4, 0), (4, 0), 0.8, H(C_INK)), ('LEFTPADDING', (0, 0), (-1, -1), 0),
                                 ('TOPPADDING', (0, 0), (-1, -1), 3)]))
 
-    historia = [enc, Spacer(1, 8), t_chips, Spacer(1, 6), tabla, Spacer(1, 7)]
+    historia = [enc, Spacer(1, 8), t_chips, Spacer(1, 6)] + (que_cambio(correccion, inf['tipo'], util) if correccion else []) \
+        + [tabla, Spacer(1, 7)]
     historia += [Paragraph(x, st_ley) for x in leyenda(inf, justif, cols)]
     # Jornadas extra (monto fijo) en una tabla (dueño, 23-11-2026: la lista era poco práctica): una fila por persona y una
     # columna por cada fecha con jornada extra (fecha completa y día de la semana); en la celda, las horas de esa jornada.
@@ -1321,10 +1325,45 @@ def render_pdf(area: str, fecha_inicio: str, fecha_fin: str, cerro: str, inf: Di
     return buf.getvalue()
 
 
-def nombre_archivo(area: str, inf: Dict[str, Any], fecha_inicio: str, fecha_fin: str, preinforme: bool = False) -> str:
+def que_cambio(correccion: Dict[str, Any], tipo: str, util: float) -> list:
+    """La tabla «Qué cambió» del informe corregido, antes de las cifras: una fila por dato, con el antes y el ahora. Solo las
+    personas de ese tipo de horario (dueño, 26-12-2026)."""
+    from reportlab.lib.colors import HexColor as H
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+    st_t = ParagraphStyle('qct', fontName=_f('BarlowSC-Bold'), fontSize=10.5, leading=13, textColor=H(C_NAVY), keepWithNext=1)
+    st_c = ParagraphStyle('qcc', fontName=_f('BarlowSC-SemiBold'), fontSize=6.8, leading=8.4, textColor=H(C_NAVY))
+    st_cr = ParagraphStyle('qccr', parent=st_c, alignment=2)
+    st_n = ParagraphStyle('qcn', fontName=_f('Barlow-Medium'), fontSize=7.8, leading=9.6, textColor=H(C_INK))
+    st_d = ParagraphStyle('qcd', fontName=_f('Barlow'), fontSize=7.8, leading=9.6, textColor=H(C_INK))
+    titulo = Paragraph('Qué cambió respecto del informe anterior', st_t)
+    gente = [x for x in correccion['cambios'] if x['tipo'] == tipo]
+    if not gente:
+        return [titulo, Spacer(1, 3), Paragraph('En este informe no cambió ninguna cifra de las que se cargan.', st_d), Spacer(1, 9)]
+    filas = [[Paragraph('RUT', st_c), Paragraph('NOMBRE', st_c), Paragraph('DATO', st_c), Paragraph('ANTES', st_cr), Paragraph('AHORA', st_cr)]]
+    est = [('FONT', (0, 1), (-1, -1), _f('Barlow'), 7.8), ('TEXTCOLOR', (0, 1), (-1, -1), H(C_INK)),
+           ('BACKGROUND', (0, 0), (-1, 0), H(C_NAVY_SOFT)), ('LINEBELOW', (0, 0), (-1, 0), 0.8, H(C_NAVY)),
+           ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
+           ('TEXTCOLOR', (3, 1), (3, -1), H(C_INK_2)), ('FONT', (4, 1), (4, -1), _f('Barlow-Bold'), 7.8),
+           ('LEFTPADDING', (0, 0), (-1, -1), 4), ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+           ('TOPPADDING', (0, 0), (-1, -1), 2.6), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.6)]
+    for x in gente:
+        datos = [[c['t'], c['antes'], c['ahora']] for c in x['cambios']]
+        if x['nota']:
+            datos.insert(0, [x['nota'], '', ''])
+        for i, (t, a, b) in enumerate(datos):
+            filas.append([x['rut'] if not i else '', Paragraph(x['nombre'], st_n) if not i else '', Paragraph(t, st_d), a, b])
+            est.append(('LINEBELOW', (0 if i == len(datos) - 1 else 2, len(filas) - 1), (-1, len(filas) - 1), 0.4, H(C_LINE_2)))
+    t = Table(filas, colWidths=[66, 210, 170, 70, 70], repeatRows=1, hAlign='LEFT')
+    t.setStyle(TableStyle(est))
+    return [titulo, Spacer(1, 4), t, Spacer(1, 11)]
+
+
+def nombre_archivo(area: str, inf: Dict[str, Any], fecha_inicio: str, fecha_fin: str, preinforme: bool = False,
+                   corregido: bool = False) -> str:
     a = re.sub(r'[^A-Za-z0-9]+', '_', _norm(area or 'Todas')).strip('_')
     h = '_'.join(f'{x:g}h' for x in inf['horas']) or inf['tipo'].lower()
-    return f'{"Preinforme" if preinforme else "Informe"}_cierre_{a}_{h}_{fecha_inicio}_{fecha_fin}.pdf'
+    return f'{"Preinforme" if preinforme else "Informe"}_cierre_{a}_{h}_{fecha_inicio}_{fecha_fin}{"_CORREGIDO" if corregido else ""}.pdf'
 
 
 # ───────────────────────────── punto de entrada ─────────────────────────────
@@ -1342,34 +1381,48 @@ async def _personas_del_area(db, asistencia_service, fecha_inicio: str, fecha_fi
     return armar_personas(datos, rs._format_concepto_cell, justif), justif, bonos
 
 
-async def resumen_del_area(db, asistencia_service, fecha_inicio: str, fecha_fin: str, area: str) -> List[Dict[str, Any]]:
-    """El resumen ejecutivo del área, uno por tipo de horario (paso 5 del cierre)."""
+async def resumen_y_correccion(db, asistencia_service, fecha_inicio: str, fecha_fin: str, area: str) -> Dict[str, Any]:
+    """{'tipos': el resumen de cada tipo de horario, 'correccion': None o qué cambia respecto del cierre que se reabrió}."""
+    from backend.services.cierre_corregido import armar_correccion, cierre_anterior
     personas, justif, _ = await _personas_del_area(db, asistencia_service, fecha_inicio, fecha_fin, area)
-    return [resumen_tipo(inf, justif) for inf in separar_informes(personas)]
+    c = await db.fetch_one("SELECT id FROM cierres_periodos WHERE area = ? AND fecha_inicio = ? AND fecha_fin = ? ORDER BY id DESC LIMIT 1",
+                           (area, fecha_inicio, fecha_fin))
+    anterior = await cierre_anterior(db, area, fecha_inicio, c['id'] if c else None)
+    return {'tipos': [resumen_tipo(inf, justif) for inf in separar_informes(personas)],
+            'correccion': armar_correccion(anterior, personas, justif)}
 
 
-async def cierre_completo(db, asistencia_service, fecha_inicio: str, fecha_fin: str, area: str, cerro: str) -> Dict[str, Any]:
-    """Para el correo de cierre, con un solo cálculo: los PDF y el resumen de cada tipo de horario."""
+async def cierre_completo(db, asistencia_service, fecha_inicio: str, fecha_fin: str, area: str, cerro: str,
+                          anterior: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Para el correo de cierre, con un solo cálculo: los PDF, el resumen de cada tipo de horario y, si este cierre corrige
+    a uno anterior (anterior), qué cambió."""
+    from backend.services.cierre_corregido import armar_correccion
     personas, justif, bonos = await _personas_del_area(db, asistencia_service, fecha_inicio, fecha_fin, area)
     infs = separar_informes(personas)
-    return {'archivos': [{'tipo': inf['tipo'], 'filename': nombre_archivo(area, inf, fecha_inicio, fecha_fin), 'titulo': inf['titulo_horas'],
-                          'content': render_pdf(area, fecha_inicio, fecha_fin, cerro, inf, justif, bonos)} for inf in infs],
-            'resumen': [resumen_tipo(inf, justif) for inf in infs]}
+    correccion = armar_correccion(anterior, personas, justif)
+    return {'archivos': [{'tipo': inf['tipo'], 'titulo': inf['titulo_horas'],
+                          'filename': nombre_archivo(area, inf, fecha_inicio, fecha_fin, corregido=bool(correccion)),
+                          'content': render_pdf(area, fecha_inicio, fecha_fin, cerro, inf, justif, bonos, correccion=correccion)}
+                         for inf in infs],
+            'resumen': [resumen_tipo(inf, justif) for inf in infs], 'correccion': correccion}
 
 
 async def generar_informes_cierre(db, asistencia_service, fecha_inicio: str, fecha_fin: str, area: str, cerro: str,
                                   preinforme: bool = False, tipo: Optional[str] = None,
-                                  solo_lista: bool = False) -> List[Dict[str, Any]]:
+                                  solo_lista: bool = False, anterior: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Los PDF del cierre de un área: [{'tipo', 'filename', 'titulo', 'content'}], uno por tipo de horario.
-    tipo ('CICLO' | 'BOLSA') deja solo ese informe; solo_lista no dibuja los PDF (content None)."""
+    tipo ('CICLO' | 'BOLSA') deja solo ese informe; solo_lista no dibuja los PDF (content None). anterior: el cierre que
+    este corrige (cierre_corregido.cierre_anterior), si lo hay."""
+    from backend.services.cierre_corregido import armar_correccion
     personas, justif, bonos = await _personas_del_area(db, asistencia_service, fecha_inicio, fecha_fin, area)
+    correccion = armar_correccion(anterior, personas, justif)
     out = []
     for inf in separar_informes(personas):
         if tipo and inf['tipo'] != tipo:
             continue
-        out.append({'tipo': inf['tipo'], 'filename': nombre_archivo(area, inf, fecha_inicio, fecha_fin, preinforme),
+        out.append({'tipo': inf['tipo'], 'filename': nombre_archivo(area, inf, fecha_inicio, fecha_fin, preinforme, bool(correccion)),
                     'titulo': inf['titulo_horas'],
-                    'content': None if solo_lista else render_pdf(area, fecha_inicio, fecha_fin, cerro, inf, justif, bonos, preinforme)})
+                    'content': None if solo_lista else render_pdf(area, fecha_inicio, fecha_fin, cerro, inf, justif, bonos, preinforme, correccion)})
     return out
 
 
@@ -1378,11 +1431,15 @@ async def informes_del_area(db, asistencia_service, fecha_inicio: str, fecha_fin
     """Para descargar desde la app: con el área ya cerrada en ese tramo, el informe definitivo (el mismo del correo:
     un período cerrado ya no se recalcula); si no, el preinforme sin cerrar."""
     cierre = await db.fetch_one(
-        "SELECT c.username, u.nombre_completo FROM cierres_periodos c LEFT JOIN usuarios u ON u.id = c.usuario_id "
+        "SELECT c.id, c.username, u.nombre_completo FROM cierres_periodos c LEFT JOIN usuarios u ON u.id = c.usuario_id "
         "WHERE c.area = ? AND c.fecha_inicio = ? AND c.fecha_fin = ? ORDER BY c.id DESC LIMIT 1",
         (area, fecha_inicio, fecha_fin))
     preinforme = not cierre
     cerro = '' if preinforme else ((cierre.get('nombre_completo') or cierre.get('username') or 'sistema'))
+    anterior = None
+    if cierre:
+        from backend.services.cierre_corregido import cierre_anterior
+        anterior = await cierre_anterior(db, area, fecha_inicio, cierre.get('id'))
     archivos = await generar_informes_cierre(db, asistencia_service, fecha_inicio, fecha_fin, area, cerro, preinforme,
-                                             tipo=tipo, solo_lista=solo_lista)
+                                             tipo=tipo, solo_lista=solo_lista, anterior=anterior)
     return {'preinforme': preinforme, 'archivos': archivos}
