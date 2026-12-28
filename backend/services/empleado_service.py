@@ -16,6 +16,14 @@ from backend.services.configuracion_service import ConfiguracionService
 from backend.services.notification_service import NotificationService
 
 
+def antiguedad(desde: date, hasta: date) -> str:
+    """«1 año y 9 meses», contado por calendario."""
+    meses = (hasta.year - desde.year) * 12 + hasta.month - desde.month - (1 if hasta.day < desde.day else 0)
+    anios, meses = divmod(max(0, meses), 12)
+    partes = [f"{n} {uno if n == 1 else varios}" for n, uno, varios in ((anios, 'año', 'años'), (meses, 'mes', 'meses')) if n]
+    return ' y '.join(partes) or 'Menos de 1 mes'
+
+
 class EmpleadoService:
     """
     Servicio para lógica de negocio de Empleados.
@@ -597,7 +605,6 @@ class EmpleadoService:
             )
         
         elif accion == "desactivar":
-            from datetime import date, datetime
             try:
                 fecha_venc = datetime.strptime(empleado.fecha_salida, "%Y-%m-%d").date() if empleado.fecha_salida else date.today()
                 
@@ -642,7 +649,8 @@ class EmpleadoService:
         if updated_empleado.fecha_salida:
             await self._clean_ghost_data(empleado_id, updated_empleado.fecha_salida)
         
-        # Notificar por Email
+        # Notificar por Email: toda decisión de contrato avisa a RR.HH. (dueño, 28-12-2026). `date` y `datetime` son los del
+        # módulo: importarlos dentro de una rama los dejaba sin valor en las otras, y renovar o pasar a indefinido no avisaba.
         if self.notification_service and self.config_service:
             try:
                 # Obtener destinatarios combinados (global + área)
@@ -650,12 +658,11 @@ class EmpleadoService:
                 if recipients:
                     
                     # Preparar payload enriquecido del empleado
-                    from datetime import datetime
-                    fecha_salida_fmt = "Por definir / Indefinido"
+                    fecha_salida_fmt = "Sin fecha de término"
                     if updated_empleado.fecha_salida:
                         try:
                             fecha_dt = datetime.strptime(updated_empleado.fecha_salida, "%Y-%m-%d")
-                            fecha_salida_fmt = fecha_dt.strftime("%d/%m/%Y")
+                            fecha_salida_fmt = fecha_dt.strftime("%d-%m-%Y")
                         except (ValueError, TypeError) as fmt_err:
                             logger.debug(f"[Notif] fecha_salida mal formateada para emp {empleado_id}: {fmt_err}")
                     
@@ -665,21 +672,9 @@ class EmpleadoService:
                     if updated_empleado.fecha_ingreso:
                         try:
                             f_ingreso = datetime.strptime(updated_empleado.fecha_ingreso, "%Y-%m-%d").date()
-                            fecha_ingreso_fmt = f_ingreso.strftime("%d/%m/%Y")
+                            fecha_ingreso_fmt = f_ingreso.strftime("%d-%m-%Y")
                             
-                            hoy = date.today()
-                            diferencia = hoy - f_ingreso
-                            anios = diferencia.days // 365
-                            meses = (diferencia.days % 365) // 30
-                            
-                            antiguedad_parts = []
-                            if anios > 0: antiguedad_parts.append(f"{anios} año(s)")
-                            if meses > 0: antiguedad_parts.append(f"{meses} mes(es)")
-                            
-                            if not antiguedad_parts:
-                                antiguedad_str = "Menos de 1 mes"
-                            else:
-                                antiguedad_str = " y ".join(antiguedad_parts)
+                            antiguedad_str = antiguedad(f_ingreso, date.today())
                         except (ValueError, TypeError) as antig_err:
                             logger.debug(f"[Notif] fecha_ingreso mal formateada para emp {empleado_id}: {antig_err}")
 
@@ -690,6 +685,8 @@ class EmpleadoService:
                         "cargo": updated_empleado.cargo,
                         "area": updated_empleado.area,
                         "fecha_salida_fmt": fecha_salida_fmt,
+                        "termino_anterior": old_fecha_salida if old_fecha_salida != updated_empleado.fecha_salida else None,
+                        "cant_contratos": updated_empleado.cant_contratos if accion == "renovar" else None,
                         "fecha_ingreso_fmt": fecha_ingreso_fmt,
                         "antiguedad": antiguedad_str
                     }
@@ -697,13 +694,13 @@ class EmpleadoService:
                     # Traducir detalle para RRHH
                     formatted_details = "Actualización de contrato realizada."
                     if accion == "desactivar" and updated_empleado.activo:
-                         formatted_details = f"BAJA PROGRAMADA - El empleado permanecerá activo hasta el {fecha_salida_fmt}."
+                         formatted_details = f"No se renueva. Sigue activo hasta el {fecha_salida_fmt}."
                     elif accion == "desactivar" and not updated_empleado.activo:
-                         formatted_details = f"BAJA INMEDIATA - El empleado ha sido desactivado hoy {datetime.now().strftime('%d/%m/%Y')}."
+                         formatted_details = f"No se renueva. Quedó inactivo hoy, {datetime.now().strftime('%d-%m-%Y')}."
                     elif accion == "indefinido":
-                         formatted_details = "El contrato ha pasado a carácter Indefinido (Planta Permanente)."
+                         formatted_details = "El contrato pasa a indefinido."
                     elif accion == "renovar":
-                         formatted_details = f"Contrato renovado (N° {updated_empleado.cant_contratos}). Nueva fecha de término: {fecha_salida_fmt}."
+                         formatted_details = f"El contrato se renovó hasta el {fecha_salida_fmt}."
 
                     await self.notification_service.send_contract_decision_email(
                         employee_data=employee_payload,
@@ -716,7 +713,6 @@ class EmpleadoService:
                 
         # [AUTO-HEALING] Gatillar reprocesamiento profundo para sanar estados (INA, Orphaned, etc)
         if self.asis_service and updated_empleado.activo:
-            from datetime import date
             fecha_hoy = date.today()
             hoy_str = fecha_hoy.strftime("%Y-%m-%d")
             
@@ -836,13 +832,7 @@ class EmpleadoService:
                             f_ing = datetime.strptime(updated_empleado.fecha_ingreso, "%Y-%m-%d").date()
                             fecha_ingreso_fmt = f_ing.strftime("%d/%m/%Y")
                             
-                            diff = f_salida - f_ing
-                            anios = diff.days // 365
-                            meses = (diff.days % 365) // 30
-                            antiguedad_parts = []
-                            if anios > 0: antiguedad_parts.append(f"{anios} año(s)")
-                            if meses > 0: antiguedad_parts.append(f"{meses} mes(es)")
-                            antiguedad_str = " y ".join(antiguedad_parts) if antiguedad_parts else "Menos de 1 mes"
+                            antiguedad_str = antiguedad(f_ing, f_salida)
                     except (ValueError, TypeError) as fmt_err:
                         logger.debug(f"[Notif Baja] Error formateando fechas emp {empleado_id}: {fmt_err}")
 

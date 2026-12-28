@@ -1,7 +1,7 @@
 {
- "armado": "2026-12-26T21:24:44+00:00",
- "publicado": "2026-12-26T21:24:44+00:00",
- "commit": "d5a4692",
+ "armado": "2026-12-28T18:15:29+00:00",
+ "publicado": "2026-12-28T18:15:29+00:00",
+ "commit": "c14d170",
  "archivos_leidos": 382,
  "archivos": {
   "backend/__init__.py": "15b872549425a46322d2a58126618299",
@@ -117,7 +117,7 @@
   "backend/services/dashboard_indicadores.py": "a3185769ef8307f27a7d89b9cda57166",
   "backend/services/dashboard_pendientes.py": "c23c476f921420273a245d16698e87fd",
   "backend/services/deshacer_porteria.py": "886c04b624335bacc43740ee413bffe3",
-  "backend/services/empleado_service.py": "f914a5197fcde9aacea089729acea638",
+  "backend/services/empleado_service.py": "9106f88d92b1b7bedc2e0a560156c546",
   "backend/services/en_curso_vencido.py": "5894bb690b76716f75fdb60b49d106bc",
   "backend/services/fill_rate_tramo.py": "4b3d8cf065ba2a69de33123e303fca86",
   "backend/services/gemini_vision_service.py": "b00f50a16652917d6289db95642e86a2",
@@ -130,7 +130,7 @@
   "backend/services/libreta_orden.py": "f06ba5e7a489300243f3a7174187b9da",
   "backend/services/libreta_revision.py": "548bc431779873365e3cf4ecd878b2a1",
   "backend/services/nc_nexacol.py": "d4c2fdfa25b5f73501b1b4f6b465edc7",
-  "backend/services/notification_service.py": "424b307d6af54c0adb1fa8eea846a8ae",
+  "backend/services/notification_service.py": "e70a14db811cade746cb2ba3aea0e603",
   "backend/services/organigrama_arbol.py": "f7ad58a08a601095da4b1c5c421813dc",
   "backend/services/organigrama_service.py": "ea5e816c4c6f4b9c6502a9dfb79339b3",
   "backend/services/planta_visitas.py": "8cca27b4a3cccd2125eb40c91736d895",

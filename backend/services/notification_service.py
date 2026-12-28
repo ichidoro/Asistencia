@@ -121,6 +121,8 @@ class NotificationService:
         filas = [('Decisión', etiqueta)]
         if employee_data.get('cant_contratos'):
             filas.append(('Contrato', f"N° {employee_data['cant_contratos']}"))
+        if employee_data.get('termino_anterior'):
+            filas.append(('Término anterior', cp.fecha(employee_data['termino_anterior'])))
         fs = employee_data.get('fecha_salida_fmt')
         if fs and fs != 'No definida':
             filas.append(('Fecha de término', cp.fecha(fs)))
@@ -128,8 +130,6 @@ class NotificationService:
         if fi and fi != 'No registrada':
             ant = employee_data.get('antiguedad')
             filas.append(('Ingreso', cp.fecha(fi) + (f' · {ant}' if ant and ant != 'No calculada' else '')))
-        if details:
-            filas.append(('Detalle', details))
         filas.append(('Fecha del aviso', datetime.now().strftime('%d-%m-%Y')))
         detalle_p = ' · '.join(x for x in (str(employee_data.get('cargo') or '').title(), str(employee_data.get('area') or '').title()) if x)
         cuerpo = (cp.persona(nombre, employee_data.get('rut_formateado') or '', detalle_p) + '<div style="height:14px"></div>'
