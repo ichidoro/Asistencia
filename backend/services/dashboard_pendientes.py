@@ -139,7 +139,7 @@ def clasificar_area(cerrado: Optional[Dict[str, Any]], b: Optional[Dict[str, Any
 
     `b` trae (de CierreService.bloqueos_cierre más el detalle de cada día bloqueado):
     he_pendientes, he_minutos, por_revisar, fechas_por_revisar, libreta_dias, libreta_personas,
-    anomalias, otros_pendientes, en_curso, inasistencias, he_por_confirmar. Puede cerrarse
+    anomalias, otros_pendientes, en_curso, inasistencias, he_por_confirmar, libretas_por_resolver. Puede cerrarse
     exactamente cuando el asistente lo permite: sin horas extra por decidir ni decisiones por
     confirmar, sin días en anomalía o pendientes, sin jornadas en curso y sin días por revisar
     (las inasistencias se aceptan al cerrar).
@@ -149,10 +149,10 @@ def clasificar_area(cerrado: Optional[Dict[str, Any]], b: Optional[Dict[str, Any
     b = b or {}
     bloqueos = (b.get("he_pendientes", 0) + b.get("por_revisar", 0) + b.get("libreta_dias", 0)
                 + b.get("anomalias", 0) + b.get("otros_pendientes", 0) + b.get("en_curso", 0)
-                + b.get("je_por_validar", 0) + b.get("he_por_confirmar", 0))
+                + b.get("je_por_validar", 0) + b.get("he_por_confirmar", 0) + b.get("libretas_por_resolver", 0))
     salida = {k: b.get(k, 0) for k in ("he_pendientes", "por_revisar", "libreta_dias", "libreta_personas",
                                          "anomalias", "otros_pendientes", "en_curso", "inasistencias", "je_por_validar",
-                                         "he_por_confirmar")}
+                                         "he_por_confirmar", "libretas_por_resolver")}
     salida["he_minutos"] = _num(b.get("he_minutos"))
     salida["he_horas"] = round(salida["he_minutos"] / 60.0, 1)
     salida["fechas_por_revisar"] = b.get("fechas_por_revisar", [])
@@ -248,6 +248,7 @@ class DashboardPendientes:
                 "inasistencias": len(unicos(b["inasistencias"])),
                 "je_por_validar": len(unicos(b["je_por_validar"])),
                 "he_por_confirmar": len(b["he_por_confirmar"]),
+                "libretas_por_resolver": len(b["libretas_por_resolver"]),
             }
             # Un día por revisar que también está en anomalía se cuenta una sola vez (como por revisar);
             # los que el detalle no encontró se cuentan como anomalía para no esconder un bloqueo.

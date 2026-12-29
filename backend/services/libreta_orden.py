@@ -31,6 +31,25 @@ def mensaje_pendiente(pendientes: List[str]) -> str:
     return f"Primero completa el {fecha_legible(pendientes[0])}{extra}: la libreta se llena en orden dentro del tramo."
 
 
+def mensaje_justificado(just: Dict[str, Any]) -> str:
+    """Un día tiene libreta o justificación, nunca las dos (dueño, 29-12-2026): por qué no se puede ingresar la libreta."""
+    ini, fin = str(just.get("fecha_inicio") or "")[:10], str(just.get("fecha_fin") or "")[:10]
+    rango = f" (del {_ddmmaaaa(ini)} al {_ddmmaaaa(fin)})" if ini and fin and ini != fin else ""
+    return f"Este día tiene «{just.get('nombre')}»{rango}. Para ingresar la libreta, primero elimine esa justificación."
+
+
+def mensaje_con_libreta(dias: List[str]) -> str:
+    """Lo mismo al revés: por qué no se puede justificar."""
+    lista = ", ".join(_ddmmaaaa(d) for d in dias[:3]) + (f" y {len(dias) - 3} más" if len(dias) > 3 else "")
+    if len(dias) == 1:
+        return f"El {lista} ya tiene libreta. Para justificarlo, primero elimine la libreta de ese día."
+    return f"Ya tienen libreta: {lista}. Para justificarlos, primero elimine la libreta de esos días."
+
+
+def _ddmmaaaa(f: str) -> str:
+    return f"{f[8:10]}-{f[5:7]}-{f[:4]}"
+
+
 def nombre_persona(fila: Optional[Dict[str, Any]]) -> str:
     """Nombre completo en mayúsculas, con los apellidos primero (como lo muestra la grilla)."""
     if not fila:

@@ -11,6 +11,7 @@ from loguru import logger
 from pydantic import BaseModel
 
 from backend.core.security import RequirePermission, SecurityContext
+from backend.repositories.configuracion import ConfiguracionRepository
 from backend.repositories.empleado import EmpleadoRepository
 from backend.repositories.seguridad import SeguridadRepository
 from backend.routers.asistencia_comun import get_asistencia_service
@@ -29,14 +30,14 @@ router = APIRouter()
 # ═════════════════════════════════════════════════════════════════════
 
 # Por qué no se puede ingresar un día de libreta directamente (guardar, validar, inasistencia, reasignar). Orden del dueño, 04-11-2026.
-_BLOQUEO_STATUS = {"PERIODO_CERRADO": 403, "FECHA_FUTURA": 400, "SIN_LIBRETA": 400, "PENDIENTE_ANTERIOR": 409}
+_BLOQUEO_STATUS = {"PERIODO_CERRADO": 403, "FECHA_FUTURA": 400, "SIN_LIBRETA": 400, "JUSTIFICADO": 409, "PENDIENTE_ANTERIOR": 409}
 # Quien lo tenga en su rol puede editar un día de libreta ya validado (se asigna en Configuración → Seguridad → Roles)
 PERMISO_EDITAR_LIBRETA_VALIDADA = "marcaciones.editar_libreta_validada"
 
 
 async def _libreta_bloqueo(service: AsistenciaService, empleado_id: int, fecha: str, con_orden: bool = True) -> Optional[Dict[str, Any]]:
     """None si el día se puede ingresar; si no, el motivo y el texto: período cerrado, día futuro, persona sin libreta ese día (resguardo
-    del servidor: la pantalla solo abre la libreta a horarios de libreta) o, con `con_orden` (crear un día nuevo), días anteriores del
+    del servidor: la pantalla solo abre la libreta a horarios de libreta), día justificado (dueño, 29-12-2026) o, con `con_orden` (crear un día nuevo), días anteriores del
     tramo todavía pendientes (la libreta se llena en orden)."""
     repo = service.repository
     if await repo.check_rango_cerrado(fecha, fecha, empleado_id):
@@ -46,6 +47,9 @@ async def _libreta_bloqueo(service: AsistenciaService, empleado_id: int, fecha: 
     asignacion = await repo.get_asignacion_vigente(empleado_id, fecha)
     if not QuantumMatrixEngine.resolve_control_modality(asignacion or {}, fecha):
         return {"motivo": "SIN_LIBRETA", "mensaje": "Este empleado no se controla con libreta 180h ese día."}
+    just = await ConfiguracionRepository(repo.db).justificacion_del_dia(empleado_id, fecha)
+    if just:
+        return {"motivo": "JUSTIFICADO", "mensaje": libreta_orden.mensaje_justificado(just)}
     pendientes = await libreta_orden.pendientes_anteriores(service, empleado_id, fecha) if con_orden else []
     if pendientes:
         return {"motivo": "PENDIENTE_ANTERIOR", "mensaje": libreta_orden.mensaje_pendiente(pendientes), "pendientes": pendientes}
@@ -105,9 +109,12 @@ async def get_libreta_180h(
         validado = bool(row) and int(row.get('cerrado') or 0) == 1
         puede_validado = current_user.check_permission(PERMISO_EDITAR_LIBRETA_VALIDADA)
         # Si el día no se puede ingresar directamente la ventana lo dice al abrirse. El orden solo cuenta para crear un día nuevo propio (la
-        # copia del chofer al peoneta nunca se frena); un día validado sin el permiso es de solo lectura y no hace falta revisarlo.
-        bloqueo = None if (validado and not puede_validado) else await _libreta_bloqueo(
-            service, empleado_id, fecha, con_orden=(not row and chofer_id is None))
+        # copia del chofer al peoneta nunca se frena); un día validado sin el permiso es de solo lectura y solo importa si además está justificado.
+        bloqueo = await _libreta_bloqueo(service, empleado_id, fecha, con_orden=(not row and chofer_id is None))
+        if bloqueo and bloqueo["motivo"] == "JUSTIFICADO":   # se dice siempre: así se puede abrir la justificación desde aquí
+            bloqueo["tiene_libreta"] = bool(row) and not libreta_es_inasistencia(row)
+        elif validado and not puede_validado:
+            bloqueo = None
         camion = {k: (row or {}).get(k) for k in ("patente", "vehiculo_id", "patente_origen")}
         # «Cosas por revisar» (05-11-2026): límites de Configuración y cómo terminó el día anterior. Si falla, la libreta se abre igual.
         from backend.services.libreta_revision import contexto_revision
@@ -302,15 +309,21 @@ async def save_libreta_180h(
         replicar = {int(x) for x in (payload.replicar_a or [])}
         no_copiados, sacados, replicados, acomp_pendientes, acomp_omitidos = [], [], [], [], []
         fecha_de: Dict[int, str] = {}  # destino -> fecha del día pendiente o del otro borrador que impidió la copia
+        just_de: Dict[int, str] = {}   # destino -> justificación que impidió la copia
 
         async def copiar(destino: int, base: Dict[str, Any], sin_patente: bool = False) -> Optional[str]:
-            """Copia `base` al día de `destino`; devuelve el motivo si no se pudo (validado sin permiso o período cerrado)."""
+            """Copia `base` al día de `destino`; devuelve el motivo si no se pudo (validado sin permiso, período cerrado, día justificado…)."""
             ex_d = await repo.get_libreta_180h(destino, payload.fecha)
             destino_validado = bool(ex_d) and int(ex_d.get('cerrado') or 0) == 1
             if destino_validado and not puede_validado:
                 return 'VALIDADO'
             if await repo.check_rango_cerrado(payload.fecha, payload.fecha, destino):
                 return 'PERIODO_CERRADO'
+            # Con vacaciones, descanso operativo u otra justificación ese día no se copia (05-11-2026: quedó con las dos cosas)
+            just_d = await ConfiguracionRepository(repo.db).justificacion_del_dia(destino, payload.fecha)
+            if just_d:
+                just_de[destino] = just_d['nombre']
+                return 'JUSTIFICADO'
             # La copia abre un día nuevo en el destino, y un día nuevo cumple las mismas reglas que al guardarlo a mano: la libreta se llena en
             # orden (ningún día anterior del tramo pendiente) y un solo borrador a la vez.
             if not ex_d:
@@ -403,6 +416,9 @@ async def save_libreta_180h(
             elif n["motivo"] == 'BORRADOR_PENDIENTE':
                 n["mensaje"] = (f"A {n['nombre']} no se le copió: tiene sin validar el borrador del {libreta_orden.fecha_legible(fecha_de.get(n['empleado_id'], ''))}. "
                                 f"Valídalo o bórralo y luego usa «Reasignar turno» en este día.")
+            elif n["motivo"] == 'JUSTIFICADO':
+                n["mensaje"] = (f"A {n['nombre']} no se le copió: ese día tiene «{just_de.get(n['empleado_id'], '')}». "
+                                f"Si trabajó, elimine esa justificación y luego use «Reasignar turno» en este día.")
             else:
                 n["mensaje"] = f"A {n['nombre']} {textos_motivo.get(n['motivo'], 'no se le copió')}."
         for s in sacados:
@@ -614,8 +630,11 @@ async def delete_libreta_180h(
     try:
         if await service.repository.check_rango_cerrado(fecha, fecha, empleado_id):
             raise HTTPException(status_code=403, detail="La fecha se encuentra en un período cerrado.")
+        propia = await service.repository.get_libreta_180h(empleado_id, fecha)
+        acompanantes = await service.repository.get_acompanantes_180h(empleado_id, fecha)
         deleted = await service.repository.delete_libreta_180h(empleado_id, fecha)
         await service.repository.set_acompanantes_180h(empleado_id, fecha, [])
+        copias = await _borrar_copias(service, propia, acompanantes, fecha)
         if not deleted:
             logger.warning(f"⚠️ No se encontró registro de libreta para emp={empleado_id}, fecha={fecha}")
 
@@ -638,7 +657,8 @@ async def delete_libreta_180h(
             val_user = getattr(current_user, 'username', 'sistema')
             await SeguridadRepository(service.repository.db).log_auditoria(
                 val_id, val_user, 'DELETE_LIBRETA_180H', 'Marcaciones',
-                f"Eliminado registro de Libreta 180h de empleado {empleado_id} en fecha {fecha}")
+                f"Eliminado registro de Libreta 180h de empleado {empleado_id} en fecha {fecha}"
+                + (f" y la copia sin validar de {', '.join(str(c['empleado_id']) for c in copias if c['borrada'])}" if any(c['borrada'] for c in copias) else ""))
         except Exception:
             pass
 
@@ -648,7 +668,8 @@ async def delete_libreta_180h(
                  if posteriores else "")
         return {
             "status": "success",
-            "message": f"Registro de libreta del {fecha} eliminado correctamente.{aviso}",
+            "message": f"Registro de libreta del {libreta_orden.fecha_legible(fecha)} eliminado correctamente.{aviso}",
+            "copias": copias,
             "dias_posteriores_con_libreta": posteriores,
             "resultado_asistencia": res_dia
         }
@@ -657,6 +678,34 @@ async def delete_libreta_180h(
     except Exception as e:
         logger.exception(f"❌ Error en delete_libreta_180h (emp={empleado_id}, fecha={fecha}): {e}")
         raise HTTPException(status_code=500, detail=f"Error eliminando registro de Libreta 180h: {str(e)}")
+
+
+async def _borrar_copias(service: AsistenciaService, propia: Optional[Dict[str, Any]], acompanantes: List[int], fecha: str) -> List[Dict[str, Any]]:
+    """Al borrar la libreta del chofer se borra también la copia sin validar de sus acompañantes (dueño, 29-12-2026: el 02-11-2026 quedó
+    una copia sola y sumó horas en un día de descanso). Solo la que sigue igual a la del chofer: una validada, con horas propias o de un
+    período cerrado se conserva y se avisa. La inasistencia marcada no es una copia."""
+    repo, copias = service.repository, []
+    for aid in acompanantes:
+        lib = await repo.get_libreta_180h(aid, fecha)
+        if not lib or libreta_es_inasistencia(lib):
+            continue
+        if int(lib.get('cerrado') or 0) == 1:
+            motivo = "su día está validado"
+        elif await repo.check_rango_cerrado(fecha, fecha, aid):
+            motivo = "su período está cerrado"
+        elif not (propia and libreta_orden.mismos_tramos(lib, propia)):
+            motivo = "tiene horas propias"
+        else:
+            motivo = ""
+            await repo.delete_libreta_180h(aid, fecha)
+            await service.procesar_empleado_dia(aid, fecha, save=True, force=True)
+        copias.append({"empleado_id": aid, "borrada": not motivo, "motivo": motivo})
+    nombres = await _nombres_personas(repo.db, [c["empleado_id"] for c in copias])
+    for c in copias:
+        c["nombre"] = nombres.get(c["empleado_id"], "")
+        c["mensaje"] = (f"También se borró la copia de {c['nombre']}." if c["borrada"] else
+                        f"La libreta de {c['nombre']} no se borró: {c['motivo']}. Si no corresponde, bórrela en su día.")
+    return copias
 
 
 class PurgaMarcasRelojRequest(BaseModel):

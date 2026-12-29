@@ -673,9 +673,9 @@ class ConfiguracionRepository:
         return "libre" if filas and all(f["es_libre"] for f in filas) else None
 
     async def justificacion_del_dia(self, empleado_id: int, fecha: str) -> Optional[Dict]:
-        """La justificación que cubre ese día de la persona (su nombre), o None."""
+        """La justificación que cubre ese día de la persona (su nombre y sus fechas), o None."""
         return await self.db.fetch_one(
-            "SELECT jt.nombre FROM justificaciones j JOIN justificacion_tipos jt ON jt.id = j.tipo_id "
+            "SELECT jt.nombre, j.fecha_inicio, j.fecha_fin FROM justificaciones j JOIN justificacion_tipos jt ON jt.id = j.tipo_id "
             "WHERE j.empleado_id = ? AND j.fecha_inicio <= ? AND j.fecha_fin >= ? LIMIT 1", (empleado_id, fecha, fecha))
 
     async def get_notas_credito(self, bono_ids: List[int], desde: str, hasta: str) -> List[Dict]:

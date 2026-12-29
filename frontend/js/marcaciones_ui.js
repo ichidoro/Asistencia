@@ -5324,6 +5324,24 @@ function renderWizardStep(step) {
                         </li>`;
                     }).join('')}</ul>
                 </div>` : '';
+        // Libretas por resolver (dueño, 29-12-2026): sin validar, o en un día que también tiene justificación (es una o la otra).
+        // «Abrir» lleva a la libreta de ese día: ahí se valida, se borra o se abre la justificación para eliminarla.
+        const libN = ev.libretas_por_resolver || 0;
+        const soloLibretas = !(ev.anomalias > 0 || porRevisar > 0 || jeN > 0 || ev.fill_rate_sin_evaluar > 0 || ev.fill_rate_espera);   // el título de arriba ya las nombra
+        const libHtml = libN > 0 ? `
+                ${soloLibretas ? '' : '<h5 class="text-danger fw-bold mt-3"><i class="bi bi-journal-x"></i> Libretas por resolver (' + libN + ')</h5>'}
+                <p class="mb-2">Valide las que faltan. Si el día también tiene justificación, deje solo una de las dos.</p>
+                <div class="border rounded-3 shadow-sm bg-white mb-3" style="max-height:220px; overflow-y:auto;">
+                    <ul class="list-unstyled mb-0">${(ev.detalle_libretas || []).map(l => `
+                        <li class="d-flex justify-content-between align-items-center gap-2 py-2 px-3 border-bottom">
+                            <div class="small"><span class="fw-bold">${window.formatFechaDDMMYYYY(l.fecha)}</span>
+                                <span class="mx-2 text-muted">|</span>${cierreEsc(l.nombre_completo)}
+                                <span class="badge bg-warning-subtle text-warning-emphasis ms-2" style="font-size:0.72rem;">${l.justificacion ? 'Libreta y ' + cierreEsc(l.justificacion) : 'Sin validar'}</span></div>
+                            <button class="btn btn-sm btn-outline-primary fw-bold py-1 px-3 text-nowrap" data-nombre="${cierreEsc(l.nombre_completo)}" onclick="window.cierreAbrirLibreta(${Number(l.empleado_id)}, '${l.fecha}', this.dataset.nombre)">
+                                <i class="bi bi-journal-text me-1"></i> Abrir
+                            </button>
+                        </li>`).join('')}</ul>
+                </div>` : '';
         // Días del Fill Rate sin evaluar (dueño, 23-11-2026): cada día trabajado se marca «Cumple» o «No cumple»; sin marcar
         // no se puede cerrar. «Evaluar» abre la ventana del día (vista Fill Rate de la grilla).
         const frN = ev.fill_rate_sin_evaluar || 0;
@@ -5344,11 +5362,12 @@ function renderWizardStep(step) {
                                 <i class="bi bi-check2-square me-1"></i> Evaluar</button>` : ''}
                         </li>`).join('')}</ul>
                 </div>` : '');
-        if ((porRevisar > 0 || jeN > 0 || frN > 0 || frEsp) && !(ev.anomalias > 0)) {
+        if ((porRevisar > 0 || jeN > 0 || libN > 0 || frN > 0 || frEsp) && !(ev.anomalias > 0)) {
             content.innerHTML = `
-                <h4 class="text-danger fw-bold"><i class="bi bi-shield-x"></i> HARD STOP: ${porRevisar > 0 ? 'Días por revisar' : jeN > 0 ? 'Jornadas especiales por validar' : frN > 0 ? 'Días del Fill Rate sin evaluar' : 'El Fill Rate todavía no termina'}</h4>
+                <h4 class="text-danger fw-bold"><i class="bi bi-shield-x"></i> HARD STOP: ${porRevisar > 0 ? 'Días por revisar' : jeN > 0 ? 'Jornadas especiales por validar' : libN > 0 ? 'Libretas por resolver (' + libN + ')' : frN > 0 ? 'Días del Fill Rate sin evaluar' : 'El Fill Rate todavía no termina'}</h4>
                 ${porRevisarHtml}
                 ${jeHtml}
+                ${libHtml}
                 ${frHtml}
             `;
             btnNext.style.display = 'none';
@@ -5385,6 +5404,7 @@ function renderWizardStep(step) {
                 </div>
                 ${porRevisarHtml}
                 ${jeHtml}
+                ${libHtml}
                 ${frHtml}
             `;
             btnNext.style.display = 'none';
@@ -5392,7 +5412,7 @@ function renderWizardStep(step) {
             content.innerHTML = `
                 <div class="text-center py-5">
                     <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
-                    <h4 class="mt-3">Sin anomalías, días por revisar ni jornadas por validar</h4>
+                    <h4 class="mt-3">Sin anomalías, días por revisar, jornadas ni libretas por validar</h4>
                     <p class="text-muted">Las marcaciones están íntegras. Puede continuar al siguiente paso.</p>
                 </div>
             `;
@@ -5777,6 +5797,13 @@ window.cierreCorregirAnomalia = function(empId, fecha, nombreCompleto, horaEntra
     } else {
         showToast("La ventana de ingreso manual no terminó de cargar. Recargue la página.", "danger");
     }
+};
+
+window.cierreAbrirLibreta = function(empId, fecha, nombreCompleto) {
+    marcacionesManualesState.currentEmpId = empId;
+    marcacionesManualesState.currentDate = fecha;
+    marcacionesManualesState.currentEmpNombre = nombreCompleto;
+    window.proceedToMarcacion180h();
 };
 
 window.cierreGestionarInasistencia = function(empId, fecha, nombreCompleto) {

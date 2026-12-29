@@ -428,6 +428,32 @@ class AsistenciaRepository:
             logger.error(f"❌ Error al buscar borradores de libreta: {e}")
             return []
 
+    async def get_dias_con_libreta(self, empleado_id: int, desde: str, hasta: str) -> List[str]:
+        """Días del rango en que la persona ya tiene libreta (validada o en borrador). La inasistencia marcada no es una libreta: ese
+        día se puede justificar."""
+        from backend.services.quantum_matrix_engine import libreta_es_inasistencia
+        return [str(r['fecha'])[:10] for r in await self.get_libretas_periodo(empleado_id, desde, hasta) if not libreta_es_inasistencia(r)]
+
+    async def get_libretas_por_resolver(self, desde: str, hasta: str, area: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Lo que frena el cierre (dueño, 29-12-2026): libretas sin validar y días con libreta y justificación a la vez. Las inasistencias
+        marcadas no cuentan. `justificacion` trae el nombre de la que choca, o None si solo falta validar."""
+        from backend.services.quantum_matrix_engine import libreta_es_inasistencia
+        await self._ensure_libreta_table()
+        choca = "FROM justificaciones j JOIN justificacion_tipos jt ON jt.id = j.tipo_id WHERE j.empleado_id = l.empleado_id AND j.fecha_inicio <= l.fecha AND j.fecha_fin >= l.fecha"
+        con_area = bool(area) and area != 'Todas'
+        filas = await self.db.fetch_all(
+            f"""SELECT l.id, l.empleado_id, l.fecha, l.observaciones, l.minutos_efectivos, (SELECT MIN(jt.nombre) {choca}) AS justificacion,
+                       COALESCE(e.apellido_paterno, '') || ' ' || COALESCE(e.apellido_materno, '') || ', ' || COALESCE(e.nombre, '') AS nombre_completo,
+                       ar.nombre AS area
+                FROM libreta_art25bis_dias l
+                JOIN empleados e ON e.id = l.empleado_id
+                LEFT JOIN historial_areas ha ON e.id = ha.empleado_id AND ha.validado = 1 AND l.fecha >= ha.fecha_desde
+                    AND (ha.fecha_hasta IS NULL OR ha.fecha_hasta = '' OR l.fecha <= ha.fecha_hasta)
+                LEFT JOIN areas ar ON ha.area_id = ar.id
+                WHERE l.fecha BETWEEN ? AND ? AND (COALESCE(l.cerrado, 0) = 0 OR EXISTS (SELECT 1 {choca})){' AND ar.nombre = ?' if con_area else ''}
+                ORDER BY e.apellido_paterno, l.fecha""", (desde, hasta) + ((area,) if con_area else ()))
+        return list({r['id']: dict(r) for r in filas if not libreta_es_inasistencia(r)}.values())
+
     async def upsert_libreta_180h(self, data: Dict[str, Any]) -> None:
         """
         Guarda o actualiza los 96 slots y cómputos de la libreta Art. 25 bis.

@@ -59,6 +59,7 @@ function lecturaArea(a, tramo, hoy) {
   if (a.otros_pendientes) partes.push(`${plural(a.otros_pendientes, 'día', 'días')} sin calcular`);
   if (a.en_curso) partes.push(`${plural(a.en_curso, 'jornada', 'jornadas')} en curso`);
   if (a.je_por_validar) partes.push(`${plural(a.je_por_validar, 'jornada especial', 'jornadas especiales')} por validar`);
+  if (a.libretas_por_resolver) partes.push(`${plural(a.libretas_por_resolver, 'libreta', 'libretas')} por resolver`);
   if (aceptar) partes.push(aceptar);
   let chip = 'Con pendientes';
   let accion = { label: 'Ver en la grilla', op: 'grilla' };
@@ -70,6 +71,8 @@ function lecturaArea(a, tramo, hoy) {
   else if (a.anomalias) { chip = `${plural(a.anomalias, 'día', 'días')} con anomalía`; }
   // Jornadas especiales por validar (dueño, 15-11-2026): frenan el cierre; el asistente las lista con su botón «Abrir»
   else if (a.je_por_validar) { chip = 'Faltan jornadas por validar'; accion = { label: 'Ver en el cierre', op: 'cierre' }; }
+  // Libretas sin validar o en un día con justificación (dueño, 29-12-2026): el asistente las lista con su botón «Abrir»
+  else if (a.libretas_por_resolver) { chip = 'Faltan libretas por resolver'; accion = { label: 'Ver en el cierre', op: 'cierre' }; }
   return { chip, por: partes.join(' · '), accion };
 }
 

@@ -464,7 +464,14 @@ class CierreService:
         from backend.repositories.cuadre import CuadreRepository
         he_por_confirmar = await CuadreRepository(self.db).por_confirmar(fecha_inicio, fecha_fin, area)
 
+        # ── HARD STOP 8: libretas por resolver (dueño, 29-12-2026) ───
+        # Una libreta sin validar, o un día con libreta y justificación a la vez: en Noviembre 2026 un área se cerró con un
+        # borrador de 09:15:00 en un día de descanso operativo, y esas horas quedaron sumadas.
+        from backend.repositories.asistencia import AsistenciaRepository
+        libretas = await AsistenciaRepository(self.db).get_libretas_por_resolver(fecha_inicio, fecha_fin, area)
+
         return {
+            "libretas_por_resolver": libretas,
             "params_area": params_area, "filtro_area": filtro_area,
             "he_pendientes": he_pendientes, "anomalias": anomalias, "en_curso": en_curso,
             "inasistencias": inasistencias, "por_revisar": por_revisar, "je_por_validar": je_por_validar,
@@ -529,6 +536,7 @@ class CierreService:
         he_pendientes, anomalias, en_curso = b['he_pendientes'], b['anomalias'], b['en_curso']
         inasistencias, por_revisar = b['inasistencias'], b['por_revisar']
         je_por_validar, he_por_confirmar = b['je_por_validar'], b['he_por_confirmar']
+        libretas = b['libretas_por_resolver']
         ultimo_fin_estimado = b['ultimo_fin_estimado']
 
         # ── Resumen ejecutivo siempre visible ─────────────────────────────────
@@ -585,6 +593,7 @@ class CierreService:
             and len(por_revisar) == 0
             and len(je_por_validar) == 0
             and len(he_por_confirmar) == 0
+            and len(libretas) == 0
             and len(fill_rate) == 0
             and fill_rate_espera is None
         )
@@ -595,6 +604,8 @@ class CierreService:
             "detalle_por_revisar": por_revisar,
             "je_por_validar": len(je_por_validar),
             "detalle_je": [dict(r) for r in je_por_validar],
+            "libretas_por_resolver": len(libretas),
+            "detalle_libretas": libretas,
             "fill_rate_sin_evaluar": sum(len(x["fechas"]) for x in fill_rate),
             "detalle_fill_rate": fill_rate,
             # Con fechas propias de Fill Rate en el tramo: desde qué día se puede cerrar, si todavía no llega
@@ -631,6 +642,12 @@ class CierreService:
             raise ValueError(
                 f"No se puede cerrar: {'queda 1 caso' if n == 1 else f'quedan {n} casos'} de horas extra sin decidir si se pagan. "
                 f"Decida en el paso «Horas extra»."
+            )
+        if evaluacion.get("libretas_por_resolver", 0) > 0:
+            n = evaluacion["libretas_por_resolver"]
+            raise ValueError(
+                f"No se puede cerrar: {'queda 1 libreta' if n == 1 else f'quedan {n} libretas'} por resolver (sin validar, o en un día "
+                f"que también tiene justificación). Están en el paso «Anomalías»."
             )
         if evaluacion["anomalias"] > 0:
             raise ValueError(

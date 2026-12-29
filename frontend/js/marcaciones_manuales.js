@@ -3287,6 +3287,7 @@ function m180MostrarBloqueo(b) {
     const box = document.getElementById('m180-bloqueo');
     if (!box) return;
     if (!b) { box.classList.add('d-none'); box.innerHTML = ''; return; }
+    if (b.motivo === 'JUSTIFICADO') m180ModoValidado(false);   // no se está editando: primero hay que dejar solo una de las dos
     m180SetLocked(true);
     const lock = document.getElementById('m180-lock-banner');
     if (lock) lock.classList.add('d-none');
@@ -3299,8 +3300,11 @@ function m180MostrarBloqueo(b) {
             + '<button type="button" class="m180-bk-btn sec" onclick="window.m180JustificarDia(\'' + f + '\')"><i class="bi bi-clipboard2-check" aria-hidden="true"></i>Justificar el ' + corto + '</button>'
             + '<button type="button" class="m180-bk-btn dan" onclick="window.marcarInasistenciaLibreta(\'' + f + '\')"><i class="bi bi-person-x-fill" aria-hidden="true"></i>Marcar inasistencia el ' + corto + '</button>'
             + '</div>';
+    } else if (b.motivo === 'JUSTIFICADO') {   // un día tiene libreta o justificación, nunca las dos (dueño, 29-12-2026)
+        acciones = '<div class="m180-bloqueo-acts"><button type="button" class="m180-bk-btn pri" onclick="window.m180VerJustificacion()"><i class="bi bi-clipboard2-check" aria-hidden="true"></i>Ver la justificación</button></div>';
     }
-    const titulo = b.motivo === 'PENDIENTE_ANTERIOR' ? 'Este día todavía no se puede llenar' : 'Este día no se puede llenar';
+    const titulo = b.motivo === 'PENDIENTE_ANTERIOR' ? 'Este día todavía no se puede llenar'
+        : (b.tiene_libreta ? 'Este día tiene libreta y justificación: deje solo una' : 'Este día no se puede llenar');
     box.innerHTML = '<div class="m180-bloqueo-ico"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div>'
         + '<div class="m180-bloqueo-txt"><b>' + titulo + '</b>' + m180Esc(b.mensaje || '') + '</div>' + acciones;
     box.classList.remove('d-none');
@@ -3311,6 +3315,15 @@ window.m180IrADia = function (fecha) {
     m180_dirty = false;
     marcacionesManualesState.currentDate = fecha;
     proceedToMarcacion180h();
+};
+
+// Abrir la justificación del día (para eliminarla) desde el aviso de día justificado
+window.m180VerJustificacion = function () {
+    m180_force_close = true;
+    const modalEl = document.getElementById('modalMarcacion180h');
+    const modal = modalEl && bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+    proceedToEditJustify();
 };
 
 // Justificar un día pendiente (vacaciones, licencia, permiso…) desde el aviso de día bloqueado
@@ -3676,7 +3689,7 @@ async function guardarLibreta180h(cerrarDia = false, skipPrompt = false) {
         const avisos = [].concat(
             (d.acompanantes_con_pendientes || []).map(a => a.mensaje),
             (d.sacados || []).map(s => s.mensaje),
-            (d.no_copiados || []).filter(n => n.motivo === 'VALIDADO' || n.motivo === 'PERIODO_CERRADO' || n.motivo === 'BORRADOR_PENDIENTE' || n.motivo === 'PENDIENTE_ANTERIOR').map(n => n.mensaje)
+            (d.no_copiados || []).filter(n => n.motivo === 'VALIDADO' || n.motivo === 'PERIODO_CERRADO' || n.motivo === 'BORRADOR_PENDIENTE' || n.motivo === 'PENDIENTE_ANTERIOR' || n.motivo === 'JUSTIFICADO').map(n => n.mensaje)
         ).filter(Boolean);
         if (avisos.length) {
             Swal.fire({ icon: 'info', title: 'Para tener en cuenta', html: '<ul class="text-start mb-0">' + avisos.map(a => '<li>' + m180Esc(a) + '</li>').join('') + '</ul>', confirmButtonColor: '#059669' });
@@ -3693,6 +3706,8 @@ async function guardarLibreta180h(cerrarDia = false, skipPrompt = false) {
         } else if (typeof window.loadMarcacionesData === 'function') {
             window.loadMarcacionesData();
         }
+        // Si se abrió desde el asistente de cierre, su lista se pone al día
+        if (typeof recargarPreEvaluacionCierre === 'function' && document.getElementById('modal-cierre-wizard')?.classList.contains('show')) recargarPreEvaluacionCierre();
 
     } catch (e) {
         console.error("Error guardando Libreta 180h:", e);
@@ -3711,7 +3726,7 @@ async function eliminarRegistroLibretaDia() {
 
     const confirmResult = await Swal.fire({
         title: '¿Eliminar registro del día?',
-        html: `Se eliminarán permanentemente las horas y la foto archivada de <b>${empNombre}</b> para el día <b>${window.formatFechaDDMMYYYY(dateStr)}</b>.<br><br>El día volverá a su estado natural (Libre o Pendiente).`,
+        html: `Se eliminarán permanentemente las horas y la foto archivada de <b>${empNombre}</b> para el día <b>${window.formatFechaDDMMYYYY(dateStr)}</b>.${m180_acomp.length ? '<br><br>También se borra la copia sin validar de ' + (m180_acomp.length === 1 ? 'su acompañante' : 'sus acompañantes') + '.' : ''}<br><br>El día volverá a su estado natural (Libre o Pendiente).`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#dc2626',
@@ -3744,8 +3759,9 @@ async function eliminarRegistroLibretaDia() {
         window.m180_last_scanned_image = null;
         let resBorrado = {};
         try { resBorrado = await resp.json(); } catch (_) {}
-        if (resBorrado.dias_posteriores_con_libreta > 0) {
-            Swal.fire({ icon: 'info', title: 'Día borrado', text: resBorrado.message, confirmButtonColor: '#059669' });
+        const avisosBorrado = (resBorrado.dias_posteriores_con_libreta > 0 ? [resBorrado.message] : []).concat((resBorrado.copias || []).map(c => c.mensaje));
+        if (avisosBorrado.length) {
+            Swal.fire({ icon: 'info', title: 'Día borrado', html: avisosBorrado.map(a => '<p class="mb-2">' + m180Esc(a) + '</p>').join(''), confirmButtonColor: '#059669' });
         } else if (typeof showToast === 'function') {
             showToast('Listo. Se borró la libreta de este día y el día volvió a como estaba.', 'success');
         }
@@ -3761,6 +3777,8 @@ async function eliminarRegistroLibretaDia() {
         } else if (typeof window.loadMarcacionesData === 'function') {
             window.loadMarcacionesData();
         }
+        // Si se abrió desde el asistente de cierre, su lista se pone al día
+        if (typeof recargarPreEvaluacionCierre === 'function' && document.getElementById('modal-cierre-wizard')?.classList.contains('show')) recargarPreEvaluacionCierre();
     } catch (err) {
         console.error("Error eliminando registro de libreta:", err);
         Swal.fire({

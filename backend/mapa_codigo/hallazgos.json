@@ -151,7 +151,7 @@
   ]
  },
  "funciones_largas": {
-  "total": 1889,
+  "total": 1896,
   "top": [
    {
     "funcion": "sync_marcaciones",
@@ -201,18 +201,18 @@
    {
     "funcion": "save_libreta_180h",
     "archivo": "backend/routers/asistencia_libreta.py",
-    "lineas": 279
+    "lineas": 288
    }
   ]
  },
  "archivos_grandes": [
   {
    "archivo": "frontend/js/marcaciones_ui.js",
-   "lineas": 10278
+   "lineas": 10305
   },
   {
    "archivo": "frontend/js/marcaciones_manuales.js",
-   "lineas": 5554
+   "lineas": 5572
   },
   {
    "archivo": "backend/services/asistencia_service.py",

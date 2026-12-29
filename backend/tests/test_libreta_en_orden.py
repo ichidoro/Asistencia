@@ -34,6 +34,12 @@ TRAMOS_B = [1] * 12 + [0] * 84
 class _Db:
     def __init__(self):
         self.auditoria = []
+        self.justificados = {}   # (empleado, fecha) -> nombre de la justificación (test_libreta_o_justificacion.py)
+
+    async def fetch_one(self, sql, params=()):
+        if "FROM justificaciones" in sql and (params[0], params[1]) in self.justificados:
+            return {"nombre": self.justificados[(params[0], params[1])], "fecha_inicio": params[1], "fecha_fin": params[1]}
+        return None
 
     async def fetch_all(self, sql, params=()):
         if "FROM empleados WHERE id IN" in sql:

@@ -257,6 +257,7 @@ class ConfiguracionService:
         await self._validar_solapamiento(j.empleado_id, 0,
                                           str(j.fecha_inicio), str(j.fecha_fin),
                                           hora_inicio=j.hora_inicio, hora_fin=j.hora_fin)
+        await self._validar_sin_libreta(j.empleado_id, str(j.fecha_inicio), str(j.fecha_fin))
 
         justificacion_id = await self.repository.create_justificacion(j)
 
@@ -293,6 +294,15 @@ class ConfiguracionService:
                 
         return justificacion_id
 
+    async def _validar_sin_libreta(self, empleado_id: int, desde: str, hasta: str) -> None:
+        """Un día tiene libreta o justificación, nunca las dos (dueño, 29-12-2026): para justificar hay que borrar antes la libreta."""
+        from fastapi import HTTPException
+        from backend.repositories.asistencia import AsistenciaRepository
+        from backend.services.libreta_orden import mensaje_con_libreta
+        dias = await AsistenciaRepository(self.repository.db).get_dias_con_libreta(empleado_id, desde, hasta)
+        if dias:
+            raise HTTPException(status_code=409, detail=mensaje_con_libreta(dias))
+
     async def get_justificaciones_empleado(self, empleado_id: int) -> List[Dict]:
         return await self.repository.get_justificaciones_empleado(empleado_id)
 
@@ -328,6 +338,7 @@ class ConfiguracionService:
         # 3. Validar solapamiento con otras justificaciones del mismo empleado
         await self._validar_solapamiento(j.empleado_id, justificacion_id,
                                           str(j.fecha_inicio), str(j.fecha_fin))
+        await self._validar_sin_libreta(j.empleado_id, str(j.fecha_inicio), str(j.fecha_fin))
 
         # 4. Actualizar en DB
         datos = {
