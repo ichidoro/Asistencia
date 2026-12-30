@@ -7572,9 +7572,8 @@ window.mxSemanasBolsa = function (empId) {
         return { n: k + 1, lunes: sem.lunes, domingo: sem.domingo, desde: ds[0], hasta: ds[ds.length - 1], dias: ds.length, trab, meta: rp.meta, desc: rp.desc, pct, dif: trab - rp.meta,
             notas: window.mxNotasSemanaBolsa(ds, empData, feriadoDe, enVig) };
     });
-    // Nota de la semana cortada: al inicio, sus días del período anterior ya se contaron allá; al final, sigue en el siguiente
-    const notaCorte = (f) => (f.desde !== f.lunes ? 'Del ' + dm(f.lunes) + ' al ' + dm(window.mxDiaAnterior(f.desde)) + ': en el período anterior'
-        : f.hasta !== f.domingo ? 'Semana cortada: sigue en el período siguiente' : '');
+    // El título muestra solo los días de la semana que caen en el período. Si al final queda cortada, se avisa que sigue.
+    const notaCorte = (f) => (f.hasta !== f.domingo ? 'Semana cortada: sigue en el período siguiente' : '');
     const COLOR_NOTA = { just: 'background:#fef3c7;color:#92400e;', fer: 'background:#e0f2fe;color:#075985;', ina: 'background:#fee2e2;color:#991b1b;', otro: 'background:#eff1f6;color:#3c4767;' };
     const etiqueta = (tipo, texto) => '<span style="display:inline-block;font-size:0.68rem;line-height:1.3;padding:1px 8px;border-radius:999px;margin:3px 4px 0 0;' + COLOR_NOTA[tipo] + '">' + esc(texto) + '</span>';
     const color = (p) => (p >= 100 ? '#059669' : p >= 75 ? '#d97706' : '#7c3aed');
@@ -7583,7 +7582,7 @@ window.mxSemanasBolsa = function (empId) {
         const corte = notaCorte(f);
         const notas = (corte ? etiqueta('otro', corte) : '') + f.notas.map(n => etiqueta(n.tipo, n.texto)).join('');
         return '<tr>'
-            + '<td class="text-start"><b>Semana ' + f.n + '</b> <span class="text-muted" style="font-size:0.72rem;">' + dm(f.lunes) + ' al ' + dm(f.hasta !== f.domingo ? f.hasta : f.domingo) + '</span>'
+            + '<td class="text-start"><b>Semana ' + f.n + '</b> <span class="text-muted" style="font-size:0.72rem;">' + dm(f.desde) + ' al ' + dm(f.hasta) + '</span>'
             + (notas ? '<div>' + notas + '</div>' : '') + '</td>'
             + '<td class="text-end tabular-nums" style="white-space:nowrap;"><b>' + fmt(f.trab) + '</b></td>'
             + '<td class="text-end tabular-nums text-muted" style="white-space:nowrap;">' + fmt(f.meta)
