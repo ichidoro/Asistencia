@@ -2695,7 +2695,8 @@ class AsistenciaService:
             db.fetch_all(q_jornadas, tuple(emp_ids) + (fecha_inicio, fecha_fin)),
             db.fetch_all(q_asig, tuple(emp_ids) + (fecha_fin, fecha_inicio)),
             db.fetch_all(q_just, tuple(emp_ids) + (fecha_fin, fecha_inicio)),
-            cal_svc.get_feriados(anio),
+            # Todos los años: un período como 26/12 a 25/01 cruza dos, y pedir solo el del inicio dejaba fuera Año Nuevo. Abajo se acota al rango.
+            cal_svc.repo.get_all_feriados(),
             _safe_fetch_libretas()
         ]
         
